@@ -64,6 +64,7 @@ document.addEventListener('DOMContentLoaded', function(){
   try{
     var cfg=JSON.parse(localStorage.getItem('ukp_cfg')||'{}');
     if(cfg.dark==='true'||cfg.dark===true){document.documentElement.classList.add('dk-pre');}
+    else if(!localStorage.getItem('ukp_cfg')&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.add('dk-pre');} // v86: pengguna baru, tema sistem gelap
     var theme=cfg.theme||'';
     if(theme){document.documentElement.setAttribute('data-theme-pre',theme);}
   }catch(e){}
@@ -188,8 +189,7 @@ window.addEventListener('load', function(){
 /* ── Aksesibilitas: Kontras Tinggi ── */
 .high-contrast{--txt:#000000;--txt2:#1a1a1a;--txt3:#333333;--bdr:rgba(0,0,0,.3);--bdr2:rgba(0,0,0,.5)}
 .high-contrast.dk{--txt:#FFFFFF;--txt2:#F0F0F0;--txt3:#CCCCCC;--bdr:rgba(255,255,255,.4);--bdr2:rgba(255,255,255,.6)}
-.high-contrast *{font-weight:600!important}
-.high-contrast .set-name,.high-contrast .tic-d,.high-contrast .bsv{font-weight:800!important}
+/* v86: kontras tinggi hanya lewat warna teks dan border; tidak lagi menebalkan semua huruf */
 /* ── Aksesibilitas: Kurangi Animasi ── */
 .reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 
@@ -2812,6 +2812,12 @@ body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px
 .quick-amts{flex-wrap:wrap;overflow:visible}
 /* S12: label form: huruf biasa 13px, bukan KAPITAL kecil */
 .fld label,.sheet label,.sheet [style*="text-transform:uppercase"]{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:600!important}
+/* ══ v86 patch langkah 8: R3 reduced-motion sistem, toast di atas dialog, ══ */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+/* Toast pindah ke atas saat dialog/sheet terbuka agar tidak menutupi tombol Simpan */
+body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px)}
 </style>
 
 </head>
@@ -4003,7 +4009,7 @@ function lsInit(){
   {id:39,nama:'Investasi Rutin',      tipe:'tabungan',   ico:'📈'},
   {id:40,nama:'Lainnya',              tipe:'tabungan',   ico:'💰'}
 ]);
-  LS.d('budget',[]);LS.d('tabungan',[]);LS.d('cfg',{pin:'',password:'',dark:'false',nama:'Pengguna'});LS.d('nid',60);
+  LS.d('budget',[]);LS.d('tabungan',[]);LS.d('cfg',{pin:'',password:'',dark:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'true':'false',nama:'Pengguna'}); // v86: pengguna baru mengikuti tema sistemLS.d('nid',60);
   LS.d('anggota',[{id:1,nama:'Ayah',emoji:'👨',warna:'#5B4FE8'},{id:2,nama:'Ibu',emoji:'👩',warna:'#E91E8C'},{id:3,nama:'Anak',emoji:'🧒',warna:'#00B87A'}]);
   LS.d('hutang',[]);
   LS.d('belanja',[]);
@@ -4070,7 +4076,7 @@ function boot(){
     S.belanja=LS.g('belanja')||[];
     S.tagihan=LS.g('tagihan')||[];
     S.aset=LS.g('aset')||[];
-    S.config=LS.g('cfg')||{pin:'',password:'',dark:'false',nama:'Pengguna'};
+    S.config=LS.g('cfg')||{pin:'',password:'',dark:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'true':'false',nama:'Pengguna'}; // v86: pengguna baru mengikuti tema sistem
     S.config.deviceId=getOrCreateDeviceId();
     dark=S.config.dark==='true';
     applyDark();
