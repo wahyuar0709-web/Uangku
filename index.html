@@ -2646,14 +2646,19 @@ window.addEventListener('appinstalled', () => {
 function showInstallBanner(){
   if(document.getElementById('pwaBanner')) return;
   if(window.matchMedia('(display-mode: standalone)').matches) return;
+  const isDesk = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  // Panduan manual (Share / menu ⋮) hanya berlaku di HP; di desktop tampil hanya bila browser menyediakan prompt install
+  if(isDesk && !deferredPrompt) return;
   const banner = document.createElement('div');
   banner.id = 'pwaBanner';
-  banner.style.cssText = 'position:fixed;bottom:calc(60px + env(safe-area-inset-bottom,0px) + 8px);left:12px;right:12px;z-index:9998;background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 8px 32px rgba(0,0,0,.18);display:flex;align-items:center;gap:12px;animation:slideUp .3s ease;border:1.5px solid #EDE9FE';
-  banner.innerHTML = '<div style="width:46px;height:46px;background:linear-gradient(135deg,#5B4FE8,#3D35C0);border-radius:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-wallet"/></svg></div>'
-    + '<div style="flex:1"><div style="font-size:13px;font-weight:900;color:#1a1a2e">Install UangKu Pro</div>'
-    + '<div style="font-size:11px;color:#666;margin-top:1px">Simpan ke layar utama HP kamu</div></div>'
-    + '<button onclick="triggerInstall()" style="background:linear-gradient(135deg,#5B4FE8,#3D35C0);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit">Install ⬇</button>'
-    + '<button onclick="dismissInstallBannerForever()" style="background:none;border:none;color:#999;cursor:pointer;font-size:11px;padding:2px 4px;line-height:1.2;white-space:nowrap">Jangan<br>lagi ✕</button>';
+  banner.className = 'pwa-banner';
+  banner.setAttribute('role','region');
+  banner.setAttribute('aria-label','Pasang aplikasi');
+  banner.innerHTML = '<div class="pwa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-wallet"/></svg></div>'
+    + '<div class="pwa-txt"><div class="pwa-t">Install UangKu Pro</div>'
+    + '<div class="pwa-s">' + (isDesk ? 'Pasang sebagai aplikasi di komputer kamu' : 'Simpan ke layar utama HP kamu') + '</div></div>'
+    + '<button class="pwa-go" onclick="triggerInstall()">Install</button>'
+    + '<button class="pwa-x" onclick="dismissInstallBannerForever()" aria-label="Jangan tampilkan lagi" title="Jangan tampilkan lagi">&#x2715;</button>';
   document.body.appendChild(banner);
 }
 
@@ -2735,6 +2740,25 @@ html,body{touch-action:manipulation}
   .nav-island{padding:10px 8px}
   .nb{padding:8px 6px;min-width:44px}
 }
+
+/* ══ v86 patch langkah 2: angka rupiah ══ */
+.tx-amt{white-space:nowrap}
+/* saldo: ukuran mengikuti lebar layar, jarak huruf tidak terlalu rapat (JS _fitBal mengecilkan lagi bila angka sangat panjang) */
+.bal-num{font-size:clamp(26px,8.5vw,36px)!important;letter-spacing:-.5px!important;max-width:100%;white-space:nowrap}
+
+/* ══ v86 patch langkah 3: banner install ══ */
+/* z-index 150: di atas nav (100) tapi di bawah sheet (200), splash (400), onboarding (500); posisi dihitung dari tinggi island nav (73px) */
+.pwa-banner{position:fixed;left:12px;right:12px;max-width:440px;margin:0 auto;bottom:calc(max(env(safe-area-inset-bottom,0px),14px) + 73px + 12px);z-index:150;display:flex;align-items:center;gap:10px;padding:12px;background:var(--surf);color:var(--txt);border:1.5px solid var(--bdr2);border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,.18);animation:slideUp .3s ease}
+.pwa-ico{width:40px;height:40px;background:linear-gradient(135deg,#5B4FE8,#3D35C0);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pwa-ico svg{width:24px;height:24px;stroke:rgba(255,255,255,.95)}
+.pwa-txt{flex:1;min-width:0}
+.pwa-t{font-size:14px;font-weight:700;color:var(--txt);line-height:1.25}
+.pwa-s{font-size:12px;color:var(--txt2);margin-top:1px;line-height:1.3}
+.pwa-go{background:linear-gradient(135deg,#5B4FE8,#3D35C0);color:#fff;border:none;border-radius:10px;padding:0 14px;min-height:44px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.pwa-x{background:none;border:none;color:var(--txt2);width:36px;min-height:44px;font-size:16px;cursor:pointer;flex-shrink:0}
+@media(max-width:340px){.pwa-s{display:none}}
+/* toast naik di atas banner bila banner tampil (browser tanpa :has tetap memakai posisi lama) */
+body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px) + 172px)}
 </style>
 
 </head>
@@ -4978,7 +5002,7 @@ function renderUpcomingTagihan(){
       <div class="tx-inf"><div class="tx-n">${esc(t.nama)}</div>
         <div class="tx-sub">${tagihanCountdown(t.tgl)}</div>
       </div>
-      <div><div class="tx-amt ae">${rps(t.jumlah)}</div></div>
+      <div><div class="tx-amt ae">${rp(t.jumlah)}</div></div>
     </div>`).join('')}
   </div>`;
 }
@@ -5336,7 +5360,14 @@ function saveAppConfig(){
 // ── HELPERS ──
 // FIX #3: Format rupiah lengkap dengan titik & koma
 function rp(n){return'Rp\u00A0'+Math.round(n||0).toLocaleString('id-ID');}
-function rps(n){const v=Math.abs(Math.round(n||0));return v>=1e9?'Rp\u00A0'+(v/1e9).toFixed(1)+'M':v>=1e6?'Rp\u00A0'+(v/1e6).toFixed(1)+'jt':v>=1e3?'Rp\u00A0'+(v/1e3).toFixed(0)+'rb':rp(n);}
+function _fd1(x){return x.toLocaleString('id-ID',{maximumFractionDigits:1});}
+function rps(n){
+  const v=Math.abs(Math.round(n||0));
+  if(v>=999950000)return'Rp\u00A0'+_fd1(v/1e9)+'\u00A0M';
+  if(v>=999500)return'Rp\u00A0'+_fd1(v/1e6)+'\u00A0jt';
+  if(v>=1e3)return'Rp\u00A0'+Math.round(v/1e3)+'\u00A0rb';
+  return rp(n);
+}
 function today(){return new Date().toISOString().slice(0,10);}
 function kn(id){return S.kat.find(x=>x.id==id)?.nama||'\u2014';}
 function an(id){return S.akun.find(x=>x.id==id)?.nama||'\u2014';}
@@ -6252,7 +6283,7 @@ function txRow(t){
     +(t.tags&&t.tags.length?'<div class="tx-tag-row">'+t.tags.map(tg=>`<span class="tx-tag">#${esc(tg)}</span>`).join('')+'</div>':'')
     +'</div>'
     +fotoTag
-    +'<div><div class="tx-amt '+amtClr+'">'+amtPfx+rps(t.jumlah)+'</div><div class="tx-d">'+fmtTgl(t.tgl)+'</div></div>'
+    +'<div><div class="tx-amt '+amtClr+'">'+amtPfx+rp(t.jumlah)+'</div><div class="tx-d">'+fmtTgl(t.tgl)+'</div></div>'
     +'</div>';
 }
 function openTxDetail(id){
@@ -6357,8 +6388,8 @@ const DONUT_PALETTE=['#6366F1','#EC4899','#F59E0B','#10B981','#3B82F6','#8B5CF6'
 const yFmtDef=v=>{
   if(v===0)return'0';
   const abs=Math.abs(v);
-  if(abs>=1e9)return(v/1e9).toFixed(1)+'M';
-  if(abs>=1e6)return(v/1e6).toFixed(abs>=10e6?0:1)+'jt';
+  if(abs>=1e9)return _fd1(v/1e9)+'M';
+  if(abs>=1e6)return(abs>=10e6?Math.round(v/1e6).toLocaleString('id-ID'):_fd1(v/1e6))+'jt';
   if(abs>=1e3)return(v/1e3).toFixed(abs>=100e3?0:0)+'rb';
   return String(Math.round(v));
 };
@@ -14621,8 +14652,8 @@ function renderChartWaterfall(canvasId){
 
   // Format angka
   const fmt=v=>{
-    if(v>=1e9)return(v/1e9).toFixed(1)+'M';
-    if(v>=1e6)return(v/1e6).toFixed(1)+'jt';
+    if(v>=1e9)return _fd1(v/1e9)+'M';
+    if(v>=1e6)return _fd1(v/1e6)+'jt';
     if(v>=1e3)return Math.round(v/1e3)+'rb';
     return Math.round(v)+'';
   };
@@ -15024,6 +15055,22 @@ boot();
       if(typeof toast==='function') toast('✅ v84: FCM Push Notification aktif — transaksi baru akan kirim notif ke semua device di room');
     }, 1500);
   }
+})();
+
+// v86: kecilkan angka saldo bila melebihi lebar kartu (mis. Rp 1.250.430.500)
+(function(){
+  function fit(){
+    document.querySelectorAll('.bal-num').forEach(function(el){
+      el.style.removeProperty('font-size');
+      var fs=parseFloat(getComputedStyle(el).fontSize);
+      while(el.scrollWidth>el.clientWidth+1&&fs>18){fs-=1;el.style.setProperty('font-size',fs+'px','important');}
+    });
+  }
+  var q=false;
+  function sched(){if(q)return;q=true;requestAnimationFrame(function(){q=false;fit();});}
+  try{new MutationObserver(sched).observe(document.body,{childList:true,subtree:true,characterData:true});}catch(e){}
+  window.addEventListener('resize',sched);
+  window._fitBal=fit;
 })();
 </script>
 
