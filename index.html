@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function(){
   }
 });
 </script>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#5B5BD6">
 <meta name="application-name" content="UangKu Pro">
@@ -134,7 +134,7 @@ window.addEventListener('load', function(){
 });
 </script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;outline:none}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 :root{
   /* ── Brand: Warm Family Indigo-to-Teal ── */
   --p:#5B5BD6;--p2:#4747B8;--p3:#8B8BF0;--prgb:91,91,214;
@@ -2704,6 +2704,37 @@ function showManualInstall(){
 </script>
 <style>
 @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ══ v86 patch langkah 1: font, angka, zoom, fokus, nav sempit ══ */
+/* S1: tombol & field mewarisi font aplikasi (sebelumnya jatuh ke Arial) */
+button,input,select,textarea{font-family:inherit}
+/* S6: angka rupiah sejajar (lebar digit sama) */
+body,button,input,select,textarea{font-variant-numeric:tabular-nums}
+/* K3: pinch-zoom aktif, double-tap zoom dimatikan agar tap cepat tidak memperbesar */
+html,body{touch-action:manipulation}
+/* S2: 16px di perangkat sentuh agar iOS tidak memperbesar halaman saat fokus */
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden]),
+  select,textarea{font-size:16px!important}
+}
+/* K4: indikator fokus keyboard */
+:focus-visible{outline:2px solid var(--p);outline-offset:2px!important;outline-style:solid!important;outline-width:2px!important;outline-color:var(--p)}
+.hdr :focus-visible,nav :focus-visible,.nav-island :focus-visible,.onboard :focus-visible,.fab-btn:focus-visible{outline-color:#fff!important}
+.nb-fab:focus-visible .fab-btn{outline:2px solid #fff;outline-offset:2px}
+/* field yang sudah punya gaya fokus sendiri (border + glow) tidak diberi ring ganda */
+.fld input:focus-visible,.fld select:focus-visible,.fld textarea:focus-visible,.srch:focus-visible,.tag-input:focus-visible{outline:none!important}
+/* K2: nav tidak keluar layar di HP sempit */
+.nav-island{max-width:calc(100vw - 16px);box-sizing:border-box}
+.nb{flex:0 1 auto}
+@media(max-width:400px){
+  .nav-island{padding:10px 10px;gap:2px}
+  .nb{padding:8px 10px}
+  .nb-fab{padding:0 4px}
+}
+@media(max-width:340px){
+  .nav-island{padding:10px 8px}
+  .nb{padding:8px 6px;min-width:44px}
+}
 </style>
 
 </head>
@@ -14988,6 +15019,8 @@ boot();
   if(!shown){
     localStorage.setItem('ukp_v84_changelog','1');
     setTimeout(()=>{
+      const _ob=document.getElementById('onboard');
+      if(_ob && _ob.style.display==='flex') return; // pengguna baru: lewati changelog
       if(typeof toast==='function') toast('✅ v84: FCM Push Notification aktif — transaksi baru akan kirim notif ke semua device di room');
     }, 1500);
   }
