@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(rid) {
+      return signedIn() && exists(/databases/$(db)/documents/rooms/$(rid)/members/$(request.auth.uid));
+    }
+    function isOwner(rid) {
+      return signedIn() && get(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == request.auth.uid;
+    }
+
+    // Room
+    match /rooms/{rid} {
+      allow read: if isMember(rid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isOwner(rid);
+
+      // Anggota: owner membuat dirinya sendiri (batch dengan room), anggota baru butuh kode undangan valid
+      match /members/{uid} {
+        allow read: if isMember(rid);
+        allow create: if signedIn() && request.auth.uid == uid && (
+          getAfter(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == uid
+          || (
+            get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.roomId == rid
+            && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.exp > request.time
+          )
+        );
+        allow delete: if isOwner(rid) || (signedIn() && request.auth.uid == uid);
+        allow update: if false;
+      }
+
+      // Data keuangan (hanya koleksi yang dikenal; 'members' sengaja tidak termasuk)
+      match /{col}/{id} {
+        allow read, write: if isMember(rid)
+          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset','fotos','settings'];
+      }
+    }
+
+    // Undangan: hanya bisa di-get dengan kode persis (tanpa list); dibuat/dihapus owner room
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isOwner(request.resource.data.roomId) && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isOwner(resource.data.roomId);
+    }
+  }
+}
