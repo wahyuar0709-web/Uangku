@@ -78,16 +78,18 @@ document.addEventListener('DOMContentLoaded', function(){
 #chipAkunFilter.on{background:rgba(91,91,214,.12);color:var(--p);border-color:rgba(91,91,214,.4);}
 /* Pre-dark: terapkan sebelum boot agar tidak ada flash */
 html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!important}
+/* Langkah 10: footer Simpan menempel, banner saldo minus */
+#ovTx .sheet{padding-bottom:0}
+#ovTx .btn-row{position:sticky;bottom:0;z-index:5;width:calc(100% + 32px);max-width:none;box-sizing:border-box;margin:16px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surf);border-top:1px solid var(--bdr)}
+.dk .saldo-minus-warn{background:rgba(240,69,90,.14)!important;border-color:rgba(240,69,90,.45)!important}
+.dk .saldo-minus-warn div{color:#FCA5A5!important}
 </style>
 <!-- Libraries via CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
   onerror="console.warn('[UangKuPro] chart.js CDN gagal - fitur grafik nonaktif'); window.Chart=undefined;"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"
   onerror="console.warn('[UangKuPro] chartjs-annotation CDN gagal');"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
-  onerror="console.warn('[UangKuPro] xlsx CDN gagal - fitur export Excel nonaktif'); window.XLSX=undefined;"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"
-  onerror="console.warn('[UangKuPro] jsPDF CDN gagal - fitur export PDF nonaktif'); window.jspdf=undefined;"></script>
+<!-- xlsx & jsPDF dimuat saat ekspor (lihat _loadLib) -->
 <!-- Firebase v9 compat (app + auth + firestore). Di-cache oleh sw.js -->
 <script src="firebase-config.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" onerror="window.__fbSdkFailed=true"></script>
@@ -107,6 +109,24 @@ _tryRegisterAnnotation();
 document.addEventListener('DOMContentLoaded', _tryRegisterAnnotation);
 window.XLSX = window.XLSX || undefined;
 window.jspdf = window.jspdf || undefined;
+// R6: muat library ekspor hanya saat dibutuhkan. Di-cache sw.js setelah pemakaian pertama.
+const _LIBS={
+  xlsx:{url:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',ok:()=>typeof window.XLSX!=='undefined'&&!!window.XLSX},
+  jspdf:{url:'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',ok:()=>!!(window.jspdf&&window.jspdf.jsPDF)||!!window.jsPDF}
+};
+const _libP={};
+function _loadLib(name){
+  const L=_LIBS[name];
+  if(L.ok())return Promise.resolve(true);
+  if(_libP[name])return _libP[name];
+  return _libP[name]=new Promise(res=>{
+    const sc=document.createElement('script');
+    sc.src=L.url;
+    sc.onload=()=>res(L.ok());
+    sc.onerror=()=>{delete _libP[name];console.warn('[UangKuPro] gagal memuat '+name);res(false);};
+    document.head.appendChild(sc);
+  });
+}
 // window.firebase akan di-set oleh SDK saat load
 
 // FIX v65: EMERGENCY TIMEOUT dipercepat 8s→4s + trigger dari window.load
@@ -5418,13 +5438,13 @@ function saveAppConfig(){
 
 // ── HELPERS ──
 // FIX #3: Format rupiah lengkap dengan titik & koma
-function rp(n){return'Rp\u00A0'+Math.round(n||0).toLocaleString('id-ID');}
+function rp(n){const v=Math.round(n||0);return(v<0?'-':'')+'Rp\u00A0'+Math.abs(v).toLocaleString('id-ID');}
 function _fd1(x){return x.toLocaleString('id-ID',{maximumFractionDigits:1});}
 function rps(n){
-  const v=Math.abs(Math.round(n||0));
-  if(v>=999950000)return'Rp\u00A0'+_fd1(v/1e9)+'\u00A0M';
-  if(v>=999500)return'Rp\u00A0'+_fd1(v/1e6)+'\u00A0jt';
-  if(v>=1e3)return'Rp\u00A0'+Math.round(v/1e3)+'\u00A0rb';
+  const r=Math.round(n||0),v=Math.abs(r),sg=r<0?'-':'';
+  if(v>=999950000)return sg+'Rp\u00A0'+_fd1(v/1e9)+'\u00A0M';
+  if(v>=999500)return sg+'Rp\u00A0'+_fd1(v/1e6)+'\u00A0jt';
+  if(v>=1e3)return sg+'Rp\u00A0'+Math.round(v/1e3)+'\u00A0rb';
   return rp(n);
 }
 function today(){return new Date().toISOString().slice(0,10);}
@@ -7539,10 +7559,9 @@ function setTagFilter(tag,el){
 // NO.4 — EXPORT PDF LAPORAN
 // ══════════════════════════════════════════════
 async function exportPDFLaporan(){
-  const jsPDFLib=window.jspdf?.jsPDF||window.jsPDF;
-  if(!jsPDFLib){toast('⏳ Memuat PDF library...');await new Promise(r=>setTimeout(r,1500));}
+  if(!(window.jspdf?.jsPDF||window.jsPDF)){toast('⏳ Memuat PDF library...');await _loadLib('jspdf');}
   const J=window.jspdf?.jsPDF||window.jsPDF;
-  if(!J){toast('❌ PDF library tidak tersedia');return;}
+  if(!J){toast('❌ PDF library gagal dimuat. Cek koneksi internet.');return;}
   toast('📋 Membuat PDF laporan...');
   await new Promise(r=>setTimeout(r,100));
 
@@ -8746,11 +8765,11 @@ function renderSaldoMinusWarning(){
   const minus=S.akun.filter(a=>a.tipe!=='kredit'&&hitungSaldoEfektif(a.id)<0);
   if(!minus.length)return'';
   const firstId=minus[0].id;
-  return`<div style="margin:0 14px 10px;background:linear-gradient(135deg,#FFF0F0,#FFE0E3);border:1.5px solid #F0455A;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px">
+  return`<div class="saldo-minus-warn" style="margin:12px 14px 10px;background:linear-gradient(135deg,#FFF0F0,#FFE0E3);border:1.5px solid #F0455A;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px">
     <div style="font-size:24px">🚨</div>
     <div style="flex:1">
       <div style="font-size:12px;font-weight:800;color:#C0203A">Saldo Minus!</div>
-      <div style="font-size:12px;color:#C0203A;margin-top:2px">${minus.map(a=>`${esc(a.nama)}: ${rps(hitungSaldoEfektif(a.id))}`).join(' · ')}</div>
+      <div style="font-size:12px;color:#C0203A;margin-top:2px">${minus.map(a=>`<span style="white-space:nowrap">${esc(a.nama)}: ${rps(hitungSaldoEfektif(a.id))}</span>`).join(' · ')}</div>
     </div>
     <button onclick="event.stopPropagation();showAkun();setTimeout(()=>showRekonSaldo(${firstId}),300)" style="background:#F0455A;border:none;border-radius:10px;color:#fff;font-size:12px;font-weight:800;padding:7px 10px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0">⚖️ Sesuaikan</button>
   </div>`;
@@ -10491,7 +10510,7 @@ async function exportExcel(mode,tglDari,tglSampai){
     return;
   }
 
-  if(typeof XLSX==='undefined'||!XLSX){toast('❌ Library Excel tidak tersedia. Cek koneksi internet.');return;}
+  if(!window.XLSX){toast('⏳ Memuat library Excel...');if(!(await _loadLib('xlsx'))){toast('❌ Library Excel gagal dimuat. Cek koneksi internet.');return;}}
   // FIX v64b: cegah export jika tidak ada transaksi
   let txsList;
   if(mode==='bulan') txsList=txMonth(vM,vY);
@@ -14371,7 +14390,7 @@ function showExportOptions(){
   openSheet('ovGen');
 }
 async function exportExcelRange(){
-  if(typeof XLSX==='undefined'||!XLSX){toast('❌ Library Excel tidak tersedia. Cek koneksi internet.');return;}
+  if(!window.XLSX){toast('⏳ Memuat library Excel...');if(!(await _loadLib('xlsx'))){toast('❌ Library Excel gagal dimuat. Cek koneksi internet.');return;}}
   const from=document.getElementById('expFrom')?.value;
   const to=document.getElementById('expTo')?.value;
   if(!from||!to){toast('Pilih rentang tanggal');return;}
