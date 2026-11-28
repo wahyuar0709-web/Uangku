@@ -12,7 +12,7 @@ Frontend dari `base.apk` (v84), dijadikan PWA. Sync: **Firebase Auth (email/pass
 7. (Opsional) Google Cloud Console → API key → batasi HTTP referrer ke `https://<user>.github.io/*`.
 
 ## 2. Deploy
-Push ke branch `main` → Settings → Pages → Source: **GitHub Actions**.
+Push ke branch `main` → Settings → Pages → Source: **Deploy from a branch** → `main` / `(root)`.
 Buka `https://<user>.github.io/<repo>/` → Chrome Android: ⋮ → *Install app*.
 
 ## 3. Pakai
