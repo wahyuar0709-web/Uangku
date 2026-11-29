@@ -33,7 +33,7 @@ service cloud.firestore {
       // Data keuangan (hanya koleksi yang dikenal; 'members' sengaja tidak termasuk)
       match /{col}/{id} {
         allow read, write: if isMember(rid)
-          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset','fotos','settings'];
+          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset','fotos','settings','devices'];
       }
     }
 

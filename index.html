@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v90 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v91 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -100,6 +100,8 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" onerror="window.__fbSdkFailed=true"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" onerror="window.__fbSdkFailed=true"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" onerror="window.__fbSdkFailed=true"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
+<script defer src="push-client.js"></script>
 <script>
 // Guard semua library — app tetap jalan meski library tidak ada
 window.Chart = window.Chart || undefined;
@@ -3482,7 +3484,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v90';
+const APP_VERSION = 'v91';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -13794,6 +13796,7 @@ function renderMore(){
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
     ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?esc(_auth.currentUser.email||''):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
+    ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',(localStorage.getItem('ukp_pushTok')?mTag('✅ AKTIF','var(--inc)'):''))}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
     ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
     ${mRow(icoSvg('wa','#065F46','')            ,_mkBg('#D1FAE5','6,95,70')      ,'','Laporan WA Otomatis',waSub,'showWAReportSettings()','')}
