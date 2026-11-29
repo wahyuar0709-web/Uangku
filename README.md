@@ -1,4 +1,4 @@
-# UangKu Pro v85 (PWA + Firestore)
+# UangKu Pro v86 (PWA + Firestore)
 
 Frontend dari `base.apk` (v84), dijadikan PWA. Sync: **Firebase Auth (email/password) + Firestore**.
 

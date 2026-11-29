@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v85 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v86 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -2019,7 +2019,7 @@ canvas{width:100%!important}
 .wsc-header{background:linear-gradient(135deg,#173B7A,#3158D4,#6F8BE8);padding:13px 16px 12px;color:#fff;display:flex;align-items:center;justify-content:space-between}
 .wsc-title{font-size:12px;font-weight:800;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
 .wsc-range{font-size:12px;font-weight:600;opacity:.7}
-.wsc-body{display:grid;grid-template-columns:1fr 1fr 1fr;padding:10px;gap:7px}
+.wsc-body{display:grid;grid-template-columns:1fr 1fr;padding:10px;gap:7px}
 /* v71: tiap item punya warna sendiri */
 .wsc-item{border-radius:14px;padding:12px 10px;text-align:center;position:relative;overflow:hidden}
 .wsc-item.wsc-inc{background:linear-gradient(135deg,#E6FFF5,#D0FCEA);border:1px solid rgba(0,185,120,.2)}
@@ -2930,9 +2930,10 @@ body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;t
 .wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
 .wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
 .wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
-.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:1px solid var(--bdr);border-radius:14px;box-shadow:none!important}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:0;background:var(--surf)!important;border:1px solid var(--bdr);border-radius:14px;box-shadow:none!important}
 .wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 8px;text-align:left}
-.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item:nth-child(even){border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item:nth-child(n+3){border-top:1px solid var(--bdr)!important}
 .wsc-flat .wsc-ico{display:none}
 .wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
 .wsc-flat .wsc-val{font-size:14px;margin-top:2px}
@@ -2988,9 +2989,10 @@ button,input,select,textarea{font-family:inherit}
 .wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
 .wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
 .wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
-.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:0;border-radius:var(--r-card);box-shadow:var(--sh)!important}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:0;background:var(--surf)!important;border:0;border-radius:var(--r-card);box-shadow:var(--sh)!important}
 .wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 10px;text-align:left}
-.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item:nth-child(even){border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item:nth-child(n+3){border-top:1px solid var(--bdr)!important}
 .wsc-flat .wsc-ico{display:none}
 .wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
 .wsc-flat .wsc-val{font-size:14px;margin-top:2px}
@@ -3465,7 +3467,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v80';
+const APP_VERSION = 'v86';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -5787,6 +5789,8 @@ function saveQAConfig(){
 // tapi ditampilkan terpisah di UI. net = masuk - keluar (keluar sudah include tabungan)
 // L2: SATU definisi "pengeluaran nyata": bukan tabungan dan bukan transfer antar akun (pindah/mutasi).
 function isRealExpense(t){return !!t&&t.tipe==='pengeluaran'&&t.subTipe!=='tabungan'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi';}
+/* Sisa = Masuk - Keluar - Ditabung (satu definisi untuk semua tampilan) */
+function netOf(c){return (c.inc||0)-(c.exp||0)-(c.tab||0);}
 function isRealIncome(t){return !!t&&t.tipe==='pemasukan'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi'&&t.subTipe!=='tabungan';}
 // L3: Keluar (exp) | Ditabung (tab) | Sisa (net) = Masuk - Keluar - Ditabung. Selalu jumlahkan ke angka yang sama.
 function calcS(txs){let masuk=0,keluar=0,tabung=0;txs.forEach(t=>{const st=t.subTipe||'';if(st==='pindah'||st==='mutasi'){/* skip */}else if(t.tipe==='pemasukan'){masuk+=+t.jumlah;}else if(t.tipe==='pengeluaran'){keluar+=+t.jumlah;if(st==='tabungan')tabung+=+t.jumlah;}});return{inc:masuk,exp:keluar-tabung,tab:tabung,net:masuk-keluar};}
@@ -6188,13 +6192,7 @@ function renderWeeklySummary(){
   });
   if(!txsWeek.length)return'';
 
-  let wInc=0,wExp=0,wTab=0;
-  txsWeek.forEach(t=>{
-    if(t.subTipe==='tabungan')wTab+=(+t.jumlah||0);
-    else if(t.tipe==='pemasukan')wInc+=(+t.jumlah||0);
-    else if(t.tipe==='pengeluaran')wExp+=(+t.jumlah||0);
-  });
-  const wNet=wInc-wExp;
+  const _wc=calcS(txsWeek);const wInc=_wc.inc,wExp=_wc.exp,wTab=_wc.tab||0,wNet=netOf(_wc);
 
   const startStr=startOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
   const endStr=endOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
@@ -6215,9 +6213,13 @@ function renderWeeklySummary(){
         <div class="wsc-lbl">Keluar</div>
         <div class="wsc-val" style="color:var(--exp)">${rps(wExp)}</div>
       </div>
-      <div class="wsc-item wsc-net">
+      <div class="wsc-item wsc-tab" style="background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border:1px solid rgba(245,158,11,.25)">
+<div class="wsc-lbl">Ditabung</div>
+<div class="wsc-val" style="color:#B45309">${rps(wTab)}</div>
+</div>
+<div class="wsc-item wsc-net">
         <div class="wsc-ico"><svg viewBox="0 0 16 16" fill="none" stroke="${wNet>=0?'var(--p)':'var(--exp)'}" stroke-width="2.2" stroke-linecap="round" width="14" height="14"><line x1="2" y1="8" x2="14" y2="8"/>${wNet>=0?'<polyline points="10,4 14,8 10,12"/>':'<polyline points="6,4 2,8 6,12"/>'}</svg></div>
-        <div class="wsc-lbl">Bersih</div>
+        <div class="wsc-lbl">Sisa</div>
         <div class="wsc-val" style="color:${wNet>=0?'var(--p)':'var(--exp)'}">${wNet>=0?'+':''}${rps(wNet)}</div>
       </div>
     </div>
@@ -6440,7 +6442,7 @@ function renderChartHomePeriod(){
     }else{
       const wks=[[1,7],[8,14],[15,21],[22,28],[29,31]];
       const incData=[],expData=[],tabData=[],netData=[];
-      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incData.push(cs.inc);expData.push(cs.exp);tabData.push(cs.tab||0);netData.push(cs.inc-cs.exp);});
+      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incData.push(cs.inc);expData.push(cs.exp);tabData.push(cs.tab||0);netData.push(netOf(cs));});
       let datasets;
       if(view==='pemasukan'){
         const dyn=yScaleDynamic([{data:incData}]);if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
@@ -6960,7 +6962,7 @@ function renderChart6M(canvasId){
     const dyn=yScaleDynamic(allDS);
     if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
     // IDE #10: Render summary strip dengan animasi angka
-    _renderAnimatedSummaryStrip(incD,expD);
+    _renderAnimatedSummaryStrip(incD,expD,tabD6);
     charts[canvasId]=new Chart(ctx,{data:{labels:months,datasets},type:'line',options:opts});
   }catch(e){console.error(e);}
 }
@@ -7146,7 +7148,7 @@ function renderLap(){
   const prev=prevM(vM,vY);
   const ps=calcS(txMonth(prev.m,prev.y));
   const mn=new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
-  const diffI=cs.inc-ps.inc;const diffE=cs.exp-ps.exp;
+  const diffI=cs.inc-ps.inc;const diffE=cs.exp-ps.exp;const diffT=(cs.tab||0)-(ps.tab||0);const diffN=cs.net-ps.net;
   const prevHas=txMonth(prev.m,prev.y).length>0;
   const NOPREV='Belum ada data bulan lalu';
   const dArrow=d=>d===0?'Sama dengan bulan lalu':(d>0?'▲ +':'▼ -')+rps(Math.abs(d));
@@ -7162,7 +7164,7 @@ function renderLap(){
       <div class="mnav-tit" style="color:#fff;font-size:18px;font-weight:800">${mn}</div>
       <button class="mnav-btn" onclick="chM(1)" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);color:#fff">›</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:1">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:1">
       <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
         <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Masuk</div>
         <div style="font-size:15px;font-weight:800;color:#86EFAC">${rps(cs.inc)}</div>
@@ -7174,7 +7176,12 @@ function renderLap(){
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffE):'&nbsp;'}</div>
       </div>
       <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
-        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Bersih</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Ditabung</div>
+        <div style="font-size:15px;font-weight:800;color:#FCD34D">${rps(cs.tab||0)}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffT):'&nbsp;'}</div>
+      </div>
+      <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
+        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Sisa</div>
         <div style="font-size:15px;font-weight:800;color:${cs.net>=0?'#86EFAC':'#FCA5A5'}">${cs.net>=0?'+':''}${rps(cs.net)}</div>
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${curTxs.length} transaksi</div>
       </div>
@@ -7193,8 +7200,9 @@ function renderLap(){
   <div class="cmp-grid" style="padding:0 14px 12px">
     <div class="cmp-c"><div class="cmp-lbl">Pemasukan</div><div class="cmp-val">${rps(cs.inc)}</div><div class="cmp-diff ${prevHas?(diffI>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffI):NOPREV}</div></div>
     <div class="cmp-c"><div class="cmp-lbl">Pengeluaran</div><div class="cmp-val">${rps(cs.exp)}</div><div class="cmp-diff ${prevHas?(diffE<=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffE):NOPREV}</div></div>
-    <div class="cmp-c"><div class="cmp-lbl">Saldo Bersih</div><div class="cmp-val" style="color:${cs.net>=0?'var(--inc)':'var(--exp)'}">${rps(cs.net)}</div><div class="cmp-diff d-eq">bulan ini</div></div>
-    <div class="cmp-c"><div class="cmp-lbl">Jml Transaksi</div><div class="cmp-val">${curTxs.length}</div><div class="cmp-diff d-eq">${prevHas?'vs '+txMonth(prev.m,prev.y).length+' bulan lalu':NOPREV}</div></div>
+    <div class="cmp-c"><div class="cmp-lbl">Ditabung</div><div class="cmp-val">${rps(cs.tab||0)}</div><div class="cmp-diff ${prevHas?(diffT>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffT):NOPREV}</div></div>
+    <div class="cmp-c"><div class="cmp-lbl">Sisa</div><div class="cmp-val" style="color:${cs.net>=0?'var(--inc)':'var(--exp)'}">${cs.net>=0?'+':''}${rps(cs.net)}</div><div class="cmp-diff ${prevHas?(diffN>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffN):NOPREV}</div></div>
+    <div class="cmp-c" style="grid-column:1/-1"><div class="cmp-lbl">Jml Transaksi</div><div class="cmp-val">${curTxs.length}</div><div class="cmp-diff d-eq">${prevHas?'vs '+txMonth(prev.m,prev.y).length+' bulan lalu':NOPREV}</div></div>
   </div>
   </div>`;
 
@@ -7308,7 +7316,7 @@ function renderLap(){
     <div class="chart-stat-badges">
       <div class="chart-stat-badge csb-inc">↑ Masuk ${rps(cs.inc)}</div>
       <div class="chart-stat-badge csb-exp">↓ Keluar ${rps(cs.exp)}</div>
-      <div class="chart-stat-badge ${cs.net>=0?'csb-inc':'csb-exp'}">${cs.net>=0?'+':'-'}${rps(Math.abs(cs.net))} net</div>
+      <div class="chart-stat-badge ${cs.net>=0?'csb-inc':'csb-exp'}">${cs.net>=0?'+':'-'}${rps(Math.abs(cs.net))} sisa</div>
     </div>
     <div class="chart-wrap-prem"><canvas id="chartPeriod"></canvas></div>
     <div class="chart-insight-strip">
@@ -7557,7 +7565,7 @@ function renderLap(){
           <div style="font-size:12px;font-weight:800;color:var(--txt2);margin-bottom:8px">Breakdown per Minggu</div>
           ${wkActual.map((w,i)=>{
             const wLabel=['Mg 1 (1–7)','Mg 2 (8–14)','Mg 3 (15–21)','Mg 4 (22–28)',`Mg 5 (29–${dim})`][i];
-            const wNet=w.inc-w.exp;
+            const wNet=netOf(w);
             const wPct=projExp>0?Math.round((w.exp/projExp)*100):0;
             if(w.inc===0&&w.exp===0)return `<div class="pred-week pred-week-empty"><span class="pred-week-lbl">${wLabel}</span><span style="font-size:12px;color:var(--txt3)">Belum ada data</span></div>`;
             return `<div class="pred-week">
@@ -7868,9 +7876,9 @@ async function exportPDFLaporan(){
   txt('Dibuat: '+new Date().toLocaleDateString('id-ID'),pw-mg,25,8,'#A5B4FC',false,'right');
   y=38;
 
-  // RINGKASAN 3 KOTAK
-  const bw3=(pw-mg*2-8)/3;
-  [['Pemasukan',rp(cs.inc),'#059669','#D1FAE5'],['Pengeluaran',rp(cs.exp),'#DC2626','#FEE2E2'],['Saldo Bersih',rp(cs.net),cs.net>=0?'#059669':'#DC2626',cs.net>=0?'#D1FAE5':'#FEE2E2']].forEach(([lb,val,col,bg],i)=>{
+  // RINGKASAN 4 KOTAK
+  const bw3=(pw-mg*2-12)/4;
+  [['Pemasukan',rp(cs.inc),'#059669','#D1FAE5'],['Pengeluaran',rp(cs.exp),'#DC2626','#FEE2E2'],['Ditabung',rp(cs.tab||0),'#B45309','#FEF3C7'],['Sisa',(cs.net>=0?'+':'')+rp(cs.net),cs.net>=0?'#059669':'#DC2626',cs.net>=0?'#D1FAE5':'#FEE2E2']].forEach(([lb,val,col,bg],i)=>{
     const bx=mg+i*(bw3+4);
     fillBox(bx,y,bw3,18,bg,col+'55');
     txt(lb,bx+bw3/2,y+6.5,7,col,true,'center');
@@ -8094,7 +8102,7 @@ function renderChartT6Panels(){
   const CC=getChartColors();
   const months=[],incD=[],expD=[],tabD=[];
   for(let i=5;i>=0;i--){let m=vM-i,y=vY;while(m<0){m+=12;y--;}months.push(new Date(y,m,1).toLocaleDateString('id-ID',{month:'short',year:'2-digit'}));const s=calcS(txMonth(m,y));incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);}
-  const netD=incD.map((v,i)=>v-expD[i]);
+  const netD=incD.map((v,i)=>v-expD[i]-tabD[i]);
   // Gradient factory
   function mkGrad(ctx,color1,color2){
     try{const g=ctx.getContext('2d').createLinearGradient(0,0,0,ctx.offsetHeight||80);g.addColorStop(0,color1);g.addColorStop(1,color2);return g;}catch(e){return color1;}
@@ -8145,7 +8153,7 @@ function renderChartPeriod(){
       const incD=[],expD=[],tabD=[],netD=[],tickLabels=[];
       for(let i=1;i<=dim;i++){
         const dt=curTxs.filter(t=>new Date(t.tgl+'T00:00:00').getDate()===i);
-        const s=calcS(dt);incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);netD.push(s.inc-s.exp);
+        const s=calcS(dt);incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);netD.push(netOf(s));
         tickLabels.push((i===1||i%5===0||i===dim)?String(i):'');
       }
       const todayIdx=vY===new Date().getFullYear()&&vM===new Date().getMonth()?new Date().getDate()-1:-1;
@@ -8165,7 +8173,7 @@ function renderChartPeriod(){
     }else{
       const wks=[[1,7],[8,14],[15,21],[22,28],[29,31]];
       const incD=[],expD=[],tabD=[],netD=[];
-      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incD.push(cs.inc);expD.push(cs.exp);tabD.push(cs.tab||0);netD.push(cs.inc-cs.exp);});
+      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incD.push(cs.inc);expD.push(cs.exp);tabD.push(cs.tab||0);netD.push(netOf(cs));});
       let datasets;
       if(view==='pemasukan'){
         const dyn=yScaleDynamic([{data:incD}]);if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
@@ -8357,8 +8365,8 @@ function renderChartMingguan(){
     const wt=curTxs.filter(t=>{const d=new Date(t.tgl).getDate();return d>=start&&d<=end;});
     const s=calcS(wt);
     incData.push(s.inc);expData.push(s.exp);
-    tabData.push(wt.filter(t=>t.kat==tabKatId).reduce((s,t)=>s+(+t.jumlah),0));
-    netData.push(s.inc-s.exp);
+    tabData.push(s.tab||0);
+    netData.push(netOf(s));
   });
   const ctx=document.getElementById('chartMingguan');if(!ctx)return;
   const opts=chartDefaults();
@@ -13792,9 +13800,10 @@ function renderKal(){
     const dt=new Date(tx.tgl+'T00:00:00');
     if(dt.getMonth()===kalM&&dt.getFullYear()===kalY){
       const k=dt.getDate();
-      if(!dayMap[k])dayMap[k]={inc:0,exp:0,txs:[]};
-      if(tx.tipe==='pemasukan'&&tx.subTipe!=='pindah')dayMap[k].inc+=(+tx.jumlah||0);
-      else if(tx.tipe==='pengeluaran'&&tx.subTipe!=='pindah'&&tx.subTipe!=='mutasi')dayMap[k].exp+=(+tx.jumlah||0);
+      if(!dayMap[k])dayMap[k]={inc:0,exp:0,tab:0,txs:[]};
+      if(tx.subTipe==='pindah'||tx.subTipe==='mutasi'){/* transfer bukan arus kas */}
+      else if(tx.tipe==='pemasukan')dayMap[k].inc+=(+tx.jumlah||0);
+      else if(tx.tipe==='pengeluaran'){if(tx.subTipe==='tabungan')dayMap[k].tab+=(+tx.jumlah||0);else dayMap[k].exp+=(+tx.jumlah||0);}
       dayMap[k].txs.push(tx);
     }
   });
@@ -13817,13 +13826,13 @@ function renderKal(){
     const dm=dayMap[d];
     const todayCls=isToday(dt)?'today':'';
     const selCls=isSelected(dt)?'selected':'';
-    const net=dm?(dm.inc-dm.exp):0;
+    const net=dm?netOf(dm):0;
     let dotsHtml='';
     if(dm){
       if(dm.inc>0)dotsHtml+='<div class="cal-dot inc"></div>';
-      if(dm.exp>0)dotsHtml+='<div class="cal-dot exp"></div>';
+      if(dm.exp>0||dm.tab>0)dotsHtml+='<div class="cal-dot exp"></div>';
     }
-    const amtHtml=dm&&(dm.inc>0||dm.exp>0)?
+    const amtHtml=dm&&(dm.inc>0||dm.exp>0||dm.tab>0)?
       '<div class="cal-amt '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+rps(net).replace('Rp ','')+'</div>':'';
     calHtml+='<div class="cal-cell '+todayCls+' '+selCls+'" onclick="kalSelDate('+d+')">'
       +'<div class="cal-dn">'+d+'</div>'
@@ -13859,13 +13868,13 @@ function renderKalDetail(){
   if(!kalSelDay){
     // Show month summary
     const txsThisM=S.txs.filter(t=>{if(!t.tgl)return false;const dt=new Date(t.tgl+'T00:00:00');return dt.getMonth()===kalM&&dt.getFullYear()===kalY;});
-    const inc=txsThisM.filter(t=>t.tipe==='pemasukan'&&t.subTipe!=='pindah').reduce((s,t)=>s+(+t.jumlah||0),0);
-    const exp=txsThisM.filter(t=>t.tipe==='pengeluaran'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi').reduce((s,t)=>s+(+t.jumlah||0),0);
-    detail.innerHTML='<div class="cal-detail">'
+    const _kc=calcS(txsThisM);const inc=_kc.inc,exp=_kc.exp,tabK=_kc.tab||0,sisaK=netOf(_kc);
+detail.innerHTML='<div class="cal-detail">'
       +'<div class="cal-det-date">Ringkasan '+MONTH_NAMES[kalM]+' '+kalY+'</div>'
       +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x25B2; Pemasukan</span><span style="font-weight:800;color:var(--inc)">'+rps(inc)+'</span></div>'
       +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x25BC; Pengeluaran</span><span style="font-weight:800;color:var(--exp)">'+rps(exp)+'</span></div>'
-      +'<div class="cal-det-row"><span style="color:var(--txt2)">Saldo Bersih</span><span style="font-weight:800;color:'+(inc-exp>=0?'var(--inc)':'var(--exp)')+'">'+rps(inc-exp)+'</span></div>'
+      +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x1F3AF; Ditabung</span><span style="font-weight:800;color:#B45309">'+rps(tabK)+'</span></div>'
++'<div class="cal-det-row"><span style="color:var(--txt2)">Sisa</span><span style="font-weight:800;color:'+(sisaK>=0?'var(--inc)':'var(--exp)')+'">'+(sisaK>=0?'+':'')+rps(sisaK)+'</span></div>'
       +'<div style="font-size:12px;color:var(--txt3);text-align:center;margin-top:10px">Tap tanggal untuk lihat detail transaksi</div>'
       +'</div>';
     return;
@@ -13875,16 +13884,16 @@ function renderKalDetail(){
   const dayName=dayNames[new Date(y,m,d).getDay()];
   const tglStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
   const txs=S.txs.filter(t=>t.tgl===tglStr&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi');
-  const inc=txs.filter(t=>t.tipe==='pemasukan').reduce((s,t)=>s+(+t.jumlah||0),0);
-  const exp=txs.filter(t=>t.tipe==='pengeluaran').reduce((s,t)=>s+(+t.jumlah||0),0);
+  const _dc=calcS(txs);const inc=_dc.inc,exp=_dc.exp,tabDay=_dc.tab||0;
   let h='<div class="cal-detail">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
     +'<div class="cal-det-date">'+dayName+' '+d+'/'+String(m+1).padStart(2,'0')+'/'+String(y).slice(2)+'</div>'
     +'<div style="font-size:12px;font-weight:700;color:var(--txt3)">'+txs.length+' transaksi</div>'
     +'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">'
     +'<div style="background:#E0FFF4;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:var(--inc);text-transform:uppercase">Masuk</div><div style="font-size:14px;font-weight:800;color:var(--inc)">'+rps(inc)+'</div></div>'
     +'<div style="background:#FFF0EB;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:var(--exp);text-transform:uppercase">Keluar</div><div style="font-size:14px;font-weight:800;color:var(--exp)">'+rps(exp)+'</div></div>'
+    +'<div style="background:#FFFBEB;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:#B45309;text-transform:uppercase">Ditabung</div><div style="font-size:14px;font-weight:800;color:#B45309">'+rps(tabDay)+'</div></div>'
     +'</div>';
   if(!txs.length){
     h+='<div style="text-align:center;padding:16px;color:var(--txt3);font-size:13px">Tidak ada transaksi</div>';
@@ -14929,12 +14938,12 @@ window.addEventListener('resize', ()=>{
 
 // ── IDE #10: Animated Count-Up Summary Strip ──
 let _prevSummaryVals={inc:0,exp:0,net:0};
-function _renderAnimatedSummaryStrip(incArr,expArr){
+function _renderAnimatedSummaryStrip(incArr,expArr,tabArr){
   const el=document.getElementById('home6mSummaryStrip');
   if(!el)return;
   const inc=incArr[incArr.length-1]||0;
   const exp=expArr[expArr.length-1]||0;
-  const net=inc-exp;
+  const net=inc-exp-((tabArr&&tabArr[tabArr.length-1])||0);
   const incPrev=incArr[incArr.length-2]||0;
   const expPrev=expArr[expArr.length-2]||0;
   const incDelta=incPrev>0?Math.round(((inc-incPrev)/incPrev)*100):0;
@@ -14958,7 +14967,7 @@ function _renderAnimatedSummaryStrip(incArr,expArr){
     <div class="sum-strip-sep"></div>
     <div class="sum-strip-item">
       <div class="sum-strip-val" id="ssv_net" style="color:${net>=0?'var(--inc)':'var(--exp)'}">${net>=0?'+':''}${rps(net)}</div>
-      <div class="sum-strip-lbl">NET</div>
+      <div class="sum-strip-lbl">SISA</div>
       <div class="sum-strip-delta" style="color:var(--txt3)">bulan ini</div>
     </div>
   </div>`;
