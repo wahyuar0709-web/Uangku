@@ -1,17 +1,63 @@
 {
+  "id": "./index.html",
   "name": "UangKu Pro",
-  "short_name": "UangKu Pro",
+  "short_name": "UangKu",
   "description": "Aplikasi Keuangan Keluarga - Catat, Analisa, Kelola Keuangan",
   "lang": "id",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#5B5BD6",
-  "theme_color": "#5B5BD6",
+  "theme_color": "#3158D4",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Catat Cepat",
+      "short_name": "Catat Cepat",
+      "description": "Catat transaksi dengan 2 tap",
+      "url": "./index.html?tab=quick"
+    },
+    {
+      "name": "Catat Transaksi",
+      "short_name": "Catat",
+      "description": "Catat pengeluaran baru",
+      "url": "./index.html?tab=tx"
+    },
+    {
+      "name": "Lihat Laporan",
+      "short_name": "Laporan",
+      "description": "Lihat laporan keuangan",
+      "url": "./index.html?tab=lap"
+    }
   ]
 }

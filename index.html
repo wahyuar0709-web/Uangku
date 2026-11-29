@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v86 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v88 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -736,6 +736,11 @@ canvas{width:100%!important}
 .donut-legend-name{flex:1;color:var(--txt2);font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .donut-legend-val{color:var(--txt);font-weight:800;font-size:12px;white-space:nowrap}
 .donut-legend-pct{font-size:12px;color:var(--txt3);font-weight:600;margin-left:2px}
+.lap-grp-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 28px);margin:14px 14px 8px;padding:14px 16px;min-height:56px;background:var(--surf);border:1px solid var(--bdr);border-radius:16px;box-shadow:var(--sh);font:inherit;font-size:15px;font-weight:800;color:var(--txt);text-align:left;cursor:pointer}
+.lap-grp-hd small{display:block;font-size:12px;font-weight:600;color:var(--txt3);margin-top:2px}
+.lap-grp-chev{font-size:18px;color:var(--txt3);transition:transform .2s}
+.lap-grp-hd[aria-expanded="false"] .lap-grp-chev{transform:rotate(-90deg)}
+.lap-grp-bd[hidden]{display:none}
 .chart-insight-strip{background:var(--surf2);border-top:1px solid var(--bdr);padding:9px 16px;display:flex;align-items:center;gap:7px}
 .chart-insight-ico{font-size:14px}
 .chart-insight-txt{font-size:12px;color:var(--txt2);font-weight:600;flex:1;line-height:1.4}
@@ -2596,49 +2601,8 @@ canvas{width:100%!important}
 </svg>
 
 <script>
-// ═══════════════════════════════════════
-// PWA — MANIFEST (Blob injection)
-// ═══════════════════════════════════════
-(function(){
-  const manifest = {
-    name: 'UangKu Pro',
-    short_name: 'UangKu',
-    description: 'Aplikasi Keuangan Keluarga Lengkap',
-    start_url: window.location.href.split('#')[0],
-    display: 'standalone',
-    orientation: 'portrait',
-    background_color: '#5B4FE8',
-    theme_color: '#5B4FE8',
-    lang: 'id',
-    categories: ['finance', 'productivity'],
-    icons: [
-      {
-        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%235B4FE8'/><text y='130' x='96' text-anchor='middle' font-size='110'>💰</text></svg>",
-        sizes: '192x192',
-        type: 'image/svg+xml',
-        purpose: 'any maskable'
-      },
-      {
-        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%235B4FE8'/><text y='360' x='256' text-anchor='middle' font-size='300'>💰</text></svg>",
-        sizes: '512x512',
-        type: 'image/svg+xml',
-        purpose: 'any maskable'
-      }
-    ],
-    shortcuts: [
-      // FIX #9: Gunakan base URL tanpa hash agar tidak terjadi double-hash
-      {name:'⚡ Catat Cepat',short_name:'Catat Cepat',description:'Catat transaksi dengan 2 tap',url:window.location.href.split('#')[0]+'?tab=quick'},
-      {name:'Catat Transaksi',short_name:'Catat',description:'Catat pengeluaran baru',url:window.location.href.split('#')[0]+'?tab=tx'},
-      {name:'Lihat Laporan',short_name:'Laporan',description:'Lihat laporan keuangan',url:window.location.href.split('#')[0]+'?tab=lap'}
-    ]
-  };
-  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
-  const url = URL.createObjectURL(blob);
-  const link = document.querySelector('link[rel="manifest"]') || document.createElement('link');
-  link.rel = 'manifest';
-  link.href = url;
-  if(!document.querySelector('link[rel="manifest"]')) document.head.appendChild(link);
-})();
+// PWA — manifest memakai file statis manifest.json (<link rel="manifest"> di <head>).
+// Manifest Blob + ikon SVG data: dihapus karena membuat Chrome HP hanya menawarkan "Tambah ke layar utama", bukan "Instal".
 
 // ═══════════════════════════════════════
 // PWA — SERVICE WORKER (Inline via Blob)
@@ -2646,7 +2610,7 @@ canvas{width:100%!important}
 // Gunakan clientId dan postMessage agar SW bisa mengambil URL asli halaman.
 // ═══════════════════════════════════════
 // Service Worker: skip di Android WebView (tidak didukung & menyebabkan error)
-const _isAndroidWebView = /wv/.test(navigator.userAgent) || /Android.*Version\/\d/.test(navigator.userAgent) || (window.Android !== undefined) || (window.NativeBridge !== undefined && !navigator.userAgent.includes('Chrome/'));
+const _isAndroidWebView = /wv/.test(navigator.userAgent) || (/Android.*Version\/\d/.test(navigator.userAgent)&&!/Chrome\//.test(navigator.userAgent)) || (window.Android !== undefined) || (window.NativeBridge !== undefined && !navigator.userAgent.includes('Chrome/'));
 if('serviceWorker' in navigator && !_isAndroidWebView){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./sw.js', {scope: './'})
@@ -3467,7 +3431,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v86';
+const APP_VERSION = 'v88';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -7228,16 +7192,33 @@ function renderLap(){
 
   h+=`<div style="margin:-16px 14px 0;position:relative;z-index:10;background:var(--surf);border-radius:22px 22px 0 0;padding:12px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.06)">`;
 
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-down"/></svg>Perbandingan Bulan Lalu</span></div>${_mtd?`<div style="font-size:12px;font-weight:800;color:var(--txt3);background:var(--surf2);padding:3px 8px;border-radius:20px">s.d. tgl ${mtdDay}</div>`:''}</div>
-  <div class="cmp-grid" style="padding:0 14px 12px">
-    <div class="cmp-c"><div class="cmp-lbl">Pemasukan</div><div class="cmp-val">${rps(cs.inc)}</div><div class="cmp-diff ${prevHas?(diffI>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffI):NOPREV}</div></div>
-    <div class="cmp-c"><div class="cmp-lbl">Pengeluaran</div><div class="cmp-val">${rps(cs.exp)}</div><div class="cmp-diff ${prevHas?(diffE<=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffE):NOPREV}</div></div>
-    <div class="cmp-c"><div class="cmp-lbl">Ditabung</div><div class="cmp-val">${rps(cs.tab||0)}</div><div class="cmp-diff ${prevHas?(diffT>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffT):NOPREV}</div></div>
-    <div class="cmp-c"><div class="cmp-lbl">Sisa</div><div class="cmp-val" style="color:${cs.net>=0?'var(--inc)':'var(--exp)'}">${cs.net>=0?'+':''}${rps(cs.net)}</div><div class="cmp-diff ${prevHas?(diffN>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffN):NOPREV}</div></div>
-    <div class="cmp-c" style="grid-column:1/-1"><div class="cmp-lbl">Jml Transaksi</div><div class="cmp-val">${curTxs.length}</div><div class="cmp-diff d-eq">${prevHas?'vs '+prevCnt+' bulan lalu'+(_mtd?' (s.d. tgl '+mtdDay+')':''):NOPREV}</div></div>
-  </div>
-  </div>`;
+  const _sec={};let _hS;
+  _hS=h;h='';
+  // ── LAJU PENGELUARAN (garis kumulatif bulan ini vs bulan lalu) ──
+  (()=>{
+    const d=lapCumul(vM,vY);
+    const nm=new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'});
+    let msg,col='var(--txt3)';
+    if(d.prevTot<=0){msg='Belum ada pengeluaran bulan lalu sebagai pembanding';}
+    else{
+      const diff=d.curTo-d.prevTo;
+      const pre=d.isCur?'s.d. tgl '+d.lastDay:'total '+nm;
+      if(diff===0){msg=`${pre}: ${rps(d.curTo)} · sama dengan ${d.pLabel}`;}
+      else{msg=`${pre}: ${rps(d.curTo)} vs ${rps(d.prevTo)} (${d.pLabel}) · ${diff>0?'lebih boros':'lebih hemat'} ${rps(Math.abs(diff))}`;col=diff>0?'var(--exp)':'var(--inc)';}
+    }
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-down"/></svg>Laju Pengeluaran</span></div></div>
+    <div class="chart-card-premium">
+      <div style="padding:12px 16px 0;display:flex;gap:6px;flex-wrap:wrap">
+        <div class="chart-stat-badge csb-exp">${nm}${d.isCur?' s.d. tgl '+d.lastDay:''} ${rps(d.curTo)}</div>
+        <div class="chart-stat-badge csb-neu">${d.pLabel}${d.isCur?' s.d. tgl '+d.lastDay:''} ${rps(d.prevTo)}</div>
+      </div>
+      <div id="chartCumulWrap" style="height:200px;padding:8px 8px 0"><canvas id="chartCumul"></canvas></div>
+      <div class="chart-insight-strip" style="color:${col}">${msg}</div>
+    </div>`;
+  })();
 
+  _sec.laju=h;h=_hS;
+  _hS=h;h='';
   // ── HEATMAP KALENDER ──
   (()=>{
     const dim=new Date(vY,vM+1,0).getDate();
@@ -7333,30 +7314,8 @@ function renderLap(){
   })();
 
 
-  // Tren Harian & Mingguan
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-up"/></svg>Tren Periode</span></div>
-  <div class="lapPeriodChartPills" style="display:flex;gap:5px">
-    <div class="pill ${lapPeriodChart==='harian'?'on':''}" onclick="setLapPeriodChart('harian',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Harian</div>
-    <div class="pill ${lapPeriodChart==='mingguan'?'on':''}" onclick="setLapPeriodChart('mingguan',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Mingguan</div>
-  </div></div>
-  <div class="cvt-row">
-    <div class="cvt ${lapPeriodView==='gabungan'?'on':''}" onclick="setLapPeriodView('gabungan',this)">📊 Gabungan</div>
-    <div class="cvt ${lapPeriodView==='pemasukan'?'on-inc':''}" onclick="setLapPeriodView('pemasukan',this)">Masuk</div>
-    <div class="cvt ${lapPeriodView==='pengeluaran'?'on-exp':''}" onclick="setLapPeriodView('pengeluaran',this)">Keluar</div>
-  </div>
-  <div class="chart-card-premium">
-    <div class="chart-stat-badges">
-      <div class="chart-stat-badge csb-inc">↑ Masuk ${rps(cs.inc)}</div>
-      <div class="chart-stat-badge csb-exp">↓ Keluar ${rps(cs.exp)}</div>
-      <div class="chart-stat-badge ${cs.net>=0?'csb-inc':'csb-exp'}">${cs.net>=0?'+':'-'}${rps(Math.abs(cs.net))} sisa</div>
-    </div>
-    <div class="chart-wrap-prem"><canvas id="chartPeriod"></canvas></div>
-    <div class="chart-insight-strip">
-      <span class="chart-insight-ico">💡</span>
-      <span class="chart-insight-txt">Bar = nominal · Net line = surplus/defisit per periode</span>
-    </div>
-  </div>`;
-
+  _sec.heat=h;h=_hS;
+  _hS=h;h='';
   // Tren 6 Bulan — upgraded
   (()=>{
     const inc6=[],exp6=[],tab6=[],lab6=[];
@@ -7426,13 +7385,15 @@ function renderLap(){
     else if(inc6[5]>0&&ratioSave<10)insights.push({ico:'💡',title:'Tingkatkan Tabungan',sub:`Baru ${ratioSave}% dari pemasukan ditabung. Targetkan minimal 20%.`,color:'var(--gold)'});
     if(inc6[5]-exp6[5]<0)insights.push({ico:'🚨',title:'Defisit Bulan Ini',sub:`Pengeluaran melebihi pemasukan ${rps(Math.abs(inc6[5]-exp6[5]))}. Waktunya review budget.`,color:'var(--exp)'});
     if(insights.length){
-      h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Smart Insights</span></div></div>
+      _sec.ins=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Smart Insights</span></div></div>
       <div class="insight-card">
-        ${insights.map(ins=>`<div class="insight-row"><div class="insight-ico">${ins.ico}</div><div class="insight-body"><div class="insight-title" style="color:${ins.color}">${ins.title}</div><div class="insight-sub">${ins.sub}</div></div></div>`).join('')}
+        ${insights.slice(0,3).map(ins=>`<div class="insight-row"><div class="insight-ico">${ins.ico}</div><div class="insight-body"><div class="insight-title" style="color:${ins.color}">${ins.title}</div><div class="insight-sub">${ins.sub}</div></div></div>`).join('')}
       </div>`;
     }
   })();
 
+  _sec.t6=h;h=_hS;
+  _hS=h;h='';
   if(topKat.length){
     // Donut chart kategori pengeluaran
     h+=`<div class="sh"><span class="st">Kategori Pengeluaran</span></div>
@@ -7458,53 +7419,8 @@ function renderLap(){
     h+=`</div>`;
   }
 
-  if(S.budget.length){const _hBak=h;try{
-    const totalBudgetHome=S.budget.reduce((s,b)=>s+b.amount,0);
-    const totalSpentHome=S.budget.reduce((s,b)=>{
-      const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((ss,t)=>ss+(+t.jumlah),0);
-      return s+Math.min(exp,b.amount*1.5);
-    },0);
-    const totalPctHome=totalBudgetHome>0?Math.round((totalSpentHome/totalBudgetHome)*100):0;
-    const overCount=S.budget.filter(b=>{const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((s,t)=>s+(+t.jumlah),0);return exp>b.amount;}).length;
-    h+=`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Bulan Ini</span><button class="slink" onclick="goToBudget()">Lihat Semua</button></div>
-    <div class="card" onclick="goToBudget()" style="cursor:pointer">
-      <div style="padding:13px 16px 6px;border-bottom:1px solid var(--bdr)">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <div>
-            <div style="font-size:12px;color:var(--txt3);font-weight:600">Terpakai dari total budget</div>
-            <div style="font-size:18px;font-weight:800;color:var(--txt);letter-spacing:-.5px;margin-top:1px">${rps(totalSpentHome)} <span style="font-size:12px;color:var(--txt3);font-weight:500">/ ${rps(totalBudgetHome)}</span></div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:${totalPctHome>=100?'var(--exp)':totalPctHome>=80?'var(--gold)':'var(--inc)'}">${totalPctHome}%</div>
-            ${overCount>0?`<div style="font-size:12px;color:var(--exp);font-weight:700">${overCount} melebihi!</div>`:''}
-          </div>
-        </div>
-        <div style="height:8px;background:var(--bdr);border-radius:8px;overflow:hidden;margin-bottom:4px">
-          <div style="height:100%;width:${Math.min(100,totalPctHome)}%;background:${totalPctHome>=100?'var(--exp)':totalPctHome>=80?'var(--gold)':'var(--inc)'};border-radius:8px;transition:width .7s"></div>
-        </div>
-        <div style="font-size:12px;color:var(--txt3);text-align:right;padding-bottom:4px">Tap untuk detail per kategori →</div>
-      </div>`;
-    S.budget.slice(0,4).forEach(b=>{
-      const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((s,t)=>s+(+t.jumlah),0);
-      const pct=b.amount>0?Math.min(120,Math.round((exp/b.amount)*100)):0;
-      const over=exp>b.amount;
-      const color=pct>=100?'var(--exp)':pct>=80?'var(--gold)':'var(--inc)';
-      h+=`<div class="bud-item" onclick="event.stopPropagation();goToBudget()">
-        <div class="bud-top">
-          <div class="bud-left"><div class="bud-ico">${ki(b.katId)}</div><div><div class="bud-name">${esc(kn(b.katId))}</div></div></div>
-          <div class="bud-nums" style="color:${color};font-weight:700">${rps(exp)} / ${rps(b.amount)}</div>
-        </div>
-        <div class="bud-bg"><div class="bud-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div>
-        <div class="bud-foot"><span style="color:${color};font-weight:600">${pct}%</span><span class="${over?'bud-over':''}">${over?'🚨 Melebihi!':'✅ '+rps(b.amount-exp)+' sisa'}</span></div>
-      </div>`;
-    });
-    if(S.budget.length>4){
-      h+=`<div style="padding:10px 16px;text-align:center;font-size:12px;color:var(--p);font-weight:700">+${S.budget.length-4} lainnya — Tap untuk lihat semua</div>`;
-    }
-    h+=`</div>`;
-  }catch(e){h=_hBak;console.error('[Laporan] seksi budget gagal:',e);}
-  }
-
+  _sec.donut=h;h=_hS;
+  _hS=h;h='';
   // ── PREDIKSI AKHIR BULAN ──
   if(S.config?.showPrediksi!==false)(()=>{
     const now0=new Date();
@@ -7619,6 +7535,8 @@ function renderLap(){
     </div>`;
   })();
 
+  _sec.pred=h;h=_hS;
+  _hS=h;h='';
   // ── BUDGET HARIAN ──
   if(S.config?.showBudgetHarian!==false)(()=>{
     const now=new Date();
@@ -7699,6 +7617,8 @@ function renderLap(){
     </div>`;
   })();
 
+  _sec.bh=h;h=_hS;
+  _hS=h;h='';
   // ── IDE #04: Waterfall Cashflow Chart ──
   h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-drop"/></svg>Cashflow Bridge ${vM===new Date().getMonth()&&vY===new Date().getFullYear()?'Bulan Ini':new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'})}</span></div></div>
   <div class="chart-waterfall-wrap">
@@ -7707,23 +7627,14 @@ function renderLap(){
     <div id="chartWaterfallSummary"></div>
   </div>`;
 
-  // ── IDE #07: Stacked Bar Mingguan ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-layers"/></svg>Komposisi Pengeluaran / Minggu</span></div></div>
-  <div class="chart-stacked-wrap">
-    <div id="chartStackedWeeklyWrap"><canvas id="chartStackedWeekly"></canvas></div>
-  </div>`;
-
-  // ── IDE #09: Multi-Period Overlay ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-sync"/></svg>Perbandingan 3 Bulan</span></div></div>
-  <div class="chart-multiperiod-wrap">
-    <div style="margin-bottom:8px;font-size:12px;color:var(--txt3);font-weight:600">Pengeluaran harian: ${new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'})} vs 2 bulan sebelumnya</div>
-    <div id="chartMultiPeriodWrap"><canvas id="chartMultiPeriod"></canvas></div>
-  </div>`;
-
-  // ── IDE #06: Budget Gauges ──
-  // R5/R11: gauge selalu menghitung bulan berjalan -> tampil hanya saat bulan berjalan yang dilihat
-  if(vY===new Date().getFullYear()&&vM===new Date().getMonth())h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Gauge</span></div></div>
-  <div class="gauges-section"><div class="gauges-row" id="budgetGaugesRow"></div></div>`;
+  _sec.wf=h;h=_hS;
+  const _lo=_lapOpenState();
+  const _grp=(id,title,sub,body)=>{const o=!!_lo[id];return `<div id="lapg-${id}"><button type="button" class="lap-grp-hd" aria-expanded="${o}" aria-controls="lapgb-${id}" onclick="toggleLapGroup('${id}')"><span>${title}<small>${sub}</small></span><span class="lap-grp-chev" aria-hidden="true">▾</span></button><div class="lap-grp-bd" id="lapgb-${id}"${o?'':' hidden'}>${body}</div></div>`;};
+  h+=(_sec.laju||'')+'</div>';
+  h+=(_sec.pred||'')+(_sec.bh||'');
+  h+=_sec.ins||'';
+  h+=_grp('peng','Pengeluaran','Kategori dan kalender harian',(_sec.donut||'')+(_sec.heat||''));
+  h+=_grp('tren','Tren &amp; Saldo','6 bulan terakhir dan saldo awal → akhir',(_sec.t6||'')+(_sec.wf||''));
 
   h+=`<div class="sh"><span class="st">Export Laporan</span></div>
   <div class="export-row"><button class="export-btn exp-xls" onclick="exportExcel('bulan')">&#x1F4E5; Excel Bulan Ini</button></div>
@@ -7741,9 +7652,9 @@ function renderLap(){
   if(pLapEl&&!pLapEl.classList.contains('active')){pLapEl.classList.add('active');}
   // v42 FIX Bug#5: destroy semua lap charts sebelum buat ulang untuk cegah memory leak
   // S5-01 FIX: tambah chartT6Inc/Exp/All + IDE charts yang juga direbuild tiap renderLap()
-  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartPeriod','chartDonutKat','chartMingguan',
-   'chartT6Inc','chartT6Exp','chartT6All',
-   'chartWaterfall','chartStackedWeekly','chartMultiPeriod'].forEach(id=>{
+  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartDonutKat','chartMingguan',
+   'chartT6Inc','chartT6Exp','chartT6All','chartCumul',
+   'chartWaterfall'].forEach(id=>{
     if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}
   });
   setTimeout(()=>{
@@ -7752,23 +7663,70 @@ function renderLap(){
       document.querySelectorAll('#lapBody canvas').forEach(cv=>{
         if(cv.parentElement)cv.parentElement.innerHTML='<div style="text-align:center;padding:20px 14px;color:var(--txt3);font-size:12px;background:var(--surf2);border-radius:12px;margin:8px 14px">📵 Grafik tidak tersedia (mode offline)<br><span style="font-size:12px">Data tetap tampil di tabel atas</span></div>';
       });
-      _renderBudgetGauges();
       return;
     }
-    if(lapTrend==='all3'){renderChartT6Panels();}else{renderChartTrend();}
-    renderChartPeriod();
-    if(topKat.length){renderChartDonutKat('chartDonutKat',katMap);}
-    // IDE #04: Waterfall Cashflow (SVG)
-    renderChartWaterfall('chartWaterfall');
-    // IDE #07: Stacked Bar Mingguan (SVG)
-    renderChartStackedWeekly('chartStackedWeekly');
-    // IDE #09: Multi-Period Overlay (SVG)
-    renderChartMultiPeriod('chartMultiPeriod');
-    // IDE #03: upgrade heatmap interactivity
+    renderChartCumul();
+    _lapRenderGroups(katMap,topKat);
     setTimeout(_upgradeHeatmap,200);
-    // IDE #06: gauges di laporan
-    _renderBudgetGauges();
   },50);
+}
+// ── Laporan: grup lipat + Laju Pengeluaran ──
+function _lapOpenState(){let o={};try{o=JSON.parse(localStorage.getItem('ukp_lapOpen')||'{}')||{};}catch(e){}return{peng:o.peng!==undefined?!!o.peng:true,tren:o.tren!==undefined?!!o.tren:false};}
+function _lapRenderGroups(katMap,topKat){
+  const o=_lapOpenState();
+  if(typeof Chart==='undefined')return;
+  if(o.peng&&topKat&&topKat.length)renderChartDonutKat('chartDonutKat',katMap);
+  if(o.tren)_lapRenderTren();
+}
+function _lapRenderTren(){
+  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartT6Inc','chartT6Exp','chartT6All','chartWaterfall'].forEach(id=>{if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}});
+  try{if(lapTrend==='all3')renderChartT6Panels();else renderChartTrend();}catch(e){console.error(e);}
+  try{renderChartWaterfall('chartWaterfall');}catch(e){console.error(e);}
+}
+function toggleLapGroup(id){
+  const o=_lapOpenState();o[id]=!o[id];
+  try{localStorage.setItem('ukp_lapOpen',JSON.stringify(o));}catch(e){}
+  const bd=document.getElementById('lapgb-'+id),hd=document.querySelector('#lapg-'+id+' .lap-grp-hd');
+  if(bd){if(o[id])bd.removeAttribute('hidden');else bd.setAttribute('hidden','');}
+  if(hd)hd.setAttribute('aria-expanded',o[id]?'true':'false');
+  if(o[id]&&typeof Chart!=='undefined'){
+    setTimeout(()=>{
+      if(id==='tren')_lapRenderTren();
+      else if(id==='peng'){const km={};txMonth(vM,vY).filter(isRealExpense).forEach(t=>{km[t.kat]=(km[t.kat]||0)+(+t.jumlah);});if(Object.keys(km).length)renderChartDonutKat('chartDonutKat',km);}
+    },30);
+  }
+}
+function lapCumul(m,y){
+  const now=new Date(),isCur=m===now.getMonth()&&y===now.getFullYear();
+  const pv=prevM(m,y);
+  const dimC=new Date(y,m+1,0).getDate(),dimP=new Date(pv.y,pv.m+1,0).getDate();
+  const dimMax=Math.max(dimC,dimP);
+  const lastDay=isCur?Math.min(now.getDate(),dimC):dimC;
+  const daily=(mm,yy)=>{const a={};txMonth(mm,yy).filter(isRealExpense).forEach(t=>{const d=+String(t.tgl).slice(8,10);a[d]=(a[d]||0)+(+t.jumlah);});return a;};
+  const dc=daily(m,y),dp=daily(pv.m,pv.y);
+  const c=[],p=[];let sc=0,sp=0,prevAtLast=0;
+  for(let d=1;d<=dimMax;d++){
+    if(d<=dimC&&d<=lastDay){sc+=dc[d]||0;c.push(sc);}else c.push(null);
+    if(d<=dimP){sp+=dp[d]||0;p.push(sp);if(d<=lastDay)prevAtLast=sp;}else p.push(null);
+  }
+  const prevTot=sp;
+  return{isCur,lastDay,dimMax,c,p,curTo:sc,prevTot,prevTo:isCur?prevAtLast:prevTot,
+    pLabel:new Date(pv.y,pv.m,1).toLocaleDateString('id-ID',{month:'long'}),
+    cLabel:new Date(y,m,1).toLocaleDateString('id-ID',{month:'long'})};
+}
+function renderChartCumul(){
+  if(dChart('chartCumul'))return;
+  const ctx=document.getElementById('chartCumul');if(!ctx)return;
+  const d=lapCumul(vM,vY);
+  const opts=chartDefaults();const CC=getChartColors();
+  const labels=[];for(let i=1;i<=d.dimMax;i++)labels.push((i===1||i%5===0||i===d.dimMax)?String(i):'');
+  opts.scales=opts.scales||{};opts.scales.x={...(opts.scales.x||{}),ticks:{...((opts.scales.x||{}).ticks||{}),autoSkip:false,maxRotation:0,minRotation:0}};
+  opts.plugins=opts.plugins||{};opts.plugins.legend={display:true,position:'bottom',labels:{boxWidth:10,font:{size:11}}};
+  opts.plugins.tooltip={...(opts.plugins.tooltip||{}),filter:it=>it.raw!==null&&it.raw!==undefined,callbacks:{title:it=>'Tgl '+(it[0].dataIndex+1),label:it=>it.dataset.label+': '+rps(it.raw),afterBody:()=>[]}};
+  charts['chartCumul']=new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:d.pLabel,data:d.p,borderColor:'rgba(148,163,184,.9)',backgroundColor:'transparent',borderWidth:2,borderDash:[5,4],pointRadius:0,tension:.2,spanGaps:false},
+    {label:d.cLabel,data:d.c,borderColor:CC.exp||'#EF4444',backgroundColor:'rgba(239,68,68,.10)',fill:true,borderWidth:2.5,pointRadius:0,tension:.2,spanGaps:false}
+  ]},options:opts});
 }
 function chM(d){vM+=d;if(vM<0){vM=11;vY--;}if(vM>11){vM=0;vY++;}renderLap();
   if(charts['chartHome']){try{charts['chartHome'].destroy();}catch(e){}delete charts['chartHome'];}
@@ -8325,7 +8283,7 @@ function renderChartDonutKat(canvasId,katMap){
     // Center label (fallback jika ada el)
     const centerEl=document.getElementById(canvasId+'_center');
     if(centerEl){
-      centerEl.innerHTML=`<div class="dcl-val">${rps(total)}</div><div class="dcl-lbl">Total keluar</div>`;
+      centerEl.innerHTML=''; /* teks tengah sudah digambar plugin kanvas; hindari dobel */
     }
   }catch(e){console.error(e);}
 }
