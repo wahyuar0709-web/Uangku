@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v88 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v90 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -741,6 +741,26 @@ canvas{width:100%!important}
 .lap-grp-chev{font-size:18px;color:var(--txt3);transition:transform .2s}
 .lap-grp-hd[aria-expanded="false"] .lap-grp-chev{transform:rotate(-90deg)}
 .lap-grp-bd[hidden]{display:none}
+.lg-scr{position:fixed;inset:0;z-index:650;background:linear-gradient(155deg,#3158D4 0%,#173B7A 100%);display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 18px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;-webkit-overflow-scrolling:touch}
+.lg-scr.on{display:flex}
+.lg-logo{font-size:44px;line-height:1}.lg-ttl{font-size:24px;font-weight:800;color:#fff;margin-top:10px}.lg-sub{font-size:13px;color:rgba(255,255,255,.7);margin:4px 0 18px;text-align:center}
+.lg-card{width:100%;max-width:400px;background:var(--surf,#fff);color:var(--txt,#111);border-radius:22px;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.28)}
+.lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surf2,#eef0f6);border-radius:12px;padding:4px;margin-bottom:14px}
+.lg-tab{border:0;background:transparent;border-radius:9px;padding:10px;font:inherit;font-size:14px;font-weight:800;color:var(--txt3,#667);cursor:pointer;min-height:44px}
+.lg-tab.on{background:var(--surf,#fff);color:var(--p,#3158D4);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.lg-lbl{display:block;font-size:12px;font-weight:700;color:var(--txt2,#445);margin:10px 0 4px}
+.lg-in{width:100%;box-sizing:border-box;padding:12px 14px;border:2px solid var(--bdr,#dde);border-radius:12px;font:inherit;font-size:15px;background:var(--surf,#fff);color:var(--txt,#111);min-height:46px}
+.lg-in:focus{outline:none;border-color:var(--p,#3158D4)}
+.lg-pw{position:relative}.lg-pw .lg-in{padding-right:52px}
+.lg-eye{position:absolute;right:4px;top:3px;width:44px;height:44px;border:0;background:transparent;font-size:18px;cursor:pointer}
+.lg-btn{width:100%;margin-top:14px;min-height:48px;border:0;border-radius:13px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;background:var(--p,#3158D4);color:#fff}
+.lg-btn[disabled]{opacity:.6;cursor:default}
+.lg-btn.sec{background:var(--surf2,#eef0f6);color:var(--txt,#111)}
+.lg-link{display:block;width:100%;margin-top:10px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--p,#3158D4);cursor:pointer;min-height:40px}
+.lg-err{min-height:18px;margin-top:10px;font-size:13px;font-weight:700;color:var(--exp,#d33);line-height:1.35}
+.lg-ok{color:var(--inc,#0a8f5b)}
+.lg-or{display:flex;align-items:center;gap:10px;margin:12px 0 2px;font-size:12px;color:var(--txt3,#667)}.lg-or:before,.lg-or:after{content:'';flex:1;height:1px;background:var(--bdr,#dde)}
+.lg-note{font-size:12px;color:var(--txt3,#667);text-align:center;margin-top:8px;line-height:1.4}
 .chart-insight-strip{background:var(--surf2);border-top:1px solid var(--bdr);padding:9px 16px;display:flex;align-items:center;gap:7px}
 .chart-insight-ico{font-size:14px}
 .chart-insight-txt{font-size:12px;color:var(--txt2);font-weight:600;flex:1;line-height:1.4}
@@ -3154,6 +3174,37 @@ window.onunhandledrejection=function(e){
 </div>
 
 <!-- Splash -->
+<div class="lg-scr" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+  <div class="lg-logo" aria-hidden="true">💰</div>
+  <div class="lg-ttl" id="lgTitle">UangKu Pro</div>
+  <div class="lg-sub" id="lgSub">Masuk untuk sinkronisasi data ke semua HP keluarga</div>
+  <div class="lg-card">
+    <div id="lgAuth">
+      <div class="lg-tabs" role="tablist"><button type="button" class="lg-tab on" id="lgTabIn" role="tab" onclick="lgTab('in')">Masuk</button><button type="button" class="lg-tab" id="lgTabUp" role="tab" onclick="lgTab('up')">Daftar</button></div>
+      <div id="lgNameRow" style="display:none"><label class="lg-lbl" for="lgName">Nama panggilan (opsional)</label><input class="lg-in" id="lgName" type="text" autocomplete="nickname" maxlength="30"></div>
+      <label class="lg-lbl" for="lgEmail">Email</label><input class="lg-in" id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label class="lg-lbl" for="lgPass">Password</label>
+      <div class="lg-pw"><input class="lg-in" id="lgPass" type="password" autocomplete="current-password"><button type="button" class="lg-eye" id="lgEye" aria-label="Tampilkan password" onclick="lgToggleEye()">👁</button></div>
+      <div id="lgPass2Row" style="display:none"><label class="lg-lbl" for="lgPass2">Ulangi password</label><input class="lg-in" id="lgPass2" type="password" autocomplete="new-password"></div>
+      <div class="lg-err" id="lgErr" role="alert" aria-live="polite"></div>
+      <button type="button" class="lg-btn" id="lgGo" onclick="lgSubmit()">Masuk</button>
+      <button type="button" class="lg-link" id="lgForgot" onclick="lgForgot()">Lupa password?</button>
+      <div class="lg-or">atau</div>
+      <button type="button" class="lg-btn sec" onclick="lgLocal()">Lanjut tanpa akun</button>
+      <div class="lg-note">Tanpa akun, data tersimpan hanya di HP ini. Kamu bisa masuk kapan saja lewat menu Lainnya.</div>
+    </div>
+    <div id="lgRoom" style="display:none">
+      <div class="lg-note" id="lgWho" style="font-weight:700;color:var(--txt2,#445);margin:0 0 12px"></div>
+      <button type="button" class="lg-btn" style="margin-top:0" onclick="lgCreateRoom()">➕ Buat Room Baru</button>
+      <div class="lg-or">atau gabung dengan kode undangan</div>
+      <input class="lg-in" id="cCode" placeholder="KODE UNDANGAN" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;text-align:center">
+      <div class="lg-err" id="lgRoomErr" role="alert" aria-live="polite"></div>
+      <button type="button" class="lg-btn sec" style="margin-top:6px" onclick="lgJoinRoom()">Gabung Room</button>
+      <button type="button" class="lg-link" onclick="lgSkipRoom()">Lewati dulu</button>
+      <button type="button" class="lg-link" style="color:var(--exp,#d33)" onclick="lgSwitchAccount()">Bukan kamu? Keluar</button>
+    </div>
+  </div>
+</div>
 <div class="splash" id="splash" style="display:none">
   <div class="sp-logo">💰</div>
   <div class="sp-title">UangKu Pro</div>
@@ -3431,7 +3482,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v88';
+const APP_VERSION = 'v90';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -3819,7 +3870,9 @@ function disableCloud(){
 async function cloudSignOut(){
   _stopSync();_origLSs('cloudCfg',null);
   try{await _auth.signOut();}catch(e){}
+  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
   closeSheet('ovGen');renderMore();setSyncStatus('offline');toast('Keluar akun');
+  setTimeout(()=>showLogin('auth',_lgRefresh),250);
 }
 
 // ── AUTH + ROOM ───────────────────────────────────────
@@ -3877,6 +3930,123 @@ async function cloudJoinRoom(){
     await _fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid).set({role:'member',email:u.email,joinCode:code,joinedAt:_TS()});
     _saveRoomCfg(iv.roomId);
   }catch(e){toast(_errMsg(e));}
+}
+
+
+// ══════════════════════════════════════════════════════════
+// LOGIN — layar masuk/daftar (Firebase Auth email+password)
+// Local-first: "Lanjut tanpa akun" tetap tersedia; data hanya disinkron bila login + room.
+// ══════════════════════════════════════════════════════════
+let _lgMode='in',_lgCb=null,_lgBusy=false;
+const _LG_LOCAL='ukp_localMode';
+// Keputusan murni (mudah diuji): 'none' | 'auth' | 'room'
+function _loginDecision(o){
+  if(!o.cfgOk||o.localMode)return 'none';
+  if(!o.user)return 'auth';
+  return o.hasRoom?'none':'room';
+}
+function _lgEl(i){return document.getElementById(i);}
+function _lgErr(m,ok,id){const e=_lgEl(id||'lgErr');if(!e)return;e.textContent=m||'';e.classList.toggle('lg-ok',!!ok);}
+function lgTab(m){
+  _lgMode=m==='up'?'up':'in';const up=_lgMode==='up';
+  _lgEl('lgTabIn').classList.toggle('on',!up);_lgEl('lgTabUp').classList.toggle('on',up);
+  _lgEl('lgNameRow').style.display=up?'block':'none';_lgEl('lgPass2Row').style.display=up?'block':'none';
+  _lgEl('lgForgot').style.display=up?'none':'block';
+  _lgEl('lgGo').textContent=up?'Daftar':'Masuk';
+  _lgEl('lgPass').setAttribute('autocomplete',up?'new-password':'current-password');
+  _lgErr('');
+}
+function lgToggleEye(){const i=_lgEl('lgPass'),sh=i.type==='password';i.type=sh?'text':'password';const p2=_lgEl('lgPass2');if(p2)p2.type=i.type;_lgEl('lgEye').setAttribute('aria-label',sh?'Sembunyikan password':'Tampilkan password');}
+function _lgStep(step){
+  _lgEl('lgAuth').style.display=step==='auth'?'block':'none';_lgEl('lgRoom').style.display=step==='room'?'block':'none';
+  _lgEl('lgSub').textContent=step==='room'?'Satu langkah lagi: hubungkan ke room keluarga':'Masuk untuk sinkronisasi data ke semua HP keluarga';
+}
+function showLogin(step,cb){
+  const el=_lgEl('loginScreen');if(!el)return;
+  _lgCb=cb||null;_lgBusy=false;
+  const cfg=LS.g('cloudCfg')||{};
+  if(step==='room'){const u=_auth&&_auth.currentUser;_lgEl('lgWho').textContent='Masuk sebagai '+((u&&u.email)||cfg.email||'');_lgErr('','',  'lgRoomErr');_lgStep('room');}
+  else{_lgStep('auth');lgTab('in');const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;_lgEl('lgPass').value='';}
+  el.classList.add('on');
+  setTimeout(()=>{try{(step==='room'?_lgEl('cCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
+}
+function hideLogin(){
+  const el=_lgEl('loginScreen');if(el)el.classList.remove('on');
+  const cb=_lgCb;_lgCb=null;if(typeof cb==='function'){try{cb();}catch(e){console.error(e);}}
+}
+async function _lgReady(){
+  if(!_cfgOk())throw new Error('Fitur login belum dikonfigurasi (firebase-config.js)');
+  if(!await _waitFirebaseReady(8000))throw new Error('Tidak bisa terhubung ke server login — cek internet');
+  if(!_auth||!_fs)await initFirebase();
+}
+async function lgSubmit(){
+  if(_lgBusy)return;
+  const em=(_lgEl('lgEmail').value||'').trim(),pw=_lgEl('lgPass').value||'',up=_lgMode==='up';
+  if(!em||!pw){_lgErr('Isi email dan password');return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_lgErr('Format email tidak valid');return;}
+  if(up){
+    if(pw.length<8){_lgErr('Password minimal 8 karakter');return;}
+    if(pw!==_lgEl('lgPass2').value){_lgErr('Ulangi password tidak sama');return;}
+  }
+  _lgBusy=true;const b=_lgEl('lgGo');b.disabled=true;b.textContent='Memproses…';_lgErr('');
+  try{
+    await _lgReady();
+    if(up){
+      const cr=await _auth.createUserWithEmailAndPassword(em,pw);
+      const nm=(_lgEl('lgName').value||'').trim();
+      if(nm){try{await cr.user.updateProfile({displayName:nm});}catch(e){}
+        if(!S.config.nama||S.config.nama==='Pengguna'){S.config.nama=nm;LS.s('cfg',S.config);}}
+    }else{await _auth.signInWithEmailAndPassword(em,pw);}
+    _lgAfterAuth();
+  }catch(e){_lgErr(_authMsg(e));}
+  finally{_lgBusy=false;b.disabled=false;b.textContent=_lgMode==='up'?'Daftar':'Masuk';}
+}
+function _lgAfterAuth(){
+  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
+  const cfg=LS.g('cloudCfg');
+  if(cfg&&cfg.roomId){LS.s('cloudCfg',{...cfg,email:_auth.currentUser.email});_startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();renderMore&&_lgRefresh();return;}
+  showLogin('room',_lgCb);
+}
+function _lgRefresh(){try{if(typeof renderMore==='function')renderMore();}catch(e){}}
+async function lgForgot(){
+  const em=(_lgEl('lgEmail').value||'').trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_lgErr('Isi email dulu, lalu tekan Lupa password');return;}
+  try{await _lgReady();await _auth.sendPasswordResetEmail(em);_lgErr('Tautan reset dikirim ke '+em+'. Cek inbox/spam.',true);}
+  catch(e){_lgErr(_authMsg(e));}
+}
+function lgLocal(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();}
+async function lgCreateRoom(){
+  _lgErr('','', 'lgRoomErr');
+  const before=LS.g('cloudCfg');await cloudCreateRoom();
+  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
+  else _lgErr('Gagal membuat room — coba lagi','', 'lgRoomErr');
+}
+async function lgJoinRoom(){
+  _lgErr('','', 'lgRoomErr');
+  const before=LS.g('cloudCfg');await cloudJoinRoom();
+  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
+  else _lgErr('Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
+}
+function lgSkipRoom(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();toast('Kamu sudah masuk. Hubungkan room kapan saja di Sinkronisasi.');}
+async function lgSwitchAccount(){try{await _auth.signOut();}catch(e){}showLogin('auth',_lgCb);}
+// Gerbang saat aplikasi dibuka: tunda splash/onboarding sampai keputusan login selesai.
+async function _loginGate(cont){
+  let done=false;const go=()=>{if(done)return;done=true;cont();};
+  try{
+    if(!_cfgOk()||localStorage.getItem(_LG_LOCAL)==='1')return go();
+    const cfg=LS.g('cloudCfg')||{};
+    let user=null;
+    if(!await _waitFirebaseReady(3500))return go();            // offline / SDK gagal → jangan blokir
+    try{user=await initFirebase();}catch(e){return go();}
+    const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId});
+    if(d==='none')return go();
+    showLogin(d,go);
+  }catch(e){console.warn('[Login] gate:',e);go();}
+}
+// Baris "Akun" di menu Lainnya
+function accountRowTap(){
+  const u=_auth&&_auth.currentUser;
+  if(u)showCloudSetup();else{if(!_cfgOk()){toast('⚠️ Login belum dikonfigurasi');return;}showLogin('auth',_lgRefresh);}
 }
 
 // ── UI ────────────────────────────────────────────────
@@ -4332,9 +4502,13 @@ function _showSplashOrApp(){
   if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
   const loadEl=document.getElementById('loading');
   if(loadEl)loadEl.style.display='none';
-  const seen=LS.g('onb_seen');
-  if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
-  else startSplash();
+  const _cont=()=>{
+    const seen=LS.g('onb_seen');
+    if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
+    else startSplash();
+  };
+  if(loadEl)loadEl.style.display='';   // tampilkan lagi selama gerbang login memeriksa sesi
+  _loginGate(()=>{if(loadEl)loadEl.style.display='none';_cont();});
 }
 
 // ══════════════════════════════════════════════════════════
@@ -7725,7 +7899,7 @@ function renderChartCumul(){
   opts.plugins.tooltip={...(opts.plugins.tooltip||{}),filter:it=>it.raw!==null&&it.raw!==undefined,callbacks:{title:it=>'Tgl '+(it[0].dataIndex+1),label:it=>it.dataset.label+': '+rps(it.raw),afterBody:()=>[]}};
   charts['chartCumul']=new Chart(ctx,{type:'line',data:{labels,datasets:[
     {label:d.pLabel,data:d.p,borderColor:'rgba(148,163,184,.9)',backgroundColor:'transparent',borderWidth:2,borderDash:[5,4],pointRadius:0,tension:.2,spanGaps:false},
-    {label:d.cLabel,data:d.c,borderColor:CC.exp||'#EF4444',backgroundColor:'rgba(239,68,68,.10)',fill:true,borderWidth:2.5,pointRadius:0,tension:.2,spanGaps:false}
+    {label:d.cLabel,data:d.c,borderColor:(CC.exp&&CC.exp.line)||'#EF4444',backgroundColor:'rgba(239,68,68,.10)',fill:true,borderWidth:2.5,pointRadius:0,tension:.2,spanGaps:false}
   ]},options:opts});
 }
 function chM(d){vM+=d;if(vM<0){vM=11;vY--;}if(vM>11){vM=0;vY++;}renderLap();
@@ -13618,6 +13792,7 @@ function renderMore(){
     ${mSec('⚙️ Pengaturan & Data')}
     ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
+    ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?esc(_auth.currentUser.email||''):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
     ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
