@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v91 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v92 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -3199,7 +3199,7 @@ window.onunhandledrejection=function(e){
       <div class="lg-note" id="lgWho" style="font-weight:700;color:var(--txt2,#445);margin:0 0 12px"></div>
       <button type="button" class="lg-btn" style="margin-top:0" onclick="lgCreateRoom()">➕ Buat Room Baru</button>
       <div class="lg-or">atau gabung dengan kode undangan</div>
-      <input class="lg-in" id="cCode" placeholder="KODE UNDANGAN" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;text-align:center">
+      <input class="lg-in" id="lgCode" placeholder="KODE UNDANGAN" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;text-align:center">
       <div class="lg-err" id="lgRoomErr" role="alert" aria-live="polite"></div>
       <button type="button" class="lg-btn sec" style="margin-top:6px" onclick="lgJoinRoom()">Gabung Room</button>
       <button type="button" class="lg-link" onclick="lgSkipRoom()">Lewati dulu</button>
@@ -3484,7 +3484,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v91';
+const APP_VERSION = 'v92';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -3920,13 +3920,13 @@ async function cloudMakeInvite(){
     if(el)el.innerHTML='<div style="margin-top:12px;padding:12px;border-radius:12px;background:#EEF2FF;text-align:center"><div style="font-size:12px;color:var(--txt3)">Kode undangan (berlaku 7 hari)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;margin-top:4px">'+code+'</div></div>';
   }catch(e){toast(_errMsg(e));}
 }
-async function cloudJoinRoom(){
+async function cloudJoinRoom(inputId){
   const u=_auth.currentUser;if(!u)return;
-  const code=(document.getElementById('cCode')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const code=(document.getElementById(inputId||'cCode')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length<6){toast('⚠️ Masukkan kode undangan');return;}
   try{
     const s=await _fs.collection('invites').doc(code).get();
-    if(!s.exists){toast('❌ Kode tidak valid');return;}
+    if(!s.exists){toast(code.length===12&&code[0]==='R'?'❌ Itu ID room, bukan kode undangan. Buka Sinkronisasi di HP pertama → Buat Kode Undangan':'❌ Kode tidak valid');return;}
     const iv=s.data();
     if(iv.exp&&iv.exp.toMillis()<Date.now()){toast('❌ Kode sudah kedaluwarsa');return;}
     await _fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid).set({role:'member',email:u.email,joinCode:code,joinedAt:_TS()});
@@ -3970,7 +3970,7 @@ function showLogin(step,cb){
   if(step==='room'){const u=_auth&&_auth.currentUser;_lgEl('lgWho').textContent='Masuk sebagai '+((u&&u.email)||cfg.email||'');_lgErr('','',  'lgRoomErr');_lgStep('room');}
   else{_lgStep('auth');lgTab('in');const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;_lgEl('lgPass').value='';}
   el.classList.add('on');
-  setTimeout(()=>{try{(step==='room'?_lgEl('cCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
+  setTimeout(()=>{try{(step==='room'?_lgEl('lgCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
 }
 function hideLogin(){
   const el=_lgEl('loginScreen');if(el)el.classList.remove('on');
@@ -4025,7 +4025,7 @@ async function lgCreateRoom(){
 }
 async function lgJoinRoom(){
   _lgErr('','', 'lgRoomErr');
-  const before=LS.g('cloudCfg');await cloudJoinRoom();
+  const before=LS.g('cloudCfg');await cloudJoinRoom('lgCode');
   const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
   else _lgErr('Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
 }
