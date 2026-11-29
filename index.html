@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <!-- FIX #2 v65: NativeBridge stub — aman dari override oleh native_bridge.js -->
 <script>
+// Perbaikan zona waktu: tanggal lokal (bukan UTC). toISOString() menggeser tanggal -1 hari di WIB (UTC+7) pada dini hari dan untuk new Date(y,m,1).
+Date.prototype.toLocalISODate=function(){return this.getFullYear()+'-'+String(this.getMonth()+1).padStart(2,'0')+'-'+String(this.getDate()).padStart(2,'0')};
+</script>
+<script>
 (function(){
   var _stub = {
     isBiometricAvailable: function(){ return false; },
@@ -46,9 +50,10 @@ document.addEventListener('DOMContentLoaded', function(){
   }
 });
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#5B5BD6">
+<meta name="theme-color" content="#3158D4">
 <meta name="application-name" content="UangKu Pro">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -74,8 +79,8 @@ document.addEventListener('DOMContentLoaded', function(){
 /* v31: Autocomplete suggest list hover */
 #deskSuggestList div:hover{background:var(--surf2);}
 #deskSuggestList div:last-child{border-bottom:none;}
-#chipKatFilter.on{background:rgba(91,91,214,.12);color:var(--p);border-color:rgba(91,91,214,.4);}
-#chipAkunFilter.on{background:rgba(91,91,214,.12);color:var(--p);border-color:rgba(91,91,214,.4);}
+#chipKatFilter.on{background:rgba(49,88,212,.12);color:var(--p);border-color:rgba(49,88,212,.4);}
+#chipAkunFilter.on{background:rgba(49,88,212,.12);color:var(--p);border-color:rgba(49,88,212,.4);}
 /* Pre-dark: terapkan sebelum boot agar tidak ada flash */
 html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!important}
 /* Langkah 10: footer Simpan menempel, banner saldo minus */
@@ -158,28 +163,28 @@ window.addEventListener('load', function(){
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 :root{
   /* ── Brand: Warm Family Indigo-to-Teal ── */
-  --p:#5B5BD6;--p2:#4747B8;--p3:#8B8BF0;--prgb:91,91,214;
+  --p:#3158D4;--p2:#173B7A;--p3:#6F8BE8;--prgb:49,88,212;
   /* ── Semantic ── */
   --inc:#047857;--inc2:#065F46;
   --exp:#D0314A;--exp2:#B02640;
   --gold:#F59E0B;--gold2:#D97706;
   /* ── Surfaces: warm cream-white ── */
-  --bg:#F7F6FF;
+  --bg:#F5F3FA;
   --surf:#FFFFFF;
-  --surf2:#F0EFFC;
-  --surf3:#E4E2FA;
+  --surf2:#EEEBF7;
+  --surf3:#E1DEF0;
   --glass:rgba(255,255,255,.78);
   /* ── Borders ── */
-  --bdr:rgba(91,91,214,.09);
-  --bdr2:rgba(91,91,214,.18);
+  --bdr:rgba(49,88,212,.09);
+  --bdr2:rgba(49,88,212,.18);
   /* ── Text ── */
-  --txt:#1A1835;--txt2:#5A587A;--txt3:#6B6892;
+  --txt:#202331;--txt2:#5F6379;--txt3:#6B6F88;
   /* ── Layout ── */
   --nav:76px;--r:18px;--rsm:12px;
   /* ── Shadows ── */
-  --sh:0 2px 4px rgba(0,0,0,.04),0 6px 20px rgba(91,91,214,.08);
-  --sh2:0 10px 36px rgba(91,91,214,.20);
-  --sh3:0 28px 72px rgba(91,91,214,.24);
+  --sh:0 2px 4px rgba(0,0,0,.04),0 6px 20px rgba(49,88,212,.08);
+  --sh2:0 10px 36px rgba(49,88,212,.20);
+  --sh3:0 28px 72px rgba(49,88,212,.24);
   /* ── Family accent colors ── */
   --fam1:#FF7043;--fam2:#26C6DA;--fam3:#AB47BC;--fam4:#66BB6A;
 }
@@ -191,8 +196,8 @@ window.addEventListener('load', function(){
   --surf2:#18181B;
   --surf3:#27272A;
   --glass:rgba(17,17,19,.88);
-  --bdr:rgba(129,140,248,.08);
-  --bdr2:rgba(129,140,248,.16);
+  --bdr:rgba(111,139,232,.08);
+  --bdr2:rgba(111,139,232,.16);
   --txt:#F4F4F5;--txt2:#A1A1AA;--txt3:#8E8E99;
   --sh:0 1px 3px rgba(0,0,0,.6),0 4px 14px rgba(0,0,0,.4);
   --sh2:0 8px 32px rgba(0,0,0,.7);
@@ -482,7 +487,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 .pb{padding-bottom:calc(var(--nav) + 20px)}
 
 /* ── Nav — family warm redesign ── */
-nav{position:fixed;bottom:0;left:0;width:100%;height:var(--nav);background:var(--surf);border-top:1px solid var(--bdr);display:flex;align-items:stretch;z-index:100;padding-bottom:max(env(safe-area-inset-bottom,0px),14px);box-shadow:0 -4px 24px rgba(91,91,214,.09)}
+nav{position:fixed;bottom:0;left:0;width:100%;height:var(--nav);background:var(--surf);border-top:1px solid var(--bdr);display:flex;align-items:stretch;z-index:100;padding-bottom:max(env(safe-area-inset-bottom,0px),14px);box-shadow:0 -4px 24px rgba(49,88,212,.09)}
 .nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:none;outline:none;-webkit-tap-highlight-color:transparent;background:none;color:var(--txt3);cursor:pointer;padding:10px 0 6px;min-height:48px;min-width:44px;transition:color .2s;position:relative}
 .nb.on{color:var(--p)}
 .nb.on .nb-pill{opacity:1;transform:translateX(-50%) scaleX(1);visibility:visible}
@@ -504,8 +509,8 @@ nav{position:fixed;bottom:0;left:0;width:100%;height:var(--nav);background:var(-
 @keyframes blobDrift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-18px,12px) scale(1.08)}}
 @keyframes blobDrift3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(10px,20px) scale(0.92)}}
 @keyframes shimmerBal{0%{opacity:.4}50%{opacity:.8}100%{opacity:.4}}
-.hdr{background:linear-gradient(155deg,#2D1B69 0%,#5B5BD6 35%,#7B61FF 60%,#FF7043 100%);color:#fff;padding:14px 20px 44px;padding-top:calc(14px + env(safe-area-inset-top,0));position:relative;overflow:hidden}
-.hdr-blob1{position:absolute;top:-60px;right:-40px;width:220px;height:220px;background:radial-gradient(circle,rgba(123,97,255,.55) 0%,transparent 70%);border-radius:50%;animation:blobDrift1 8s ease-in-out infinite;pointer-events:none}
+.hdr{background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);color:#fff;padding:14px 20px 44px;padding-top:calc(14px + env(safe-area-inset-top,0));position:relative;overflow:hidden}
+.hdr-blob1{position:absolute;top:-60px;right:-40px;width:220px;height:220px;background:radial-gradient(circle,rgba(111,139,232,.55) 0%,transparent 70%);border-radius:50%;animation:blobDrift1 8s ease-in-out infinite;pointer-events:none}
 .hdr-blob2{position:absolute;bottom:-80px;left:-50px;width:240px;height:240px;background:radial-gradient(circle,rgba(255,112,67,.45) 0%,transparent 70%);border-radius:50%;animation:blobDrift2 11s ease-in-out infinite;pointer-events:none}
 .hdr-blob3{position:absolute;top:40px;left:40%;width:160px;height:160px;background:radial-gradient(circle,rgba(255,255,255,.08) 0%,transparent 70%);border-radius:50%;animation:blobDrift3 13s ease-in-out infinite;pointer-events:none}
 /* legacy bubble classes — kept for compat, now hidden */
@@ -554,7 +559,7 @@ nav{position:fixed;bottom:0;left:0;width:100%;height:var(--nav);background:trans
 /* ══════════════════════════════════════════
    IDEA 2: Neon Dark Chart Upgrades v28
    ══════════════════════════════════════════ */
-.dk .chart-card-premium{background:var(--surf);border-color:rgba(91,91,214,.15)}
+.dk .chart-card-premium{background:var(--surf);border-color:rgba(49,88,212,.15)}
 .dk .chart-stat-badge{backdrop-filter:blur(8px)}
 .dk .csb-inc{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.2)}
 .dk .csb-exp{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.2)}
@@ -677,7 +682,7 @@ nav{position:fixed;bottom:0;left:0;width:100%;height:var(--nav);background:trans
 .sc-lbl{font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
 .sc-val{font-size:18px;font-weight:800;margin-top:3px;letter-spacing:-.5px}
 .sc-sub{font-size:12px;color:var(--txt3);margin-top:2px;font-weight:500}
-.sc-i .sc-ico{background:rgba(0,184,122,.12)}.sc-e .sc-ico{background:rgba(240,69,90,.1)}.sc-t .sc-ico{background:rgba(91,91,214,.1)}
+.sc-i .sc-ico{background:rgba(0,184,122,.12)}.sc-e .sc-ico{background:rgba(240,69,90,.1)}.sc-t .sc-ico{background:rgba(49,88,212,.1)}
 .sc-i .sc-val{color:var(--inc)}.sc-e .sc-val{color:var(--exp)}.sc-t .sc-val{color:var(--p)}
 
 /* ── Transaction list ── */
@@ -762,7 +767,7 @@ canvas{width:100%!important}
 .tag-preset.used{background:var(--p);border-color:var(--p);color:#fff}
 /* Tag badges on tx cards */
 .tx-tag-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.tx-tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;background:rgba(91,91,214,.12);color:var(--p);border:1px solid rgba(91,91,214,.2)}
+.tx-tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;background:rgba(49,88,212,.12);color:var(--p);border:1px solid rgba(49,88,212,.2)}
 /* Filter tag row */
 .tag-filter-row{display:flex;gap:5px;padding:0 14px 8px;overflow-x:auto;scrollbar-width:none}
 .tag-filter-row::-webkit-scrollbar{display:none}
@@ -787,7 +792,7 @@ canvas{width:100%!important}
 .hm-cell{aspect-ratio:1;border-radius:6px;background:var(--surf2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s;position:relative;border:1.5px solid transparent}
 .hm-cell:active{transform:scale(.9)}
 .hm-cell.hm-empty{background:transparent;cursor:default;border:none}
-.hm-cell.hm-today{border:2px solid var(--p)!important;box-shadow:0 0 0 2px rgba(91,91,214,.2)}
+.hm-cell.hm-today{border:2px solid var(--p)!important;box-shadow:0 0 0 2px rgba(49,88,212,.2)}
 .hm-cell.hm-nodata .hm-d{color:var(--txt3);text-shadow:none}
 .hm-cell[data-val="0"] .hm-d{color:var(--txt3);text-shadow:none}
 .hm-d{font-size:12px;font-weight:800;color:rgba(255,255,255,.9);line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.4)}
@@ -798,13 +803,13 @@ canvas{width:100%!important}
 .hm-stat-val{font-size:13px;font-weight:800;color:var(--txt)}
 
 /* ── AI Analisis v2 ── */
-.ai-card2{background:linear-gradient(145deg,rgba(91,91,214,.08),rgba(123,97,255,.05));border:1.5px solid rgba(91,91,214,.2);border-radius:22px;padding:16px;overflow:hidden;position:relative}
-.ai-card2::after{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:radial-gradient(circle,rgba(91,91,214,.12),transparent 70%);pointer-events:none}
+.ai-card2{background:linear-gradient(145deg,rgba(49,88,212,.08),rgba(111,139,232,.05));border:1.5px solid rgba(49,88,212,.2);border-radius:22px;padding:16px;overflow:hidden;position:relative}
+.ai-card2::after{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:radial-gradient(circle,rgba(49,88,212,.12),transparent 70%);pointer-events:none}
 .ai-mode-tabs{display:flex;gap:4px;background:var(--surf2);border-radius:14px;padding:3px;margin-bottom:14px}
 .ai-mode-tab{flex:1;text-align:center;padding:7px 4px;border-radius:11px;font-size:12px;font-weight:700;color:var(--txt3);cursor:pointer;transition:all .18s}
-.ai-mode-tab.amt-on{background:var(--surf);color:var(--p);box-shadow:0 2px 8px rgba(91,91,214,.15)}
+.ai-mode-tab.amt-on{background:var(--surf);color:var(--p);box-shadow:0 2px 8px rgba(49,88,212,.15)}
 .ai2-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.ai2-ico{font-size:28px;line-height:1;flex-shrink:0;width:44px;height:44px;background:rgba(91,91,214,.12);border-radius:14px;display:flex;align-items:center;justify-content:center}
+.ai2-ico{font-size:28px;line-height:1;flex-shrink:0;width:44px;height:44px;background:rgba(49,88,212,.12);border-radius:14px;display:flex;align-items:center;justify-content:center}
 .ai2-title{font-size:14px;font-weight:800;color:var(--p);margin-bottom:2px}
 .ai2-sub{font-size:12px;color:var(--txt3);line-height:1.4}
 /* Chat UI */
@@ -815,8 +820,8 @@ canvas{width:100%!important}
 .ai-bubble-ai{background:var(--surf2);color:var(--txt);align-self:flex-start;border-radius:14px 14px 14px 4px;border:1px solid var(--bdr)}
 .ai-bubble-loading{background:var(--surf2);align-self:flex-start;border-radius:14px;border:1px solid var(--bdr);padding:10px 14px}
 .ai-quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.ai-quick-chip{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700;border:1.5px solid rgba(91,91,214,.25);background:rgba(91,91,214,.06);color:var(--p);cursor:pointer;transition:all .15s;white-space:nowrap}
-.ai-quick-chip:active{background:rgba(91,91,214,.15)}
+.ai-quick-chip{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700;border:1.5px solid rgba(49,88,212,.25);background:rgba(49,88,212,.06);color:var(--p);cursor:pointer;transition:all .15s;white-space:nowrap}
+.ai-quick-chip:active{background:rgba(49,88,212,.15)}
 .ai-chat-input-row{display:flex;gap:8px;align-items:center}
 .ai-chat-input{flex:1;padding:10px 14px;border-radius:14px;border:2px solid var(--bdr);background:var(--surf2);color:var(--txt);font-size:13px;font-family:inherit;outline:none;transition:border-color .2s}
 .ai-chat-input:focus{border-color:var(--p)}
@@ -824,7 +829,7 @@ canvas{width:100%!important}
 .ai-chat-send:active{opacity:.8}
 .ai-skor-ring{width:80px;height:80px;flex-shrink:0}
 .ai-skor-ring circle{fill:none;stroke-width:8;stroke-linecap:round}
-.ai-btn{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--p),#7B61FF);color:#fff;font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;transition:opacity .2s,transform .1s;letter-spacing:.2px}
+.ai-btn{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--p),#6F8BE8);color:#fff;font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;transition:opacity .2s,transform .1s;letter-spacing:.2px}
 .ai-btn:active{transform:scale(.97);opacity:.9}
 .ai-btn:disabled{opacity:.6;cursor:not-allowed}
 .ai-btn-ico{font-size:16px}
@@ -842,7 +847,7 @@ canvas{width:100%!important}
 @keyframes aiPulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
 /* ── AI Premium v27 Upgrades ── */
 .ai-card2{position:relative;overflow:visible}
-.ai-powered-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:800;background:linear-gradient(135deg,rgba(91,91,214,.15),rgba(123,97,255,.1));color:var(--p);border:1px solid rgba(91,91,214,.2);letter-spacing:.2px}
+.ai-powered-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:800;background:linear-gradient(135deg,rgba(49,88,212,.15),rgba(111,139,232,.1));color:var(--p);border:1px solid rgba(49,88,212,.2);letter-spacing:.2px}
 .ai-powered-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--p);animation:aiPulse 1.6s ease-in-out infinite}
 /* Histori analisa */
 .ai-histori-section{margin-top:14px;border-top:1px solid var(--bdr);padding-top:12px}
@@ -861,7 +866,7 @@ canvas{width:100%!important}
 .ai-chat-clear:active{background:rgba(220,38,38,.18)}
 .ai-bubble-ai{white-space:pre-wrap}
 /* typing indicator upgrade */
-.ai-thinking-strip{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(91,91,214,.06);border-radius:12px;margin-bottom:8px}
+.ai-thinking-strip{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(49,88,212,.06);border-radius:12px;margin-bottom:8px}
 .ai-thinking-text{font-size:12px;color:var(--p);font-weight:600}
 /* Prediksi upgrade */
 .ai-confidence-bar{height:6px;background:var(--bdr);border-radius:10px;overflow:hidden;margin-top:5px}
@@ -874,7 +879,7 @@ canvas{width:100%!important}
 .ai-shimmer{background:linear-gradient(90deg,var(--surf2) 25%,var(--surf3) 50%,var(--surf2) 75%);background-size:200% 100%;animation:aiShimmer 1.4s infinite}
 .ai-shimmer-row{height:12px;border-radius:6px;margin-bottom:8px}
 /* ── Insight card baru ── */
-.insight-card{background:linear-gradient(135deg,rgba(91,91,214,.08),rgba(255,112,67,.05));border:1px solid var(--bdr2);border-radius:16px;padding:14px 16px;margin:0 14px 10px}
+.insight-card{background:linear-gradient(135deg,rgba(49,88,212,.08),rgba(255,112,67,.05));border:1px solid var(--bdr2);border-radius:16px;padding:14px 16px;margin:0 14px 10px}
 .insight-row{display:flex;align-items:flex-start;gap:10px;padding:6px 0;border-bottom:1px solid var(--bdr)}
 .insight-row:last-child{border-bottom:none}
 .insight-ico{font-size:20px;flex-shrink:0;width:32px;text-align:center}
@@ -1187,7 +1192,7 @@ canvas{width:100%!important}
 .onboard{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;overflow:hidden}
 .ob-slides{display:flex;width:300%;height:100%;transition:transform .42s cubic-bezier(.4,0,.2,1)}
 .ob-slide{width:33.333%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 32px;text-align:center;position:relative;overflow:hidden}
-.ob-s0{background:linear-gradient(155deg,#4F46E5,#3730A3)}
+.ob-s0{background:linear-gradient(155deg,#4F46E5,#173B7A)}
 .ob-s1{background:linear-gradient(155deg,#059669,#047857)}
 .ob-s2{background:linear-gradient(155deg,#B45309,#92400E)}
 .ob-bg-c{position:absolute;border-radius:50%;background:rgba(255,255,255,.07)}
@@ -1251,14 +1256,14 @@ canvas{width:100%!important}
 .akun-ico{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;overflow:hidden}
 .akun-ico svg{width:26px;height:26px;position:relative;z-index:1}
 .akun-ico-kas{background:linear-gradient(145deg,#22c55e,#16a34a);box-shadow:0 4px 12px rgba(34,197,94,.35)}
-.akun-ico-bank{background:linear-gradient(145deg,#5B5BD6,#7B61FF);box-shadow:0 4px 12px rgba(91,91,214,.35)}
+.akun-ico-bank{background:linear-gradient(145deg,#3158D4,#6F8BE8);box-shadow:0 4px 12px rgba(49,88,212,.35)}
 .akun-ico-ewallet{background:linear-gradient(145deg,#06b6d4,#0891b2);box-shadow:0 4px 12px rgba(6,182,212,.35)}
 .akun-ico-investasi{background:linear-gradient(145deg,#f59e0b,#d97706);box-shadow:0 4px 12px rgba(245,158,11,.35)}
 .akun-ico-lainnya{background:linear-gradient(145deg,#8b5cf6,#7c3aed);box-shadow:0 4px 12px rgba(139,92,246,.35)}
 .akun-ico-custom{background:linear-gradient(145deg,#64748b,#475569);box-shadow:0 4px 12px rgba(100,116,139,.25)}
 /* Neon Dark: icon glow sesuai warna neon */
 .th-neondark .akun-ico-kas{background:rgba(0,245,212,.12);border:1px solid rgba(0,245,212,.25);box-shadow:0 0 14px rgba(0,245,212,.2)}
-.th-neondark .akun-ico-bank{background:rgba(123,97,255,.15);border:1px solid rgba(123,97,255,.3);box-shadow:0 0 14px rgba(123,97,255,.2)}
+.th-neondark .akun-ico-bank{background:rgba(111,139,232,.15);border:1px solid rgba(111,139,232,.3);box-shadow:0 0 14px rgba(111,139,232,.2)}
 .th-neondark .akun-ico-ewallet{background:rgba(6,182,212,.13);border:1px solid rgba(6,182,212,.28);box-shadow:0 0 14px rgba(6,182,212,.2)}
 .th-neondark .akun-ico-investasi{background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.28);box-shadow:0 0 14px rgba(245,158,11,.2)}
 .th-neondark .akun-ico-lainnya{background:rgba(196,181,253,.12);border:1px solid rgba(196,181,253,.28);box-shadow:0 0 14px rgba(196,181,253,.2)}
@@ -1821,13 +1826,13 @@ canvas{width:100%!important}
 /* ── Greeting banner ── */
 .greet-banner{
   margin:0 14px 14px;
-  background:linear-gradient(135deg,#5B5BD6 0%,#7B61FF 60%,#FF7043 100%);
+  background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);
   border-radius:24px;
   padding:20px 20px 18px;
   color:#fff;
   position:relative;
   overflow:hidden;
-  box-shadow:0 8px 28px rgba(91,91,214,.28);
+  box-shadow:0 8px 28px rgba(49,88,212,.28);
 }
 .greet-banner::before{content:'';position:absolute;top:-30px;right:-30px;width:130px;height:130px;background:rgba(255,255,255,.08);border-radius:50%}
 .greet-banner::after{content:'';position:absolute;bottom:-40px;right:80px;width:90px;height:90px;background:rgba(255,120,80,.15);border-radius:50%}
@@ -1914,7 +1919,7 @@ canvas{width:100%!important}
 .bcf-footer{padding:8px 16px 14px;display:flex;justify-content:space-between;font-size:12px;color:var(--txt3);font-weight:600}
 
 /* ── Splash / PIN screen upgrade ── */
-.splash{position:fixed;inset:0;z-index:400;background:linear-gradient(155deg,#5B5BD6 0%,#7B61FF 50%,#FF7043 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;overflow:hidden}
+.splash{position:fixed;inset:0;z-index:400;background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;overflow:hidden}
 .splash::before{content:'';position:absolute;top:-80px;right:-80px;width:300px;height:300px;background:rgba(255,255,255,.06);border-radius:50%}
 .splash::after{content:'';position:absolute;bottom:-60px;left:-60px;width:250px;height:250px;background:rgba(255,120,80,.12);border-radius:50%}
 
@@ -2011,7 +2016,7 @@ canvas{width:100%!important}
 
 /* 4. WEEKLY SUMMARY — v71 Redesign */
 .week-sum-card{background:var(--surf);border:1.5px solid var(--bdr);border-radius:22px;margin:0 14px 12px;overflow:hidden;box-shadow:var(--sh)}
-.wsc-header{background:linear-gradient(135deg,#3730A3,#5B5BD6,#7B61FF);padding:13px 16px 12px;color:#fff;display:flex;align-items:center;justify-content:space-between}
+.wsc-header{background:linear-gradient(135deg,#173B7A,#3158D4,#6F8BE8);padding:13px 16px 12px;color:#fff;display:flex;align-items:center;justify-content:space-between}
 .wsc-title{font-size:12px;font-weight:800;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
 .wsc-range{font-size:12px;font-weight:600;opacity:.7}
 .wsc-body{display:grid;grid-template-columns:1fr 1fr 1fr;padding:10px;gap:7px}
@@ -2019,14 +2024,14 @@ canvas{width:100%!important}
 .wsc-item{border-radius:14px;padding:12px 10px;text-align:center;position:relative;overflow:hidden}
 .wsc-item.wsc-inc{background:linear-gradient(135deg,#E6FFF5,#D0FCEA);border:1px solid rgba(0,185,120,.2)}
 .wsc-item.wsc-exp{background:linear-gradient(135deg,#FFF0F2,#FFE0E5);border:1px solid rgba(232,68,90,.2)}
-.wsc-item.wsc-net{background:linear-gradient(135deg,#F0EEFF,#E4DEFF);border:1px solid rgba(91,91,214,.2)}
+.wsc-item.wsc-net{background:linear-gradient(135deg,#F0EEFF,#E4DEFF);border:1px solid rgba(49,88,212,.2)}
 .dk .wsc-item.wsc-inc{background:rgba(0,185,120,.12)!important;border-color:rgba(0,185,120,.2)!important}
 .dk .wsc-item.wsc-exp{background:rgba(232,68,90,.12)!important;border-color:rgba(232,68,90,.2)!important}
-.dk .wsc-item.wsc-net{background:rgba(91,91,214,.14)!important;border-color:rgba(91,91,214,.22)!important}
+.dk .wsc-item.wsc-net{background:rgba(49,88,212,.14)!important;border-color:rgba(49,88,212,.22)!important}
 .wsc-ico{width:28px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 6px}
 .wsc-item.wsc-inc .wsc-ico{background:rgba(0,185,120,.18)}
 .wsc-item.wsc-exp .wsc-ico{background:rgba(232,68,90,.18)}
-.wsc-item.wsc-net .wsc-ico{background:rgba(91,91,214,.18)}
+.wsc-item.wsc-net .wsc-ico{background:rgba(49,88,212,.18)}
 .wsc-lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
 .wsc-item.wsc-inc .wsc-lbl{color:var(--inc2)}
 .wsc-item.wsc-exp .wsc-lbl{color:var(--exp2)}
@@ -2073,7 +2078,7 @@ canvas{width:100%!important}
 .chip.on{box-shadow:0 4px 12px rgba(var(--prgb),.22)!important}
 
 /* 13. LOADING SCREEN */
-.loading{background:linear-gradient(155deg,#5B5BD6 0%,#7B61FF 50%,#FF7043 100%)!important}
+.loading{background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%)!important}
 .loading-ico{animation:loadBounce 1.2s ease infinite;filter:drop-shadow(0 8px 20px rgba(0,0,0,.25))}
 @keyframes loadBounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-12px) scale(1.05)}}
 .loading-txt{color:rgba(255,255,255,.7)!important}
@@ -2087,7 +2092,7 @@ canvas{width:100%!important}
 /* 15. DARK MODE TWEAKS */
 .dk .tic-i{background:rgba(11,171,106,.18)!important}
 .dk .tic-e{background:rgba(232,68,90,.18)!important}
-.dk .tic-tab{background:rgba(91,91,214,.18)!important}
+.dk .tic-tab{background:rgba(49,88,212,.18)!important}
 .dk .bal-row{background:rgba(255,255,255,.07)!important}
 .dk .motivation-card{background:linear-gradient(135deg,#2A1F00,#3A2B00)!important;border-color:#5A4000!important}
 .dk .motiv-title{color:#FFD97A!important}
@@ -2572,6 +2577,22 @@ canvas{width:100%!important}
     <path d="M54 46H52a16 16 0 1 0-14.5 9H54a9 9 0 0 0 0-18z" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,.18)"/>
     <path d="M40 34v12M36 42l4 4 4-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
+  <symbol id="sc-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="sc-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/></symbol>
+  <symbol id="sc-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="sc-bank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></symbol>
+  <symbol id="sc-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></symbol>
+  <symbol id="sc-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="sc-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></symbol>
+  <symbol id="sc-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M21 13V7h-6"/></symbol>
+  <symbol id="sc-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="sc-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+  <symbol id="sc-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8m0 8v1.5"/></symbol>
+  <symbol id="sc-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.200 12 3 12 3z"/></symbol>
+  <symbol id="sc-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="sc-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 5v4h4M4 13a8 8 0 0 0 14.5 3.5L20 15M20 19v-4h-4"/></symbol>
+  <symbol id="sc-steps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h5v-5h5v-5h6M4 20V4"/></symbol>
+  <symbol id="sc-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></symbol>
 </svg>
 
 <script>
@@ -2886,6 +2907,148 @@ body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px
 }
 /* Toast pindah ke atas saat dialog/sheet terbuka agar tidak menutupi tombol Simpan */
 body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px)}
+
+/* ── Langkah 14: ikon judul seksi, ringkasan minggu datar, kaca dikurangi ── */
+.sec-ico{width:16px;height:16px;flex:none;margin-right:6px;vertical-align:-3px;stroke:currentColor;fill:none;color:var(--p)}
+.sec-title,.wsc-title{display:inline-flex;align-items:center}
+.wsc-title .sec-ico{color:var(--txt2);margin-right:6px}
+.wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
+.wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
+.wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:1px solid var(--bdr);border-radius:14px;box-shadow:none!important}
+.wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 8px;text-align:left}
+.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-ico{display:none}
+.wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
+.wsc-flat .wsc-val{font-size:14px;margin-top:2px}
+.bal-s,.gb-stat,.weather-strip{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bal-s{background:rgba(0,0,0,.18)!important}
+.sec-hdr-dot{display:none!important}
+.bal-lbl{display:flex;align-items:center}
+
+/* ═════════ Redesain Finology — design tokens & komponen (lapisan akhir) ═════════ */
+:root{
+  --p:#3158D4;--p2:#173B7A;--p3:#6F8BE8;--prgb:49,88,212;
+  --cyan:#28B9D5;--ok:#35C99A;--warn:#F4A45D;
+  --inc:#0B8A62;--inc2:#087052;--exp:#D64557;--exp2:#B83446;--gold:#F4A45D;--gold2:#C97A2E;
+  --bg:#F5F3FA;--surf:#FFFFFF;--surf2:#EEEBF7;--surf3:#E1DEF0;
+  --bdr:#ECECF3;--bdr2:#DCDCE8;
+  --txt:#202331;--txt2:#5F6379;--txt3:#6B6F88;
+  --fd:'Quicksand','Nunito',system-ui,sans-serif;--fb:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r:18px;--rsm:12px;--r-card:18px;--r-btn:12px;
+  --sh:0 6px 20px rgba(49,88,212,.07);--sh2:0 12px 30px rgba(49,88,212,.14);--sh3:0 24px 60px rgba(23,59,122,.22);
+  --grad:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);
+  --t-fast:.14s;--t-base:.24s;--ease:cubic-bezier(.2,.8,.2,1);
+}
+.dk{--bg:#0E1424;--surf:#161D33;--surf2:#1D2644;--surf3:#2A355A;--glass:rgba(22,29,51,.92);
+  --bdr:rgba(160,175,230,.1);--bdr2:rgba(160,175,230,.2);--txt:#EAEDF7;--txt2:#A9B1CE;--txt3:#939CBB;
+  --p:#6F8BE8;--p2:#4D6BCB;--p3:#9DB1F2;--inc:#35C99A;--inc2:#27B488;--exp:#F08392;--exp2:#E66F7C;
+  --sh:0 6px 20px rgba(0,0,0,.35);--sh2:0 12px 30px rgba(0,0,0,.45)}
+html,body{font-family:var(--fb);font-variant-numeric:tabular-nums;color:var(--txt)}
+button,input,select,textarea{font-family:inherit}
+.bal-num,.sec-title,.wsc-val,.hname,.sheet-title,.mnav-tit,.tx .ai,.tx .ae,.tx .at,.tx .am{font-family:var(--fd)}
+/* kartu */
+.card{border:0!important;border-radius:var(--r-card)!important;box-shadow:var(--sh)!important}
+.dk .card{border:1px solid var(--bdr)!important}
+.sec-hdr-dot{display:none!important}
+.sec-ico{width:16px;height:16px;flex:none;margin-right:6px;stroke:currentColor;fill:none;color:var(--p)}
+.sec-title,.wsc-title{display:inline-flex;align-items:center}
+/* header + hero card biru */
+.hdr{background:var(--bg)!important;color:var(--txt)!important;padding:14px 16px 6px!important;padding-top:calc(14px + env(safe-area-inset-top,0))!important;overflow:visible!important;border-radius:0!important;margin-bottom:0!important}
+.hdr-blob1,.hdr-blob2,.hdr-blob3{display:none!important}
+.hname{color:var(--txt)!important}
+.htop{margin-bottom:14px!important}
+.hbtn{background:var(--surf)!important;border:1px solid var(--bdr)!important;color:var(--txt2)!important;box-shadow:var(--sh)!important;backdrop-filter:none!important;border-radius:12px!important}
+.bal{background:var(--grad)!important;background-image:var(--grad)!important;border:0!important;border-radius:22px!important;padding:20px!important;color:#fff!important;box-shadow:0 14px 30px rgba(49,88,212,.28)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bal::before,.bal::after{display:none!important}
+.bal-num{color:#fff!important;text-shadow:none!important;font-weight:700!important;letter-spacing:-1px!important}
+.bal-lbl{display:block;text-transform:none!important;letter-spacing:0!important;font-size:13px!important;opacity:.85!important;font-weight:700!important}
+.bal .bal-s,.bal .bal-s:nth-child(n){background:rgba(255,255,255,.14)!important;border:0!important;border-radius:14px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bal .bal-s::before{display:none!important}
+.bal-spark{margin:8px 0 4px}
+.bal-spark svg{display:block;width:100%;height:46px}
+.bal-spark-lbl{display:block;font-size:12px;color:rgba(255,255,255,.85);margin-top:2px}
+.gb-stat,.weather-strip{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* ringkasan minggu: satu baris datar */
+.wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
+.wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
+.wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:0;border-radius:var(--r-card);box-shadow:var(--sh)!important}
+.wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 10px;text-align:left}
+.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
+.wsc-flat .wsc-ico{display:none}
+.wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
+.wsc-flat .wsc-val{font-size:14px;margin-top:2px}
+/* ikon transaksi: kotak tint */
+.tico{filter:none;border-radius:12px;font-family:var(--fd);font-weight:700;color:var(--p)}
+.tico{color:transparent!important;text-shadow:0 0 0 var(--tc,var(--p))}
+.tic-i{--tc:var(--inc)}.tic-e{--tc:var(--exp)}.tic-m,.tic-mut{--tc:var(--gold2)}
+.tic-i,.tic-a.tic-i{background:rgba(53,201,154,.16)!important;color:var(--inc)!important}
+.tic-e,.tic-a.tic-e{background:rgba(230,111,124,.14)!important;color:var(--exp)!important}
+.tic-tab,.tic-t{background:rgba(49,88,212,.1)!important;color:var(--p)!important}
+.tic-mut,.tic-m{background:rgba(244,164,93,.16)!important;color:var(--gold2)!important}
+.dk .tic-i{background:rgba(53,201,154,.16)!important}.dk .tic-e{background:rgba(240,131,146,.16)!important}
+/* tombol & pill */
+.pill{border-radius:var(--r-btn);border:0;background:var(--surf);box-shadow:var(--sh)}
+.pill.on{background:var(--p);color:#fff}
+.mnav-btn{border-radius:var(--r-btn);background:var(--surf);border:0;box-shadow:var(--sh)}
+.sheet{border-radius:24px 24px 0 0!important;box-shadow:var(--sh3)}
+.overlay{background:rgba(23,35,70,.45)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* navigasi bawah: putih, FAB mint di tengah */
+nav{padding-bottom:0!important;height:auto!important;background:transparent!important}
+.nav-island{width:100%!important;max-width:none!important;box-sizing:border-box;justify-content:space-around;border-radius:22px 22px 0 0!important;background:var(--surf)!important;border:0!important;box-shadow:0 -8px 28px rgba(49,88,212,.12)!important;padding:8px 10px max(env(safe-area-inset-bottom,0px),10px)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}
+.dk .nav-island{border-top:1px solid var(--bdr)!important}
+.nb{flex:1 1 0!important;color:var(--txt3)!important;background:none!important;border-radius:12px!important;min-width:48px}
+.nb.on{color:var(--p)!important;background:none!important}
+.nb-pill{top:2px!important;width:22px!important;background:var(--p)!important}
+.nlb{opacity:1!important;letter-spacing:0!important}
+.nb-fab{flex:1 1 0!important;padding:0!important}
+.fab-btn{width:56px!important;height:56px!important;border-radius:50%!important;background:#1FA97F!important;border:5px solid var(--surf);box-shadow:0 8px 18px rgba(31,169,127,.4)!important;margin-top:-34px;animation:none!important;transition:transform var(--t-fast)}
+.fab-btn svg{color:#fff!important}
+.fab-lbl{color:var(--txt3)!important}
+/* gerak */
+@keyframes paneIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes barGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes sheetIn{from{transform:translateY(36px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.pane-in{animation:paneIn .28s var(--ease) both}
+.pane-in .tx:nth-child(-n+8){animation:rowIn .32s var(--ease) both}
+.pane-in .tx:nth-child(2){animation-delay:.04s}.pane-in .tx:nth-child(3){animation-delay:.08s}.pane-in .tx:nth-child(4){animation-delay:.12s}.pane-in .tx:nth-child(5){animation-delay:.16s}.pane-in .tx:nth-child(6){animation-delay:.2s}.pane-in .tx:nth-child(n+7){animation-delay:.24s}
+.bud-fill,.gp-fill,.rk-fill,.cf-bar-fill,.cf-bar,.hutang-fill,.pred-bar-fill{transform-origin:left center;animation:barGrow .8s var(--ease) both}
+.overlay.open .sheet{animation:sheetIn .34s cubic-bezier(.2,.9,.25,1)}
+.tx,.nb,.fab-btn,.card,button{transition:transform var(--t-fast) ease,box-shadow var(--t-base),background-color var(--t-fast)}
+.tx:active,.nb:active,button:active{transform:scale(.97)}
+.fab-btn:active{transform:scale(.9)}
+.nb.on svg{animation:pop .3s ease}
+@media (hover:hover){.card:hover{box-shadow:var(--sh2)!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* desktop ≥1024: sidebar putih + konten tengah */
+@media(min-width:1024px){
+  :root{--nav:0px}
+  #app{width:100%;margin:0;box-shadow:none}
+  nav{left:0!important;margin-left:0;width:244px!important;top:0;bottom:0;height:100%!important;padding:24px 14px!important;align-items:stretch!important;justify-content:flex-start!important;pointer-events:all;background:var(--surf)!important;border-right:1px solid var(--bdr);flex-direction:column}
+  nav .nav-island{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;width:100%!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+  nav .nb{flex:0 0 auto!important;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;padding:12px 14px;min-height:44px}
+  nav .nb .nlb{font-size:14px;font-weight:700}
+  nav .nb:hover{background:rgba(49,88,212,.06)!important}
+  nav .nb.on{background:rgba(49,88,212,.1)!important}
+  nav .nb-pill{left:0;top:50%!important;width:3px!important;height:20px;transform:translateY(-50%) scaleY(0)}
+  nav .nb.on .nb-pill{transform:translateY(-50%) scaleY(1)}
+  nav .nb-fab{order:-1;flex:0 0 auto!important;width:100%;margin-bottom:16px}
+  nav .nb-fab .fab-btn{width:100%!important;height:48px!important;border-radius:var(--r-btn)!important;margin-top:0;border:0;background:var(--grad)!important;gap:8px;box-shadow:0 8px 18px rgba(49,88,212,.3)!important}
+  nav .nb-fab .fab-btn::after{content:'Catat transaksi';font-weight:800;font-size:14px;color:#fff}
+  nav .fab-lbl{display:none}
+  .pane{left:244px;width:calc(100% - 244px);height:100%}
+  .pane:not(#pKal)>*{max-width:900px;margin-left:auto;margin-right:auto}
+  #pKal{left:244px;width:calc(100% - 244px)}
+  .pb{padding-bottom:48px}
+  .cloud-badge{left:auto;right:16px}
+  .hdr{padding-top:20px!important}
+  .tx{cursor:pointer}
+  .tx:hover{background-color:var(--surf2)}
+}
 </style>
 
 </head>
@@ -2895,7 +3058,7 @@ body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;t
   <div style="font-size:18px;font-weight:bold;color:#E8445A;margin-bottom:8px">Aplikasi Gagal Memuat</div>
   <div style="font-size:13px;color:#666;margin-bottom:20px">Detail error (screenshot ini dan kirim ke developer):</div>
   <div id="errorDetail" style="background:#FFF5F5;border:1px solid #FCA5A5;border-radius:12px;padding:14px;font-size:12px;color:#7F1D1D;text-align:left;word-break:break-all;max-height:200px;overflow-y:auto;margin-bottom:20px"></div>
-  <button onclick="location.reload()" style="background:#5B5BD6;color:#fff;border:none;border-radius:12px;padding:14px 32px;font-size:15px;font-weight:700;cursor:pointer;width:100%">🔄 Coba Lagi</button>
+  <button onclick="location.reload()" style="background:#3158D4;color:#fff;border:none;border-radius:12px;padding:14px 32px;font-size:15px;font-weight:700;cursor:pointer;width:100%">🔄 Coba Lagi</button>
   <!-- S7-01 FIX: Tambah konfirmasi sebelum localStorage.clear() — cegah data loss accidental -->
   <button onclick="if(window.prompt('Ketik HAPUS untuk konfirmasi reset semua data:')==='HAPUS'){localStorage.clear();location.reload();}else{alert('Reset dibatalkan.');}" style="background:#E8445A;color:#fff;border:none;border-radius:12px;padding:12px 24px;font-size:13px;font-weight:700;cursor:pointer;margin-top:10px;width:100%">🗑️ Reset Data & Coba Lagi</button>
 </div>
@@ -3127,7 +3290,7 @@ window.onunhandledrejection=function(e){
       <div class="sheet-title" id="txShTitle" style="margin-bottom:0">Catat Transaksi</div>
       <!-- Input langsung di dalam label — paling reliable di Android WebView -->
       <label id="scanStrukQuickBtn"
-        style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:linear-gradient(135deg,#5B5BD6,#7C3AED);border-radius:20px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 3px 12px rgba(91,91,214,.4);letter-spacing:.2px;flex-shrink:0;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden">
+        style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:linear-gradient(135deg,#3158D4,#173B7A);border-radius:20px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 3px 12px rgba(49,88,212,.4);letter-spacing:.2px;flex-shrink:0;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden">
         <input type="file" id="fotoInputQuick" accept="image/*" capture="environment"
           style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0"
           onchange="onFotoSelQuick(event)">
@@ -3140,7 +3303,7 @@ window.onunhandledrejection=function(e){
     <div class="ttype">
       <button class="tt-btn tt-i" id="btnI" onclick="setType('masuk')">↑ Uang Masuk</button>
       <button class="tt-btn" id="btnE" onclick="setType('keluar')">↓ Uang Keluar</button>
-      <button class="tt-btn" id="btnT" onclick="setType('tabung')">🎯 Nabung</button>
+      <button class="tt-btn" id="btnT" onclick="setType('tabung')">Nabung</button>
       <button class="tt-btn" id="btnM" onclick="setType('pindah')">⇄ Pindah Akun</button>
     </div>
 
@@ -3222,7 +3385,7 @@ window.onunhandledrejection=function(e){
             <option value="bulanan" selected>Setiap Bulan</option>
             <option value="tahunan">Setiap Tahun</option>
           </select>
-          <div id="recurringNote" style="margin-top:7px;padding:9px 12px;background:rgba(91,91,214,.07);border-radius:9px;border:1px solid rgba(91,91,214,.15);font-size:12px;color:var(--txt2);line-height:1.5">
+          <div id="recurringNote" style="margin-top:7px;padding:9px 12px;background:rgba(49,88,212,.07);border-radius:9px;border:1px solid rgba(49,88,212,.15);font-size:12px;color:var(--txt2);line-height:1.5">
             🔔 <strong>Ini adalah reminder</strong>, bukan transaksi otomatis. App akan mengingatkan kamu untuk mencatat — transaksinya tetap perlu diinput manual.
           </div>
         </div>
@@ -3239,7 +3402,7 @@ window.onunhandledrejection=function(e){
       <div class="fld">
         <label style="display:flex;align-items:center;justify-content:space-between">
           <span>Foto Struk</span>
-          <span style="font-size:12px;font-weight:700;color:var(--p);background:rgba(91,91,214,.1);padding:2px 8px;border-radius:20px;letter-spacing:.3px">✨ AI Scan</span>
+          <span style="font-size:12px;font-weight:700;color:var(--p);background:rgba(49,88,212,.1);padding:2px 8px;border-radius:20px;letter-spacing:.3px">✨ AI Scan</span>
         </label>
         <div class="foto-zone" id="fotoZone" style="padding:10px 14px;display:flex;align-items:center;gap:12px">
           <input type="file" id="fotoInput" accept="image/*" capture="environment" onchange="onFotoSel(event)">
@@ -3254,7 +3417,7 @@ window.onunhandledrejection=function(e){
         <!-- Scan AI Button — muncul setelah foto dipilih -->
         <div id="scanAiRow" style="display:none;margin-top:8px">
           <button type="button" id="scanAiBtn" onclick="scanStrukAI()"
-            style="width:100%;padding:12px 16px;background:linear-gradient(135deg,#5B5BD6,#7C3AED);border:none;border-radius:14px;color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.2px;box-shadow:0 4px 16px rgba(91,91,214,.35);transition:all .2s">
+            style="width:100%;padding:12px 16px;background:linear-gradient(135deg,#3158D4,#173B7A);border:none;border-radius:14px;color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.2px;box-shadow:0 4px 16px rgba(49,88,212,.35);transition:all .2s">
             <span id="scanAiBtnIco" style="font-size:16px">✨</span>
             <span id="scanAiBtnTxt">Scan Struk dengan AI</span>
           </button>
@@ -3922,7 +4085,7 @@ function showAiKeySetup(){
   const masked=curKey?('AIza...'+curKey.slice(-4)):'';
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">🔑 AI API Key (Gemini)</div>
-  <div style="background:rgba(91,91,214,.06);border:1.5px solid rgba(91,91,214,.2);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:var(--txt2);line-height:1.6">
+  <div style="background:rgba(49,88,212,.06);border:1.5px solid rgba(49,88,212,.2);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:var(--txt2);line-height:1.6">
     AI butuh API key dari Google Gemini (GRATIS).<br>
     Dapatkan di: <span style="color:var(--p);font-weight:700">aistudio.google.com → Get API Key</span><br>
     Key dimulai dengan <code>AIzaSy...</code><br>
@@ -4319,7 +4482,7 @@ function checkRecurringDue(){
     else if(period==='mingguan') nextDate.setDate(lastDate.getDate()+7);
     else if(period==='bulanan') nextDate=addMonthSafe(lastDate,1); // FIX Bug#4: gunakan addMonthSafe
     else if(period==='tahunan') nextDate.setFullYear(lastDate.getFullYear()+1);
-    const nextStr=nextDate.toISOString().slice(0,10);
+    const nextStr=nextDate.toLocalISODate();
     // Cek apakah sudah jatuh tempo dan belum dicatat hari ini
     if(nextStr<=today2){
       const alreadyCatat=todayTxs.some(tt=>tt.desk===t.desk&&tt.kat===t.kat&&Math.abs(+tt.jumlah-+t.jumlah)<+t.jumlah*0.05);
@@ -4741,10 +4904,10 @@ function renderBentoGrid(ms,mn,totalSaldo){
   // streak = how many consecutive days user has logged a tx ending today
   const sortedDays=[...new Set(S.txs.map(t=>t.tgl))].sort().reverse();
   let streak=0;
-  const today=now.toISOString().slice(0,10);
+  const today=now.toLocalISODate();
   let checkDate=new Date(now);
   for(let i=0;i<365;i++){
-    const ds=checkDate.toISOString().slice(0,10);
+    const ds=checkDate.toLocalISODate();
     if(sortedDays.includes(ds)){streak++;checkDate.setDate(checkDate.getDate()-1);}
     else if(i===0&&ds!==today){break;}
     else{break;}
@@ -4759,7 +4922,7 @@ function renderBentoGrid(ms,mn,totalSaldo){
   const netPos=ms.net>=0;
 
   return `<div style="margin:0 14px 4px;display:flex;justify-content:space-between;align-items:center">
-    <span class="sec-title" style="color:var(--txt);font-size:13px;font-weight:800">📊 Ringkasan Cepat</span>
+    <span class="sec-title" style="color:var(--txt);font-size:13px;font-weight:800"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bars"/></svg>Ringkasan Cepat</span>
   </div>
   <div class="bento-grid">
     <div class="bento-cell bento-tall" style="background:linear-gradient(145deg,var(--p),var(--p2));color:#fff" onclick="goTab('tx')">
@@ -4812,7 +4975,7 @@ function renderBentoGrid(ms,mn,totalSaldo){
 // IDEA 5: Budget Ring Cards
 function renderBudgetRingCards(mn){
   if(!S.budget||!S.budget.length)return'';
-  const COLORS=['#5B5BD6','#E8445A','#F59E0B','#0BAB6A','#FF7043','#8B5CF6'];
+  const COLORS=['#3158D4','#E8445A','#F59E0B','#0BAB6A','#FF7043','#8B5CF6'];
   const cards=S.budget.slice(0,6).map((b,i)=>{
     const spent=mn.filter(t=>t.tipe==='pengeluaran'&&t.kat==b.katId&&t.subTipe!=='tabungan').reduce((s,t)=>s+(+t.jumlah),0);
     const pct=b.amount>0?Math.min(100,Math.round(spent/b.amount*100)):0;
@@ -4835,13 +4998,13 @@ function renderBudgetRingCards(mn){
     </div>`;
   }).join('');
 
-  return `<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">🎯 Budget Bulan Ini</span></div><button class="sec-see-all" onclick="goToBudget()">Kelola</button></div>
+  return `<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Bulan Ini</span></div><button class="sec-see-all" onclick="goToBudget()">Kelola</button></div>
   <div class="budget-rings-section"><div class="budget-rings-scroll">${cards}</div></div>`;
 }
 
 // IDEA 4: Cashflow Timeline per Jam
 function renderCashflowTimeline(mn){
-  const today=new Date().toISOString().slice(0,10);
+  const today=new Date().toLocalISODate();
   const todayTxs=mn.filter(t=>t.tgl===today&&t.tipe==='pengeluaran');
   if(!todayTxs.length)return'';
 
@@ -4869,7 +5032,7 @@ function renderCashflowTimeline(mn){
   const bars=hours.map(hr=>{
     const amt=hrMap[hr]||0;
     const h=amt?Math.max(6,Math.round((amt/maxHr)*56)):3;
-    const clr=amt>=maxHr*.8?'#E8445A':amt>=maxHr*.4?'#F59E0B':'#5B5BD6';
+    const clr=amt>=maxHr*.8?'#E8445A':amt>=maxHr*.4?'#F59E0B':'#3158D4';
     const bg=amt?clr:'var(--bdr)';
     return `<div class="cft-col">
       <div class="cft-bar" style="height:${h}px;background:${bg}"></div>
@@ -4878,7 +5041,7 @@ function renderCashflowTimeline(mn){
   }).join('');
 
   const fmt=n=>`${n.toString().padStart(2,'0')}:00`;
-  return `<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">⏱ Alur Belanja Hari Ini</span></div></div>
+  return `<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-clock"/></svg>Alur Belanja Hari Ini</span></div></div>
   <div class="cashflow-timeline">
     <div class="cft-header">
       <div class="cft-title">Aktivitas Per Jam</div>
@@ -4926,7 +5089,7 @@ function renderMatCatChips(topKat){
 // IDEA 7: Radial Donut Dark
 function renderRadialDonut(topKat,ms){
   if(!topKat.length||!ms.exp)return'';
-  const COLORS=['#5B5BD6','#E8445A','#F59E0B','#0BAB6A','#FF7043'];
+  const COLORS=['#3158D4','#E8445A','#F59E0B','#0BAB6A','#FF7043'];
   const total=topKat.reduce((s,[,v])=>s+v,0)||1;
   const SIZE=140;const R=52;const CX=70;const CY=70;
   const circ=2*Math.PI*R;
@@ -5122,7 +5285,7 @@ function renderUpcomingTagihan(){
     return{...t,diff};
   }).filter(t=>t.diff<=14&&t.diff>=-1).sort((a,b)=>a.diff-b.diff).slice(0,3);
   if(!upcoming.length)return'';
-  return`<div class="sh"><span class="st">📅 Tagihan Mendatang</span><button class="slink" onclick="showTagihan()">Semua</button></div>
+  return`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-cal"/></svg>Tagihan Mendatang</span><button class="slink" onclick="showTagihan()">Semua</button></div>
   <div class="card" style="overflow:visible">
     ${upcoming.map(t=>`<div class="tx">
       <div class="tico" style="background:var(--surf2);font-size:18px">${t.emoji||'📋'}</div>
@@ -5138,7 +5301,7 @@ function renderUpcomingTagihan(){
 function renderGoalsWidget(){
   const activeGoals=S.tabungan.filter(g=>g.saldo<g.target).slice(0,2);
   if(!activeGoals.length)return'';
-  return`<div class="sh"><span class="st">🎯 Target Tabungan</span><button class="slink" onclick="goTab('tab')">Lihat</button></div>
+  return`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Target Tabungan</span><button class="slink" onclick="goTab('tab')">Lihat</button></div>
   <div style="padding:0 14px 4px">
     ${activeGoals.map(g=>{
       const pct=Math.min(100,g.target>0?Math.round((g.saldo/g.target)*100):0);
@@ -5184,7 +5347,7 @@ function renderSmartInsights(){
     </div>`;
   });
   if(!h)return'';
-  return`<div class="sh"><span class="st">💡 Insight</span></div>${h}`;
+  return`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Insight</span></div>${h}`;
 }
 
 // ── 30. ANIMATE BALANCE ON HOME ──
@@ -5495,7 +5658,7 @@ function rps(n){
   if(v>=1e3)return sg+'Rp\u00A0'+Math.round(v/1e3)+'\u00A0rb';
   return rp(n);
 }
-function today(){return new Date().toISOString().slice(0,10);}
+function today(){return new Date().toLocalISODate();}
 function kn(id){return S.kat.find(x=>x.id==id)?.nama||'\u2014';}
 function an(id){return S.akun.find(x=>x.id==id)?.nama||'\u2014';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -5608,7 +5771,7 @@ function applyDark(){
   document.documentElement.classList.remove('dk-pre');
   // FIX v49 DarkAPK: gunakan variabel 'dark' langsung (bukan baca classList yg sudah diupdate)
   // Update meta theme-color agar status bar mengikuti mode gelap
-  const themeColor=dark?'#0F0E1A':'#5B5BD6';
+  const themeColor=dark?'#0F0E1A':'#3158D4';
   const metaTheme=document.querySelector('meta[name="theme-color"]');
   if(metaTheme)metaTheme.setAttribute('content',themeColor);
   if(window.NativeBridge&&typeof window.NativeBridge.setStatusBarColor==='function'){
@@ -5657,7 +5820,7 @@ function applyTheme(){
     if(window.NativeBridge&&typeof window.NativeBridge.setStatusBarColor==='function'){try{window.NativeBridge.setStatusBarColor('#5C7A5F',true);}catch(e){}}
   } else {
     // Tema lain: ikuti dark mode yang sedang aktif
-    const themeColor=dark?'#0F0E1A':'#5B5BD6';
+    const themeColor=dark?'#0F0E1A':'#3158D4';
     const meta=document.querySelector('meta[name="theme-color"]');
     if(meta)meta.setAttribute('content',themeColor);
     if(window.NativeBridge&&typeof window.NativeBridge.setStatusBarColor==='function'){try{window.NativeBridge.setStatusBarColor(themeColor,!dark);}catch(e){}}
@@ -5722,7 +5885,7 @@ const _AKUN_SVG_TPL={
 // karena gradient background icon sudah cukup gelap utk kontras
 const _AKUN_ICO_CLR={
   kas:{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#00F5D4'},
-  bank:{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#7B61FF'},
+  bank:{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#6F8BE8'},
   'e-wallet':{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#06b6d4'},
   investasi:{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#f59e0b'},
   lainnya:{light:'#fff',dark:'#fff',aesthetic:'#fff',nature:'#fff',neondark:'#c4b5fd'}
@@ -5730,7 +5893,7 @@ const _AKUN_ICO_CLR={
 const _AKUN_CLS={kas:'akun-ico-kas',bank:'akun-ico-bank','e-wallet':'akun-ico-ewallet',investasi:'akun-ico-investasi',lainnya:'akun-ico-lainnya'};
 const AKUN_ICO={kas:'💵',bank:'🏦','e-wallet':'📱',investasi:'📈',lainnya:'💳'};
 const KC=['#5B4FE8','#00B87A','#F0455A','#F5A623','#9B59B6','#3498DB','#1ABC9C','#E67E22'];
-function ki(id){const k=S.kat.find(x=>x.id==id);return(k&&k.ico)||KAT_ICO[id]||'💳';}
+function ki(id){const k=S.kat.find(x=>x.id==id);return(k&&k.ico)||KAT_ICO[id]||(function(n){var c=String(n||'').trim().charAt(0);return /[A-Za-z0-9]/.test(c)?c.toUpperCase():'•'})((k&&k.nama)||kn(id));}
 function _getThemeKey(){
   const b=document.body;
   if(b.classList.contains('th-neondark'))return'neondark';
@@ -5836,7 +5999,7 @@ const AC_ICONS = {
   hutang:   {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><rect x="2" y="6" width="16" height="11" rx="2.5"/><path d="M2 10h16"/><path d="M6 14h3"/><circle cx="14.5" cy="14" r="1.2" fill="currentColor" stroke="none"/></svg>`, bg:'#FFEEF1', color:'#C43348'},
   belanja:  {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><path d="M3 3h1.5l2.5 9h8l2-6H6.5"/><circle cx="9" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="14" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`, bg:'#FFF0EB', color:'#C05020'},
   tagihan:  {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><rect x="3" y="2" width="14" height="16" rx="2"/><path d="M7 7h6M7 11h4"/><path d="M13 15l1.5-1.5L16 15"/></svg>`, bg:'#FFF8E5', color:'#B07000'},
-  lapkel:   {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><circle cx="8" cy="7" r="2.5"/><path d="M3 17c0-3 2.2-5 5-5h.5"/><circle cx="14" cy="9" r="2"/><path d="M11 17c0-2.5 1.3-4 3-4s3 1.5 3 4"/></svg>`, bg:'#EEF2FF', color:'#4747B8'},
+  lapkel:   {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><circle cx="8" cy="7" r="2.5"/><path d="M3 17c0-3 2.2-5 5-5h.5"/><circle cx="14" cy="9" r="2"/><path d="M11 17c0-2.5 1.3-4 3-4s3 1.5 3 4"/></svg>`, bg:'#EEF2FF', color:'#173B7A'},
   aset:     {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><path d="M10 2l2 4 4.5.7-3.3 3.2.8 4.5L10 12.2l-4 2.2.8-4.5L3.5 6.7 8 6z"/></svg>`, bg:'#F0FFF4', color:'#006040'},
   goal:     {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="4"/><circle cx="10" cy="10" r="1.5" fill="currentColor" stroke="none"/></svg>`, bg:'#F5F0FF', color:'#5B4FE8'},
   kalender: {svg:`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="22" height="22"><rect x="2" y="4" width="16" height="14" rx="2.5"/><path d="M2 9h16"/><path d="M6 2v4M14 2v4"/><rect x="6" y="12" width="3" height="3" rx="1" fill="currentColor" stroke="none"/></svg>`, bg:'#EFF6FF', color:'#1D4ED8'},
@@ -5980,12 +6143,12 @@ function renderWeeklySummary(){
   const startStr=startOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
   const endStr=endOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
 
-  return`<div style="margin:0 14px 12px">
-    <div class="wsc-header" style="border-radius:16px 16px 0 0">
-      <div class="wsc-title">📅 Ringkasan Minggu Ini</div>
+  return`<div class="wsc-flat" style="margin:0 14px 12px">
+    <div class="wsc-header">
+      <div class="wsc-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-cal"/></svg>Ringkasan Minggu Ini</div>
       <div class="wsc-range">${startStr} – ${endStr}</div>
     </div>
-    <div class="wsc-body" style="background:var(--surf);border:1px solid var(--bdr);border-top:none;border-radius:0 0 16px 16px;box-shadow:var(--sh)">
+    <div class="wsc-body">
       <div class="wsc-item wsc-inc">
         <div class="wsc-ico"><svg viewBox="0 0 16 16" fill="none" stroke="var(--inc)" stroke-width="2.2" stroke-linecap="round" width="14" height="14"><line x1="8" y1="12" x2="8" y2="4"/><polyline points="4,7 8,3 12,7"/></svg></div>
         <div class="wsc-lbl">Masuk</div>
@@ -6045,16 +6208,17 @@ function renderHome(){
     <div class="hdr-blob2"></div>
     <div class="hdr-blob3"></div>
     <div class="htop" style="position:relative;z-index:1">
-      <div class="htitle">${logoHtml}<div><div class="hname">${esc(S.config.appNama||'UangKu Pro')}</div><div style="font-size:12px;opacity:.55;font-weight:600">${_getGreeting()}${S.config.nama?', '+esc(S.config.nama):''} 👋</div></div></div>
+      <div class="htitle">${logoHtml}<div><div class="hname">${esc(S.config.appNama||'UangKu Pro')}</div><div style="font-size:12px;opacity:.55;font-weight:600">${_getGreeting()}${S.config.nama?', '+esc(S.config.nama):''}</div></div></div>
       <div class="hbtns">
         <button class="hbtn" onclick="toggleDark()" title="Mode gelap">${dark?`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-sun"/></svg>`:`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-moon"/></svg>`}</button>
         <button class="hbtn" style="position:relative" onclick="showNotifCenter()" title="Notifikasi"><svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-bell"/></svg>${notifCount>0?`<span class="badge-cnt">${notifCount}</span>`:''}</button>
       </div>
     </div>
     <div class="bal">
-      <div class="bal-lbl">💰 Total Saldo Keluarga</div>
+      <div class="bal-lbl"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24" style="color:currentColor;opacity:.85"><use href="#sc-coin"/></svg>Total Saldo Keluarga</div>
       <div class="bal-num" id="hSaldo">${rp(totalSaldo)}</div>
       <div class="bal-sub" id="hSaldoSub">Bersih bulan ini: <strong style="color:${ms.net>=0?'#86EFAC':'#FCA5A5'}">${ms.net>=0?'+':''}${rp(ms.net)}</strong></div>
+      ${heroSparkHtml()}
       <div class="bal-row" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px">
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="10" x2="6" y2="2"/><polyline points="2,5 6,1 10,5"/></svg></span>Masuk</div><div class="bsv bsi" id="hInc">${rps(ms.inc)}</div><div class="bal-s-sublbl">Bulan ini</div></div>
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="2" x2="6" y2="10"/><polyline points="10,7 6,11 2,7"/></svg></span>Keluar</div><div class="bsv bse" id="hExp">${rps(ms.exp)}</div><div class="bal-s-sublbl">Bulan ini</div></div>
@@ -6103,7 +6267,7 @@ function renderHome(){
   }
 
   // ── TRANSAKSI TERAKHIR — naik ke posisi ke-2 ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">⏱ Transaksi Terakhir</span></div><button class="sec-see-all" onclick="goTab('tx')">Lihat semua</button></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-clock"/></svg>Transaksi Terakhir</span></div><button class="sec-see-all" onclick="goTab('tx')">Lihat semua</button></div>
   <div class="card" style="overflow:hidden">`;
   if(!recent.length)h+=`<div class="empty-state-v59"><div class="es-ico">💰</div><div class="es-title">Selamat datang di UangKu Pro!</div><div class="es-sub">Belum ada transaksi bulan ini. Yuk mulai catat keuangan keluarga — satu langkah kecil untuk finansial yang lebih sehat.</div><button class="es-cta" onclick="openAdd()">+ Catat Transaksi Pertama</button><div class="es-tip">💡 Konsistensi mencatat adalah kunci</div></div>`;
   else recent.forEach(t=>h+=txRow(t));
@@ -6120,7 +6284,7 @@ function renderHome(){
 
   // ── AKUN KEUANGAN ──
   if(S.akun.length){
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">🏦 Akun Keuangan</span></div><button class="sec-see-all" onclick="showAkun()">Lihat semua</button></div>`;
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bank"/></svg>Akun Keuangan</span></div><button class="sec-see-all" onclick="showAkun()">Lihat semua</button></div>`;
     S.akun.slice(0,3).forEach(a=>{
       const rs=hitungSaldoEfektif(a.id);
       h+=`<div class="akun-card" onclick="showAkun(${a.id})" style="cursor:pointer;-webkit-tap-highlight-color:transparent">${ai(a.tipe,a.id)}<div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div><div style="font-size:16px;color:var(--txt3)">›</div></div></div>`;
@@ -6131,7 +6295,7 @@ function renderHome(){
   const {score,details}=calcHealthScore(mn,ms);
   const scoreColor=score>=75?'#00B87A':score>=50?'#F5A623':'#F0455A';
   const scoreLabel=score>=80?'Sangat Sehat 🌟':score>=65?'Sehat 👍':score>=50?'Cukup ⚠️':'Perlu Perhatian 🚨';
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title">❤️ Kesehatan Keuangan</span></div><button class="sec-see-all" onclick="showHealthDetail()">Detail</button></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-heart"/></svg>Kesehatan Keuangan</span></div><button class="sec-see-all" onclick="showHealthDetail()">Detail</button></div>
   <div onclick="showHealthDetail()" style="margin:0 14px 12px;background:var(--surf);border-radius:16px;border:1px solid var(--bdr);padding:14px 16px;display:flex;align-items:center;gap:14px;cursor:pointer;box-shadow:var(--sh)">
     <div style="position:relative;width:52px;height:52px;flex-shrink:0">
       <svg viewBox="0 0 52 52" width="52" height="52">
@@ -6153,7 +6317,7 @@ function renderHome(){
   if(insights.length){
     const ins=insights[0];
     const cls=ins.type==='g'?'ins-g':ins.type==='d'?'ins-d':ins.type==='w'?'ins-w':'ins-i';
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">💡 Insight</span></div></div>
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Insight</span></div></div>
     <div class="ins-card ${cls}">
       <div class="ins-ico">${ins.ico}</div>
       <div class="ins-body"><div class="ins-title">${ins.title}</div><div class="ins-text">${ins.body}</div></div>
@@ -6391,7 +6555,7 @@ function txRow(t,grp){
   const bdgLabel=isTab?'Nabung':isPindah?(inc?'Masuk':'Pindah'):(inc?'Masuk':'Keluar');
   const amtClr=isTab?'at':isPindah?'am':(inc?'ai':'ae');
   const amtPfx=inc?'+':'-';
-  const goalTag=t.goalId?'<div class="tx-dot"></div><span style="color:var(--p)">🎯</span>':'';
+  const goalTag=t.goalId?'<div class="tx-dot"></div><span style="color:var(--p);font-weight:700">Goal</span>':'';
   const fotoTag=t.fotoUrl?('<img class="fthu" src="'+esc(t.fotoUrl)+'" onclick="openLb(\''+esc(t.fotoUrl)+'\');event.stopPropagation()" alt="">'):'';
   // Bank logo or category emoji
   const akunObj=S.akun.find(x=>x.id==t.akun);
@@ -6399,7 +6563,7 @@ function txRow(t,grp){
   const icoHtml=bankLogo
     ?`<div class="tico" style="overflow:hidden;padding:0">${bankLogo}</div>`
     :`<div class="tico ${tileClr}">${ki(t.kat)}</div>`;
-  const recBadge=t.isRecurring?('<span style="font-size:12px;background:rgba(91,91,214,.12);color:var(--p);border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:700">🔔 Reminder '+({harian:'Harian',mingguan:'Mingguan',bulanan:'Bulanan',tahunan:'Tahunan'}[t.recurringPeriod]||'Berkala')+'</span>'):'';
+  const recBadge=t.isRecurring?('<span style="font-size:12px;background:rgba(49,88,212,.12);color:var(--p);border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:700">🔔 Reminder '+({harian:'Harian',mingguan:'Mingguan',bulanan:'Bulanan',tahunan:'Tahunan'}[t.recurringPeriod]||'Berkala')+'</span>'):'';
   return '<div class="tx" onclick="openTxDetail('+t.id+')">'
     +icoHtml
     +'<div class="tx-inf"><div class="tx-n">'+esc(t.desk||'(tanpa deskripsi)')+recBadge+'</div>'
@@ -6430,7 +6594,7 @@ function openTxDetail(id){
   if(linked)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Ke Akun</div><div style="font-size:13px;font-weight:600;margin-top:3px">&#x2192; '+esc(an(linked.akun))+'</div></div>';
   if(goalObj)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Goal Tabungan</div><div style="font-size:13px;font-weight:600;margin-top:3px">&#x1F3AF; '+esc(goalObj.nama)+'</div></div>';
   if(t.note)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Catatan</div><div style="font-size:13px;margin-top:3px">'+esc(t.note)+'</div></div>';
-  if(t.tags&&t.tags.length)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase;margin-bottom:6px">🏷️ Tag</div><div style="display:flex;flex-wrap:wrap;gap:5px">'+t.tags.map(tg=>`<span style="padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;background:rgba(91,91,214,.12);color:var(--p);border:1px solid rgba(91,91,214,.2)">#${esc(tg)}</span>`).join('')+'</div></div>';
+  if(t.tags&&t.tags.length)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase;margin-bottom:6px">🏷️ Tag</div><div style="display:flex;flex-wrap:wrap;gap:5px">'+t.tags.map(tg=>`<span style="padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;background:rgba(49,88,212,.12);color:var(--p);border:1px solid rgba(49,88,212,.2)">#${esc(tg)}</span>`).join('')+'</div></div>';
   rows+='</div>';
   if(t.fotoUrl)rows+='<img src="'+esc(t.fotoUrl)+'" style="width:100%;border-radius:12px;margin-top:10px;cursor:pointer" onclick="openLb(\''+esc(t.fotoUrl)+'\')">';
   sh.innerHTML='<div class="sheet-handle"></div>'
@@ -6470,10 +6634,10 @@ function confirmDelTx(id){
 function fmtTgl(d){
   if(!d)return'';
   const dt=new Date(d+'T00:00:00');
-  const today2=new Date().toISOString().slice(0,10);
+  const today2=new Date().toLocalISODate();
   if(d===today2)return'Hari ini';
   const y=new Date();y.setDate(y.getDate()-1);
-  if(d===y.toISOString().slice(0,10))return'Kemarin';
+  if(d===y.toLocalISODate())return'Kemarin';
   return dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
 }
 
@@ -6506,7 +6670,7 @@ function getChartColors(){
 const CHART_COLORS={
   inc:{line:'#10B981',grad:[[0,'rgba(16,185,129,.70)'],[0.3,'rgba(16,185,129,.28)'],[0.7,'rgba(16,185,129,.07)'],[1,'rgba(16,185,129,0)']],bar:[[0,'#34D399'],[1,'#059669']]},
   exp:{line:'#EF4444',grad:[[0,'rgba(239,68,68,.65)'],[0.3,'rgba(239,68,68,.24)'],[0.7,'rgba(239,68,68,.06)'],[1,'rgba(239,68,68,0)']],bar:[[0,'#F87171'],[1,'#DC2626']]},
-  tab:{line:'#818CF8',grad:[[0,'rgba(129,140,248,.60)'],[0.3,'rgba(129,140,248,.22)'],[0.7,'rgba(129,140,248,.05)'],[1,'rgba(129,140,248,0)']],bar:[[0,'#A5B4FC'],[1,'#6366F1']]},
+  tab:{line:'#818CF8',grad:[[0,'rgba(111,139,232,.60)'],[0.3,'rgba(111,139,232,.22)'],[0.7,'rgba(111,139,232,.05)'],[1,'rgba(111,139,232,0)']],bar:[[0,'#A5B4FC'],[1,'#6366F1']]},
 };
 
 // Donut palette — rich 10-color
@@ -6751,9 +6915,9 @@ function setTxFilter(f,el){
   txKatFilter=null;
   txAkunFilter=null;
   const chipKat=document.getElementById('chipKatFilter');
-  if(chipKat){chipKat.classList.remove('on');chipKat.textContent='📂 Kategori';}
+  if(chipKat){chipKat.classList.remove('on');chipKat.textContent='Kategori';}
   const chipAkun=document.getElementById('chipAkunFilter');
-  if(chipAkun){chipAkun.classList.remove('on');chipAkun.textContent='🏦 Akun';}
+  if(chipAkun){chipAkun.classList.remove('on');chipAkun.textContent='Akun';}
   document.querySelectorAll('#txChips .chip').forEach(c=>c.classList.remove('on'));
   el.classList.add('on');
   renderTxList();
@@ -6817,7 +6981,7 @@ function renderTxList(){
   const famInfo=famFilter?S.anggota.find(a=>a.id===famFilter):null;
   let header='';
   if(famInfo)header=`<div style="background:${famInfo.warna}22;border:1px solid ${famInfo.warna}44;border-radius:12px;padding:9px 14px;margin:8px 14px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--txt)">${famInfo.emoji} Transaksi ${esc(famInfo.nama)}<button onclick="famFilter=null;renderTxList()" style="margin-left:auto;background:none;border:none;color:var(--txt3);cursor:pointer;font-size:16px">✕</button></div>`;
-  if(_activeTagFilter)header+=`<div style="background:rgba(91,91,214,.08);border:1px solid rgba(91,91,214,.2);border-radius:12px;padding:9px 14px;margin:0 14px 8px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--p)">🏷️ #${_activeTagFilter}<button onclick="_activeTagFilter=null;renderTxList()" style="margin-left:auto;background:none;border:none;color:var(--txt3);cursor:pointer;font-size:16px">✕</button></div>`;
+  if(_activeTagFilter)header+=`<div style="background:rgba(49,88,212,.08);border:1px solid rgba(49,88,212,.2);border-radius:12px;padding:9px 14px;margin:0 14px 8px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--p)">🏷️ #${_activeTagFilter}<button onclick="_activeTagFilter=null;renderTxList()" style="margin-left:auto;background:none;border:none;color:var(--txt3);cursor:pointer;font-size:16px">✕</button></div>`;
   if(!txs.length){
     const _isSearch=q||_activeTagFilter;
     document.getElementById('txList').innerHTML=header+`<div class="empty-state-v59"><div class="es-ico">${_isSearch?'🔍':'💸'}</div><div class="es-title">${_isSearch?'Tidak ada hasil':'Belum ada transaksi'}</div><div class="es-sub">${_isSearch?'Coba kata kunci lain atau hapus filter aktif.':'Mulai catat pemasukan & pengeluaran. Konsistensi = keuangan sehat!'}</div>${!_isSearch?'<button class="es-cta" onclick="openAdd()">+ Catat Transaksi Pertama</button><div class="es-tip">💡 Atau tekan tombol ＋ di bawah</div>':''}</div>`;
@@ -6830,7 +6994,7 @@ function renderTxList(){
   visibleTxs.forEach(t=>{
     const d=t.tgl||'';
     if(d!==lastD){
-      const label=d===today()?'Hari ini':(()=>{const y=new Date();y.setDate(y.getDate()-1);return d===y.toISOString().slice(0,10)?'Kemarin':new Date(d+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});})();
+      const label=d===today()?'Hari ini':(()=>{const y=new Date();y.setDate(y.getDate()-1);return d===y.toLocalISODate()?'Kemarin':new Date(d+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});})();
       html+=`<div style="padding:9px 14px 4px;font-size:12px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;background:var(--bg)">${label}</div>`;
       lastD=d;
     }
@@ -6862,7 +7026,7 @@ function _loadMoreTx(){
   nextBatch.forEach(t=>{
     const d=t.tgl||'';
     if(d!==lastD){
-      const label=d===today()?'Hari ini':(()=>{const y=new Date();y.setDate(y.getDate()-1);return d===y.toISOString().slice(0,10)?'Kemarin':new Date(d+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});})();
+      const label=d===today()?'Hari ini':(()=>{const y=new Date();y.setDate(y.getDate()-1);return d===y.toLocalISODate()?'Kemarin':new Date(d+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});})();
       html+=`<div style="padding:9px 14px 4px;font-size:12px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;background:var(--bg)">${label}</div>`;
       lastD=d;
     }
@@ -6909,7 +7073,7 @@ function setHome6mFilter(f,el){
     if(ins)ins.textContent=t.dir==='naik'?`Pengeluaran naik ${Math.abs(t.pct)}%`:`Pengeluaran turun ${Math.abs(t.pct)}% — hemat!`;
   }else if(f==='tabungan'){
     const t=calcTrend(tabD);
-    if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">🎯 Nabung ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
+    if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">Nabung ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
     if(ico)ico.textContent='🎯';
     if(ins)ins.textContent=t.dir==='naik'?`Nabung naik ${Math.abs(t.pct)}% — semangat!`:t.dir==='turun'?`Nabung turun ${Math.abs(t.pct)}%`:'Tabungan stabil';
   }else{
@@ -6935,26 +7099,25 @@ function renderLap(){
   const topKat=Object.entries(katMap).sort((a,b)=>b[1]-a[1]);
 
   let h=`
-  <div style="background:linear-gradient(155deg,#5B5BD6 0%,#7B61FF 55%,#FF7043 100%);padding:18px 16px 36px;padding-top:calc(18px + env(safe-area-inset-top,0));position:relative;overflow:hidden">
-    <div style="position:absolute;top:-30px;right:-30px;width:130px;height:130px;background:rgba(255,255,255,.07);border-radius:50%"></div>
-    <div style="font-size:12px;font-weight:800;opacity:.6;color:#fff;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;position:relative;z-index:1">📊 Laporan Keuangan</div>
+  <div style="background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);padding:18px 16px 36px;padding-top:calc(18px + env(safe-area-inset-top,0));position:relative;overflow:hidden">
+        <div style="font-size:12px;font-weight:800;opacity:.6;color:#fff;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;position:relative;z-index:1">Laporan Keuangan</div>
     <div class="mnav" style="background:transparent;padding:0;margin:0">
       <button class="mnav-btn" onclick="chM(-1)" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);color:#fff">‹</button>
       <div class="mnav-tit" style="color:#fff;font-size:18px;font-weight:800">${mn}</div>
       <button class="mnav-btn" onclick="chM(1)" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);color:#fff">›</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:1">
-      <div style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;text-align:center;backdrop-filter:blur(10px)">
+      <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
         <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Masuk</div>
         <div style="font-size:15px;font-weight:800;color:#86EFAC">${rps(cs.inc)}</div>
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffI):'&nbsp;'}</div>
       </div>
-      <div style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;text-align:center;backdrop-filter:blur(10px)">
+      <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
         <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Keluar</div>
         <div style="font-size:15px;font-weight:800;color:#FCA5A5">${rps(cs.exp)}</div>
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffE):'&nbsp;'}</div>
       </div>
-      <div style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;text-align:center;backdrop-filter:blur(10px)">
+      <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
         <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Bersih</div>
         <div style="font-size:15px;font-weight:800;color:${cs.net>=0?'#86EFAC':'#FCA5A5'}">${cs.net>=0?'+':''}${rps(cs.net)}</div>
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${curTxs.length} transaksi</div>
@@ -6962,15 +7125,15 @@ function renderLap(){
     </div>
     <!-- Action buttons di laporan -->
     <div style="display:flex;gap:8px;margin-top:12px;position:relative;z-index:1">
-      <button class="tgt44" onclick="showWAReportQuickSend()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(135deg,rgba(37,211,102,.85),rgba(18,140,67,.8));border:1.5px solid rgba(255,255,255,.3);border-radius:22px;padding:9px 14px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;box-shadow:0 3px 12px rgba(37,211,102,.35)">
-        📲 Kirim WA
+      <button class="tgt44" onclick="showWAReportQuickSend()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:9px 14px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;box-shadow:0 3px 12px rgba(37,211,102,.35)">
+        Kirim WA
       </button>
     </div>
   </div>`;
 
   h+=`<div style="margin:-16px 14px 0;position:relative;z-index:10;background:var(--surf);border-radius:22px 22px 0 0;padding:12px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.06)">`;
 
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">📉 Perbandingan Bulan Lalu</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-down"/></svg>Perbandingan Bulan Lalu</span></div></div>
   <div class="cmp-grid" style="padding:0 14px 12px">
     <div class="cmp-c"><div class="cmp-lbl">Pemasukan</div><div class="cmp-val">${rps(cs.inc)}</div><div class="cmp-diff ${prevHas?(diffI>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffI):NOPREV}</div></div>
     <div class="cmp-c"><div class="cmp-lbl">Pengeluaran</div><div class="cmp-val">${rps(cs.exp)}</div><div class="cmp-diff ${prevHas?(diffE<=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffE):NOPREV}</div></div>
@@ -7038,10 +7201,10 @@ function renderLap(){
     const projExp=daysPassed>0?Math.round((totalExp/daysPassed)*dim):0;
     const projNet=totalInc-projExp;
 
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">📅 Kalender Aktivitas</span></div>
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-cal"/></svg>Kalender Aktivitas</span></div>
     <div style="display:flex;gap:4px">
-      <div class="cvt ${hv==='pengeluaran'?'on-exp':''}" onclick="setHeatmapView('pengeluaran',this)">🔴 Keluar</div>
-      <div class="cvt ${hv==='pemasukan'?'on-inc':''}" onclick="setHeatmapView('pemasukan',this)">💚 Masuk</div>
+      <div class="cvt ${hv==='pengeluaran'?'on-exp':''}" onclick="setHeatmapView('pengeluaran',this)">Keluar</div>
+      <div class="cvt ${hv==='pemasukan'?'on-inc':''}" onclick="setHeatmapView('pemasukan',this)">Masuk</div>
     </div></div>
     <div style="padding:0 14px 4px">
       <div class="heatmap-card">
@@ -7075,15 +7238,15 @@ function renderLap(){
 
 
   // Tren Harian & Mingguan
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title">📈 Tren Periode</span></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-up"/></svg>Tren Periode</span></div>
   <div class="lapPeriodChartPills" style="display:flex;gap:5px">
     <div class="pill ${lapPeriodChart==='harian'?'on':''}" onclick="setLapPeriodChart('harian',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Harian</div>
     <div class="pill ${lapPeriodChart==='mingguan'?'on':''}" onclick="setLapPeriodChart('mingguan',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Mingguan</div>
   </div></div>
   <div class="cvt-row">
     <div class="cvt ${lapPeriodView==='gabungan'?'on':''}" onclick="setLapPeriodView('gabungan',this)">📊 Gabungan</div>
-    <div class="cvt ${lapPeriodView==='pemasukan'?'on-inc':''}" onclick="setLapPeriodView('pemasukan',this)">💚 Masuk</div>
-    <div class="cvt ${lapPeriodView==='pengeluaran'?'on-exp':''}" onclick="setLapPeriodView('pengeluaran',this)">🔴 Keluar</div>
+    <div class="cvt ${lapPeriodView==='pemasukan'?'on-inc':''}" onclick="setLapPeriodView('pemasukan',this)">Masuk</div>
+    <div class="cvt ${lapPeriodView==='pengeluaran'?'on-exp':''}" onclick="setLapPeriodView('pengeluaran',this)">Keluar</div>
   </div>
   <div class="chart-card-premium">
     <div class="chart-stat-badges">
@@ -7110,13 +7273,13 @@ function renderLap(){
     const bestMonth=lab6[bestNetIdx]||'-';
     const ratioSave=inc6[5]>0?Math.round((tab6[5]/inc6[5])*100):0;
 
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title">📊 Tren 6 Bulan</span></div>
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bars"/></svg>Tren 6 Bulan</span></div>
     <div class="lapTrendPills" style="display:flex;gap:4px;flex-wrap:wrap">
       <div class="pill ${lapTrend==='all3'?'on':''}" onclick="setLapTrend('all3',this)" style="padding:4px 10px;font-size:12px">3 Panel</div>
       <div class="pill ${lapTrend==='gabungan'?'on':''}" onclick="setLapTrend('gabungan',this)" style="padding:4px 10px;font-size:12px">Gabungan</div>
       <div class="pill ${lapTrend==='pengeluaran'?'on':''}" onclick="setLapTrend('pengeluaran',this)" style="padding:4px 10px;font-size:12px">Keluar</div>
       <div class="pill ${lapTrend==='pemasukan'?'on':''}" onclick="setLapTrend('pemasukan',this)" style="padding:4px 10px;font-size:12px">Masuk</div>
-      <div class="pill ${lapTrend==='tabungan'?'on':''}" onclick="setLapTrend('tabungan',this)" style="padding:4px 10px;font-size:12px">🎯 Nabung</div>
+      <div class="pill ${lapTrend==='tabungan'?'on':''}" onclick="setLapTrend('tabungan',this)" style="padding:4px 10px;font-size:12px">Nabung</div>
     </div></div>`;
 
     if(lapTrend==='all3'){
@@ -7149,7 +7312,7 @@ function renderLap(){
           ${lapTrend==='gabungan'?`<div class="chart-stat-badge csb-inc">↑ ${rps(inc6[5])}</div><div class="chart-stat-badge csb-exp">↓ ${rps(exp6[5])}</div><div class="chart-stat-badge ${net6[5]>=0?'csb-inc':'csb-exp'}">${net6[5]>=0?'+':''}${rps(net6[5])} net</div>`:
           lapTrend==='pemasukan'?`<div class="chart-stat-badge csb-inc">💚 ${deltaArrow(tInc.pct)} ${Math.abs(tInc.pct)}%</div><div class="chart-stat-badge csb-neu">Avg ${rps(avgInc)}/bln</div>`:
           lapTrend==='pengeluaran'?`<div class="chart-stat-badge csb-exp">🔴 ${deltaArrow(tExp.pct)} ${Math.abs(tExp.pct)}%</div><div class="chart-stat-badge csb-neu">Avg ${rps(avgExp)}/bln</div>`:
-          `<div class="chart-stat-badge csb-tab">🎯 Nabung ${deltaArrow(tTab.pct)} ${Math.abs(tTab.pct)}%</div>`}
+          `<div class="chart-stat-badge csb-tab">Nabung ${deltaArrow(tTab.pct)} ${Math.abs(tTab.pct)}%</div>`}
         </div>
         <div class="chart-wrap-prem"><canvas id="chartTrend"></canvas></div>
         <div class="chart-insight-strip">
@@ -7167,7 +7330,7 @@ function renderLap(){
     else if(inc6[5]>0&&ratioSave<10)insights.push({ico:'💡',title:'Tingkatkan Tabungan',sub:`Baru ${ratioSave}% dari pemasukan ditabung. Targetkan minimal 20%.`,color:'var(--gold)'});
     if(net6[5]<0)insights.push({ico:'🚨',title:'Defisit Bulan Ini',sub:`Pengeluaran melebihi pemasukan ${rps(Math.abs(net6[5]))}. Waktunya review budget.`,color:'var(--exp)'});
     if(insights.length){
-      h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">💡 Smart Insights</span></div></div>
+      h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Smart Insights</span></div></div>
       <div class="insight-card">
         ${insights.map(ins=>`<div class="insight-row"><div class="insight-ico">${ins.ico}</div><div class="insight-body"><div class="insight-title" style="color:${ins.color}">${ins.title}</div><div class="insight-sub">${ins.sub}</div></div></div>`).join('')}
       </div>`;
@@ -7207,7 +7370,7 @@ function renderLap(){
     },0);
     const totalPctHome=totalBudgetHome>0?Math.round((totalSpentHome/totalBudgetHome)*100):0;
     const overCount=S.budget.filter(b=>{const exp=mn.filter(t=>t.tipe==='pengeluaran'&&t.kat==b.katId&&t.subTipe!=='tabungan').reduce((s,t)=>s+(+t.jumlah),0);return exp>b.amount;}).length;
-    h+=`<div class="sh"><span class="st">🎯 Budget Bulan Ini</span><button class="slink" onclick="goToBudget()">Lihat Semua</button></div>
+    h+=`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Bulan Ini</span><button class="slink" onclick="goToBudget()">Lihat Semua</button></div>
     <div class="card" onclick="goToBudget()" style="cursor:pointer">
       <div style="padding:13px 16px 6px;border-bottom:1px solid var(--bdr)">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -7274,7 +7437,7 @@ function renderLap(){
     // Predicted saving rate
     const predSaveRate=projInc>0?Math.max(0,Math.round(((projInc-projExp)/projInc)*100)):0;
 
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">🔮 Prediksi Akhir Bulan</span></div>
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-spark"/></svg>Prediksi Akhir Bulan</span></div>
     <div style="display:flex;align-items:center;gap:6px">
       ${isCurrentMonth?`<div style="font-size:12px;font-weight:800;color:var(--txt3);background:var(--surf2);padding:3px 8px;border-radius:20px">${daysLeft} hari lagi</div>`:''}
       <button onclick="togglePrediksi();renderLap()" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--surf2);color:var(--txt3);cursor:pointer;-webkit-tap-highlight-color:transparent">Sembunyikan</button>
@@ -7288,7 +7451,7 @@ function renderLap(){
             <span style="font-size:12px;font-weight:800;color:var(--p)">${daysPassed}/${dim} hari (${pctDone}%)</span>
           </div>
           <div class="pred-bar-wrap">
-            <div class="pred-bar-fill" style="width:${pctDone}%;background:linear-gradient(90deg,var(--p),#7B61FF)"></div>
+            <div class="pred-bar-fill" style="width:${pctDone}%;background:linear-gradient(90deg,var(--p),#6F8BE8)"></div>
             ${isCurrentMonth?`<div class="pred-bar-proj" style="left:${pctDone}%"></div>`:''}
           </div>
           <div style="display:flex;justify-content:space-between;margin-top:4px">
@@ -7376,7 +7539,7 @@ function renderLap(){
     const cfgHarian=S.config?.budgetHarian||0;
     const budgetPerHari=cfgHarian>0?cfgHarian:(totalInc>0?Math.round(totalInc/dim):0);
     const spentToday=(()=>{
-      const todayStr=now.toISOString().slice(0,10);
+      const todayStr=now.toLocalISODate();
       const todayTxs=curTxs.filter(t=>t.tgl===todayStr&&t.tipe==='pengeluaran'&&t.subTipe!=='tabungan'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi');
       return todayTxs.reduce((s,t)=>s+(+t.jumlah),0);
     })();
@@ -7386,7 +7549,7 @@ function renderLap(){
     const sisaHari=Math.max(0,budgetPerHari-spentToday);
     const statusLabel=budgetUsedPct>=100?'⚠️ Budget Habis!':budgetUsedPct>=75?'🟡 Hampir Habis':budgetUsedPct>=50?'🟢 Setengah Jalan':'✅ Aman';
 
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">💰 Budget Harian</span></div>
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-coin"/></svg>Budget Harian</span></div>
     <div style="display:flex;align-items:center;gap:6px">
       <button class="tgt44" onclick="openBudgetHarianSetting()" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--surf2);color:var(--txt2);cursor:pointer">⚙️ Atur</button>
       <button onclick="toggleBudgetHarian();renderLap()" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--surf2);color:var(--txt3);cursor:pointer;-webkit-tap-highlight-color:transparent">Sembunyikan</button>
@@ -7428,7 +7591,7 @@ function renderLap(){
   })();
 
   // ── IDE #04: Waterfall Cashflow Chart ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">💧 Cashflow Bridge Bulan Ini</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-drop"/></svg>Cashflow Bridge Bulan Ini</span></div></div>
   <div class="chart-waterfall-wrap">
     <div class="chart-wf-title">💹 Cashflow Bridge Bulan Ini</div>
     <div id="chartWaterfallWrap"><canvas id="chartWaterfall"></canvas></div>
@@ -7436,20 +7599,20 @@ function renderLap(){
   </div>`;
 
   // ── IDE #07: Stacked Bar Mingguan ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">📚 Komposisi Pengeluaran / Minggu</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-layers"/></svg>Komposisi Pengeluaran / Minggu</span></div></div>
   <div class="chart-stacked-wrap">
     <div id="chartStackedWeeklyWrap"><canvas id="chartStackedWeekly"></canvas></div>
   </div>`;
 
   // ── IDE #09: Multi-Period Overlay ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title">🔄 Perbandingan 3 Bulan</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-sync"/></svg>Perbandingan 3 Bulan</span></div></div>
   <div class="chart-multiperiod-wrap">
     <div style="margin-bottom:8px;font-size:12px;color:var(--txt3);font-weight:600">Pengeluaran harian: bulan ini vs 2 bulan sebelumnya</div>
     <div id="chartMultiPeriodWrap"><canvas id="chartMultiPeriod"></canvas></div>
   </div>`;
 
   // ── IDE #06: Budget Gauges ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">🎯 Budget Gauge</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Gauge</span></div></div>
   <div class="gauges-section"><div class="gauges-row" id="budgetGaugesRow"></div></div>`;
 
   h+=`<div class="sh"><span class="st">Export Laporan</span></div>
@@ -7637,7 +7800,7 @@ async function exportPDFLaporan(){
   const curTxs=txMonth(vM,vY);
 
   // HEADER
-  doc.setFillColor('#5B5BD6');doc.rect(0,0,pw,30,'F');
+  doc.setFillColor('#3158D4');doc.rect(0,0,pw,30,'F');
   doc.setFillColor('rgba(255,255,255,0.08)');doc.circle(pw-20,10,28,'F');
   txt('LAPORAN KEUANGAN',pw/2,13,17,'#FFFFFF',true,'center');
   txt(mn.toUpperCase(),pw/2,21,10,'#C7D2FE',false,'center');
@@ -7659,7 +7822,7 @@ async function exportPDFLaporan(){
   txt('Tren 6 Bulan Terakhir',mg,y,11,'#1F2937',true);y+=5;hline(y);y+=4;
   const cw=(pw-mg*2)/7;
   txt('Bulan',mg+1,y,7.5,'#6B7280',true);txt('Masuk',mg+cw*2,y,7.5,'#059669',true,'right');
-  txt('Keluar',mg+cw*4,y,7.5,'#DC2626',true,'right');txt('Net',pw-mg,y,7.5,'#5B5BD6',true,'right');
+  txt('Keluar',mg+cw*4,y,7.5,'#DC2626',true,'right');txt('Net',pw-mg,y,7.5,'#3158D4',true,'right');
   y+=4;hline(y,'#E5E7EB',0.2);y+=2;
   const m6=[],i6=[],e6=[];
   for(let i=5;i>=0;i--){let m=vM-i,yr=vY;while(m<0){m+=12;yr--;}m6.push(new Date(yr,m,1).toLocaleDateString('id-ID',{month:'short',year:'2-digit'}));const s=calcS(txMonth(m,yr));i6.push(s.inc);e6.push(s.exp);}
@@ -7687,7 +7850,7 @@ async function exportPDFLaporan(){
       const pct=val/maxK;const barMax=pw-mg*2-54;
       txt((i+1)+'. '+kn(+kid),mg,y+3.5,8,'#374151');
       fillBox(mg+44,y+0.5,barMax,4.5,'#F3F4F6','#E5E7EB');
-      doc.setFillColor('#5B5BD6');doc.roundedRect(mg+44,y+0.5,Math.max(1,barMax*pct),4.5,1,1,'F');
+      doc.setFillColor('#3158D4');doc.roundedRect(mg+44,y+0.5,Math.max(1,barMax*pct),4.5,1,1,'F');
       txt(rp(val),pw-mg,y+3.5,8,'#374151',false,'right');
       y+=7.5;
     });
@@ -7739,7 +7902,7 @@ function openBudgetHarianSetting(){
   const sh=document.getElementById('genSheet');
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">💰 Budget Harian</div>
-  <div style="background:rgba(91,91,214,.08);border:1px solid rgba(91,91,214,.2);border-radius:14px;padding:12px 14px;margin-bottom:14px">
+  <div style="background:rgba(49,88,212,.08);border:1px solid rgba(49,88,212,.2);border-radius:14px;padding:12px 14px;margin-bottom:14px">
     <div style="font-size:12px;color:var(--txt3);font-weight:700;margin-bottom:3px">Auto dari pemasukan bulan ini</div>
     <div style="font-size:16px;font-weight:800;color:var(--p)">${rps(autoVal)}<span style="font-size:12px;font-weight:600;color:var(--txt3)">/hari</span></div>
     <div style="font-size:12px;color:var(--txt3);margin-top:2px">${rps(inc)} ÷ ${dim} hari</div>
@@ -7822,13 +7985,13 @@ function showHeatmapDay(day,month,year){
       const isTab=t.subTipe==='tabungan';
       const isPindah=t.subTipe==='pindah'||t.subTipe==='mutasi';
       const warna=isTab?'var(--p)':isPindah?'var(--gold)':(isInc?'var(--inc)':'var(--exp)');
-      const warnaLite=isTab?'rgba(91,91,214,.1)':isPindah?'rgba(245,158,11,.1)':(isInc?'rgba(16,185,129,.1)':'rgba(239,68,68,.1)');
+      const warnaLite=isTab?'rgba(49,88,212,.1)':isPindah?'rgba(245,158,11,.1)':(isInc?'rgba(16,185,129,.1)':'rgba(239,68,68,.1)');
       const pfx=isInc&&!isPindah||isTab?'+':'-';
       const jenis=isTab?'Nabung':isPindah?'Transfer':(isInc?'Pemasukan':'Pengeluaran');
       const isLast=i===sorted.length-1;
 
       html+=`<div onclick="document.getElementById('heatmapDayModal').style.display='none';openTxDetail(${t.id})"
-        style="display:flex;align-items:center;gap:11px;padding:11px 12px;background:var(--surf);border:1px solid var(--bdr);border-radius:${i===0?'13px 13px':'0 0'}${!isLast?'0 0':' 13px 13px'};${i>0?'border-top:none':''}margin:0;cursor:pointer;transition:background .15s;-webkit-tap-highlight-color:rgba(91,91,214,.08)"
+        style="display:flex;align-items:center;gap:11px;padding:11px 12px;background:var(--surf);border:1px solid var(--bdr);border-radius:${i===0?'13px 13px':'0 0'}${!isLast?'0 0':' 13px 13px'};${i>0?'border-top:none':''}margin:0;cursor:pointer;transition:background .15s;-webkit-tap-highlight-color:rgba(49,88,212,.08)"
         onmouseenter="this.style.background='var(--surf2)'" onmouseleave="this.style.background='var(--surf)'">
         <div style="width:42px;height:42px;border-radius:12px;background:${warnaLite};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">${ki(t.kat)||'💸'}</div>
         <div style="flex:1;min-width:0">
@@ -7841,7 +8004,7 @@ function showHeatmapDay(day,month,year){
             ${t.anggota?`<span style="width:2px;height:2px;border-radius:50%;background:var(--txt3);display:inline-block"></span><span style="font-size:12px;color:var(--txt2);font-weight:600">👤 ${esc(t.anggota)}</span>`:''}
           </div>
           ${t.note?`<div style="font-size:12px;color:var(--txt3);margin-top:2px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📝 ${esc(t.note)}</div>`:''}
-          ${t.tags&&t.tags.length?`<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${t.tags.map(tg=>`<span style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:10px;background:rgba(91,91,214,.1);color:var(--p)">#${esc(tg)}</span>`).join('')}</div>`:''}
+          ${t.tags&&t.tags.length?`<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${t.tags.map(tg=>`<span style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:10px;background:rgba(49,88,212,.1);color:var(--p)">#${esc(tg)}</span>`).join('')}</div>`:''}
         </div>
         <div style="text-align:right;flex-shrink:0">
           <div style="font-size:14px;font-weight:800;color:${warna}">${pfx}${rps(+t.jumlah)}</div>
@@ -7990,18 +8153,18 @@ function renderChartDonutKat(canvasId,katMap){
         c.fillStyle=clr;
         c.font='700 11px -apple-system,system-ui,sans-serif';
         c.fillText(d.labels[i]||'', cx, cy-13);
-        c.fillStyle=isDark?'#F4F4F5':'#1A1835';
+        c.fillStyle=isDark?'#F4F4F5':'#202331';
         c.font='900 15px -apple-system,system-ui,sans-serif';
         c.fillText(rps(d.datasets[0].data[i]), cx, cy+7);
         const pct=total>0?Math.round((d.datasets[0].data[i]/total)*100):0;
-        c.fillStyle=isDark?'#9C99C0':'#6B6892';
+        c.fillStyle=isDark?'#9C99C0':'#6B6F88';
         c.font='600 10px -apple-system,system-ui,sans-serif';
         c.fillText(pct+'%', cx, cy+22);
       } else {
-        c.fillStyle=isDark?'#9C99C0':'#6B6892';
+        c.fillStyle=isDark?'#9C99C0':'#6B6F88';
         c.font='700 9px -apple-system,system-ui,sans-serif';
         c.fillText('TOTAL KELUAR', cx, cy-13);
-        c.fillStyle=isDark?'#F4F4F5':'#1A1835';
+        c.fillStyle=isDark?'#F4F4F5':'#202331';
         c.font='900 14px -apple-system,system-ui,sans-serif';
         c.fillText(rps(total), cx, cy+6);
       }
@@ -8192,13 +8355,13 @@ function renderTab(){
     const totalTarget=gs.reduce((s,g)=>s+(+g.target||0),0);
     return{nama:tipe.charAt(0).toUpperCase()+tipe.slice(1),pct:totalTarget>0?Math.min(100,Math.round((totalSaldo/totalTarget)*100)):0,ico:TIPE_ICO[tipe]||'&#x1F3AF;'};
   });
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">🪜 Tangga Keuangan</span></div></div><div class="tangga-grid">`;
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-steps"/></svg>Tangga Keuangan</span></div></div><div class="tangga-grid">`;
   steps.forEach(s=>{h+=`<div class="t-step ${s.pct>=100?'done':''}"><div class="t-ico">${s.ico}</div><div class="t-name">${s.nama}</div><div class="t-pct">${s.pct}%</div></div>`;});
   h+=`</div>`;
 
   // FIX #7: Grafik tabungan sendiri
   if(S.tabungan.length){
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title">📈 Perkembangan Tabungan</span></div><select id="goalChartSelect" onchange="renderGoalChart()" style="padding:5px 10px;border-radius:10px;border:1.5px solid var(--bdr);background:var(--surf);color:var(--txt);font-size:12px;font-weight:700">`;
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-up"/></svg>Perkembangan Tabungan</span></div><select id="goalChartSelect" onchange="renderGoalChart()" style="padding:5px 10px;border-radius:10px;border:1.5px solid var(--bdr);background:var(--surf);color:var(--txt);font-size:12px;font-weight:700">`;
     S.tabungan.forEach(g=>{h+=`<option value="${g.id}">${esc(g.nama)}</option>`;});
     h+=`</select></div>
     <div class="chart-card-premium">
@@ -8213,7 +8376,7 @@ function renderTab(){
   if(!S.tabungan.length){
     h+=`<div class="empty"><div class="empty-ico">🎯</div><div class="empty-txt">Belum ada goal tabungan</div><div class="empty-sub">Buat goal untuk rumah, liburan, atau pendidikan anak. Mulai dari sekarang!</div><button class="empty-cta" onclick="openAddGoal()">+ Buat Goal Pertama</button></div>`;
   }else{
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title">⭐ Semua Goal</span></div><button class="sec-see-all" onclick="openAddGoal()">+ Tambah</button></div>`;
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-star"/></svg>Semua Goal</span></div><button class="sec-see-all" onclick="openAddGoal()">+ Tambah</button></div>`;
     S.tabungan.forEach(g=>{
       const pct=g.target>0?Math.min(100,Math.round((g.saldo/g.target)*100)):0;
       const clr=TIPE_CLR[g.tipe]||'#5B4FE8';
@@ -8679,14 +8842,14 @@ function showTxKatFilter(chipEl){
   let h=`<div class="sheet-handle"></div>
   <div class="sheet-title">📂 Filter per Kategori</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:65vh;max-height:65dvh;overflow-y:auto;padding-bottom:8px">
-    <div onclick="clearTxKatFilter()" style="padding:11px 14px;border-radius:12px;border:2px solid ${!txKatFilter?'var(--p)':'var(--bdr)'};background:${!txKatFilter?'rgba(91,91,214,.08)':'var(--surf2)'};cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:${!txKatFilter?'var(--p)':'var(--txt2)'}">
+    <div onclick="clearTxKatFilter()" style="padding:11px 14px;border-radius:12px;border:2px solid ${!txKatFilter?'var(--p)':'var(--bdr)'};background:${!txKatFilter?'rgba(49,88,212,.08)':'var(--surf2)'};cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:${!txKatFilter?'var(--p)':'var(--txt2)'}">
       <span>🔍</span><span>Semua</span>${!txKatFilter?'<span style="margin-left:auto;color:var(--p)">✓</span>':''}
     </div>`;
   katsSorted.forEach(k=>{
     const isActive=txKatFilter==k.id;
     const txCount=S.txs.filter(t=>t.kat==k.id).length;
     if(!txCount)return;
-    h+=`<div onclick="applyTxKatFilter(${k.id})" style="padding:11px 14px;border-radius:12px;border:2px solid ${isActive?'var(--p)':'var(--bdr)'};background:${isActive?'rgba(91,91,214,.08)':'var(--surf2)'};cursor:pointer">
+    h+=`<div onclick="applyTxKatFilter(${k.id})" style="padding:11px 14px;border-radius:12px;border:2px solid ${isActive?'var(--p)':'var(--bdr)'};background:${isActive?'rgba(49,88,212,.08)':'var(--surf2)'};cursor:pointer">
       <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:${isActive?'var(--p)':'var(--txt)'}">
         <span>${k.ico||'📌'}</span><span style="flex:1">${esc(k.nama)}</span>${isActive?'<span style="color:var(--p)">✓</span>':''}
       </div>
@@ -8702,13 +8865,13 @@ function applyTxKatFilter(katId){
   const chip=document.getElementById('chipKatFilter');
   if(chip){chip.classList.add('on');chip.textContent='📂 '+esc(kn(katId));}
   const chipA=document.getElementById('chipAkunFilter');
-  if(chipA){chipA.classList.remove('on');chipA.textContent='🏦 Akun';}
+  if(chipA){chipA.classList.remove('on');chipA.textContent='Akun';}
   closeSheet('ovGen');renderTxList();
 }
 function clearTxKatFilter(){
   txKatFilter=null;
   const chip=document.getElementById('chipKatFilter');
-  if(chip){chip.classList.remove('on');chip.textContent='📂 Kategori';}
+  if(chip){chip.classList.remove('on');chip.textContent='Kategori';}
   closeSheet('ovGen');renderTxList();
 }
 
@@ -8719,7 +8882,7 @@ function showTxAkunFilter(chipEl){
   let h=`<div class="sheet-handle"></div>
   <div class="sheet-title">🏦 Filter per Akun</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:65vh;max-height:65dvh;overflow-y:auto;padding-bottom:8px">
-    <div onclick="clearTxAkunFilter()" style="padding:11px 14px;border-radius:12px;border:2px solid ${!txAkunFilter?'var(--p)':'var(--bdr)'};background:${!txAkunFilter?'rgba(91,91,214,.08)':'var(--surf2)'};cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:${!txAkunFilter?'var(--p)':'var(--txt2)'}">
+    <div onclick="clearTxAkunFilter()" style="padding:11px 14px;border-radius:12px;border:2px solid ${!txAkunFilter?'var(--p)':'var(--bdr)'};background:${!txAkunFilter?'rgba(49,88,212,.08)':'var(--surf2)'};cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:${!txAkunFilter?'var(--p)':'var(--txt2)'}">
       <span>🔍</span><span>Semua Akun</span>${!txAkunFilter?'<span style="margin-left:auto;color:var(--p)">✓</span>':''}
     </div>`;
   akunList.forEach(a=>{
@@ -8728,7 +8891,7 @@ function showTxAkunFilter(chipEl){
     if(!txCount)return;
     const ico=a.ico||'🏦';
     const saldo=+a.saldo||0;
-    h+=`<div onclick="applyTxAkunFilter(${JSON.stringify(a.id)})" style="padding:11px 14px;border-radius:12px;border:2px solid ${isActive?'var(--p)':'var(--bdr)'};background:${isActive?'rgba(91,91,214,.08)':'var(--surf2)'};cursor:pointer">
+    h+=`<div onclick="applyTxAkunFilter(${JSON.stringify(a.id)})" style="padding:11px 14px;border-radius:12px;border:2px solid ${isActive?'var(--p)':'var(--bdr)'};background:${isActive?'rgba(49,88,212,.08)':'var(--surf2)'};cursor:pointer">
       <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:${isActive?'var(--p)':'var(--txt)'}">
         <span>${ico}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.nama)}</span>${isActive?'<span style="color:var(--p)">✓</span>':''}
       </div>
@@ -8742,13 +8905,13 @@ function applyTxAkunFilter(akunId){
   txAkunFilter=akunId;
   const chip=document.getElementById('chipAkunFilter');
   const a=S.akun.find(x=>x.id==akunId);
-  if(chip){chip.classList.add('on');chip.textContent=(a?((a.ico||'🏦')+' '+esc(a.nama)):'🏦 Akun');}
+  if(chip){chip.classList.add('on');chip.textContent=(a?((a.ico||'🏦')+' '+esc(a.nama)):'Akun');}
   closeSheet('ovGen');renderTxList();
 }
 function clearTxAkunFilter(){
   txAkunFilter=null;
   const chip=document.getElementById('chipAkunFilter');
-  if(chip){chip.classList.remove('on');chip.textContent='🏦 Akun';}
+  if(chip){chip.classList.remove('on');chip.textContent='Akun';}
   closeSheet('ovGen');renderTxList();
 }
 
@@ -9066,7 +9229,7 @@ function showAkun(focusId){
       <div style="text-align:right">
         <div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div>
         <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px">
-          <button class="tgt44" onclick="showRekonSaldo(${a.id})" style="background:linear-gradient(135deg,rgba(91,91,214,.12),rgba(124,58,237,.12));border:1px solid rgba(91,91,214,.25);border-radius:8px;color:var(--p);cursor:pointer;font-size:12px;font-weight:800;padding:3px 8px;font-family:inherit">⚖️ Sesuaikan</button>
+          <button class="tgt44" onclick="showRekonSaldo(${a.id})" style="background:linear-gradient(135deg,rgba(49,88,212,.12),rgba(124,58,237,.12));border:1px solid rgba(49,88,212,.25);border-radius:8px;color:var(--p);cursor:pointer;font-size:12px;font-weight:800;padding:3px 8px;font-family:inherit">⚖️ Sesuaikan</button>
           <button onclick="delAkun(${a.id})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:13px">Hapus</button>
         </div>
       </div></div>`;
@@ -9306,8 +9469,8 @@ function simpanRekonSaldo(akunId,saldoApp){
 // T2-9: Advanced filter transaksi (nominal + tanggal)
 function showTxAdvFilter(){
   const sh=document.getElementById('genSheet');
-  const today=new Date().toISOString().slice(0,10);
-  const firstDayMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
+  const today=new Date().toLocalISODate();
+  const firstDayMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocalISODate();
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">⚙️ Filter Lanjutan</div>
   <div class="fld" style="margin-bottom:12px">
@@ -9335,9 +9498,9 @@ function showTxAdvFilter(){
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px">
     ${[
       {l:'Hari ini',d:today,s:today},
-      {l:'Minggu ini',d:new Date(new Date().setDate(new Date().getDate()-new Date().getDay())).toISOString().slice(0,10),s:today},
+      {l:'Minggu ini',d:new Date(new Date().setDate(new Date().getDate()-new Date().getDay())).toLocalISODate(),s:today},
       {l:'Bulan ini',d:firstDayMonth,s:today},
-      {l:'30 hari',d:new Date(Date.now()-30*864e5).toISOString().slice(0,10),s:today},
+      {l:'30 hari',d:new Date(Date.now()-30*864e5).toLocalISODate(),s:today},
     ].map(p=>`<div class="tag-filter-chip" onclick="document.getElementById('fAdvDari').value='${p.d}';document.getElementById('fAdvSampai').value='${p.s}'">${p.l}</div>`).join('')}
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
@@ -9363,7 +9526,7 @@ function showKat(){
     h+=`<div class="rank-item"><div style="font-size:18px">${ki(k.id)}</div><div class="rk-inf"><div class="rk-name">${esc(k.nama)}</div><div style="font-size:12px;color:var(--txt3)">Pengeluaran</div></div><button onclick="delKat(${k.id})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:12px">Hapus</button></div>`;
   });
   // BUG1 FIX: Tampilkan kategori Tabungan tersendiri
-  h+=`</div><div class="sh"><span class="st">🎯 Nabung / Tabungan</span><button class="slink" onclick="openAddKat('tabungan')">+ Tambah</button></div><div class="card">`;
+  h+=`</div><div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Nabung / Tabungan</span><button class="slink" onclick="openAddKat('tabungan')">+ Tambah</button></div><div class="card">`;
   const tabKats=S.kat.filter(k=>k.tipe==='tabungan');
   if(!tabKats.length){
     h+=`<div style="padding:16px 14px;font-size:13px;color:var(--txt3);text-align:center"><div style="font-size:22px;margin-bottom:6px">🎯</div>Belum ada kategori tabungan</div>`;
@@ -10129,7 +10292,7 @@ function checkBudgetNotif(){
   if(!S.budget.length)return;
   const now=new Date();
   const mn=txMonth(now.getMonth(),now.getFullYear());
-  const todayKey=now.toISOString().slice(0,7); // YYYY-MM agar notif 1x per bulan per kategori
+  const todayKey=now.toLocalISODate().slice(0,7); // YYYY-MM agar notif 1x per bulan per kategori
 
   S.budget.forEach(b=>{
     const exp=mn.filter(t=>t.tipe==='pengeluaran'&&t.kat==b.katId&&t.subTipe!=='tabungan').reduce((s,t)=>s+(+t.jumlah),0);
@@ -10212,7 +10375,7 @@ function showNotifSetupSheet(){
 function showSetting(){
   const cfg=S.config;
   const thms=[
-    {id:'',        label:'Deep Indigo',  clr:'#4F46E5', grad:'linear-gradient(135deg,#4F46E5,#3730A3)',  tag:'Default'},
+    {id:'',        label:'Deep Indigo',  clr:'#4F46E5', grad:'linear-gradient(135deg,#4F46E5,#173B7A)',  tag:'Default'},
     {id:'th-midnight', label:'Midnight Blue', clr:'#1D4ED8', grad:'linear-gradient(135deg,#1D4ED8,#1E3A8A)', tag:'Eksekutif'},
     {id:'th-emerald',  label:'Emerald',       clr:'#059669', grad:'linear-gradient(135deg,#059669,#047857)', tag:'Growth'},
     {id:'th-crimson',  label:'Crimson',       clr:'#B91C1C', grad:'linear-gradient(135deg,#B91C1C,#991B1B)', tag:'Bold'},
@@ -10243,15 +10406,15 @@ function showSetting(){
   const sico=(id,clr)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
   let h=`<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit" style="display:flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><use href="#ico-settings"/></svg>Pengaturan</div></div>
 
-  <div class="set-sec"><div class="set-tit">👤 Profil</div>
+  <div class="set-sec"><div class="set-tit">Profil</div>
     <div class="set-item" onclick="editNama()"><div class="set-ico ic-p">${sico('user','#4338CA')}</div><div class="set-inf"><div class="set-name">Nama Pengguna</div><div class="set-sub">${esc(cfg.nama)}</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="changeLogo()"><div class="set-ico ic-t">${sico('wallet','#0D9488')}</div><div class="set-inf"><div class="set-name">Logo & Nama Aplikasi</div><div class="set-sub">${esc(cfg.appNama||'UangKu Pro')}</div></div><span class="set-arrow">›</span></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">🎭 Tema Visual</div>
+  <div class="set-sec"><div class="set-tit">Tema Visual</div>
     <div style="display:flex;flex-direction:column;gap:10px;padding:4px 0 14px">
       ${[
-        {id:'',            label:'Default',        sub:'Indigo Modern · Bersih & profesional',   preview:'linear-gradient(135deg,#5B5BD6 0%,#4747B8 50%,#8B8BF0 100%)',  ico:'💼', dark:false},
+        {id:'',            label:'Default',        sub:'Indigo Modern · Bersih & profesional',   preview:'linear-gradient(135deg,#3158D4 0%,#173B7A 50%,#6F8BE8 100%)',  ico:'💼', dark:false},
         {id:'th-aesthetic',label:'Aesthetic Home',  sub:'Terracotta · Sage · Warm cream',         preview:'linear-gradient(135deg,#C17C5A 0%,#D4956F 50%,#8B9E7E 100%)',  ico:'🏠', dark:false},
         {id:'th-neondark', label:'Neon Dark',       sub:'Hitam pekat · Cyan glow · Tech vibes',  preview:'linear-gradient(135deg,#080808 0%,#111111 40%,#00F5D4 100%)',   ico:'⚡', dark:true},
         {id:'th-nature',   label:'Nature & Calm',   sub:'Forest green · Linen · Earth tone',     preview:'linear-gradient(135deg,#5C7A5F 0%,#7A9E7E 50%,#A0845C 100%)',  ico:'🌿', dark:false},
@@ -10278,7 +10441,7 @@ function showSetting(){
     </div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">🎨 Warna Aksen</div>
+  <div class="set-sec"><div class="set-tit">Warna Aksen</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:4px 0 12px">
       ${thms.map(t=>`<div onclick="setTheme('${t.id}')" style="cursor:pointer;border-radius:14px;overflow:hidden;border:2.5px solid ${t.id===curTheme?t.clr:'var(--bdr2)'};transition:all .2s;box-shadow:${t.id===curTheme?'0 4px 16px '+t.clr+'44':'none'}">
         <div style="height:50px;background:${t.grad};display:flex;align-items:center;justify-content:center;position:relative">
@@ -10290,7 +10453,7 @@ function showSetting(){
     </div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">✨ Motif / Pattern Header</div>
+  <div class="set-sec"><div class="set-tit">Motif / Pattern Header</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 0 12px">
       ${patterns.map(p=>`<div onclick="setPattern('${p.id}')" style="cursor:pointer;border-radius:12px;padding:10px 6px;background:var(--surf2);border:2.5px solid ${p.id===curPat?'var(--p)':'transparent'};transition:all .2s;text-align:center">
         <div style="font-size:18px;margin-bottom:4px">${p.ico}</div>
@@ -10299,17 +10462,17 @@ function showSetting(){
     </div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">🌙 Tampilan</div>
+  <div class="set-sec"><div class="set-tit">Tampilan</div>
     <div class="set-item" onclick="toggleDark();showSetting()"><div class="set-ico ic-o">${dark?sico('sun','#D97706'):sico('moon','#D97706')}</div><div class="set-inf"><div class="set-name">Mode Gelap</div><div class="set-sub">${dark?'Aktif':'Nonaktif'}</div></div><div class="sw ${dark?'on':''}"></div></div>
     <div class="set-item" onclick="changeFontSize()"><div class="set-ico ic-p"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#4338CA" stroke-width="1.9" stroke-linecap="round"><path d="M4 20l4-12 4 12M6.5 14.5h5M15 8v12M13 8h4"/></svg></div><div class="set-inf"><div class="set-name">Ukuran Font</div><div class="set-sub">${curFontSize==='small'?'Kecil':curFontSize==='large'?'Besar':'Normal'}</div></div><span class="set-arrow">›</span></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">♿ Aksesibilitas</div>
+  <div class="set-sec"><div class="set-tit">Aksesibilitas</div>
     <div class="set-item" onclick="toggleHighContrast();showSetting()"><div class="set-ico ic-b"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1E3A8A" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h9"/><path fill="#1E3A8A" d="M12 3a9 9 0 0 1 0 18z" opacity=".25"/></svg></div><div class="set-inf"><div class="set-name">Kontras Tinggi</div><div class="set-sub">${cfg.highContrast?'Aktif · Teks lebih tebal & kontras':'Nonaktif'}</div></div><div class="sw ${cfg.highContrast?'on':''}"></div></div>
     <div class="set-item" onclick="toggleReduceMotion();showSetting()"><div class="set-ico ic-g"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#059669" stroke-width="1.9" stroke-linecap="round"><path d="M5 3l14 9-14 9V3z"/></svg></div><div class="set-inf"><div class="set-name">Kurangi Animasi</div><div class="set-sub">${cfg.reduceMotion?'Aktif · Animasi diminimalkan':'Nonaktif'}</div></div><div class="sw ${cfg.reduceMotion?'on':''}"></div></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">⚙️ Preferensi</div>
+  <div class="set-sec"><div class="set-tit">Preferensi</div>
     <div class="set-item" onclick="changeStartDay()"><div class="set-ico ic-y">${sico('kalender','#B45309')}</div><div class="set-inf"><div class="set-name">Awal Bulan Laporan</div><div class="set-sub">Tanggal ${curStartDay} setiap bulan</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="changeCurrency()"><div class="set-ico ic-g"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#059669" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9h6M9 12h6M9 15h6"/><path d="M12 7v10" stroke-width="1.4" opacity=".5"/></svg></div><div class="set-inf"><div class="set-name">Mata Uang</div><div class="set-sub">${curCurrency}</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="changeEmergencyKey()"><div class="set-ico ic-o">${sico('shield','#D97706')}</div><div class="set-inf"><div class="set-name">Kata Kunci Darurat</div><div class="set-sub">Untuk akses jika lupa PIN</div></div><span class="set-arrow">›</span></div>
@@ -10333,7 +10496,7 @@ function showSetting(){
     </div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">🔐 Keamanan</div>
+  <div class="set-sec"><div class="set-tit">Keamanan</div>
     <div class="set-item" onclick="editPin()"><div class="set-ico ic-b">${sico('lock','#1E3A8A')}</div><div class="set-inf"><div class="set-name">PIN</div><div class="set-sub">${cfg.pin?'PIN aktif · terenkripsi SHA-256':'Belum diatur'}</div></div><span class="set-arrow">›</span></div>
     ${cfg.pin?'<div class="set-item" onclick="disPin()"><div class="set-ico ic-r">'+sico('lock','#DC2626')+'</div><div class="set-inf"><div class="set-name">Nonaktifkan PIN</div></div><span class="set-arrow">›</span></div>':''}
     <div class="set-item" onclick="editPw()"><div class="set-ico ic-g">${sico('lock','#059669')}</div><div class="set-inf"><div class="set-name">Kata Sandi</div><div class="set-sub">${cfg.password?'Aktif':'Belum diatur'}</div></div><span class="set-arrow">›</span></div>
@@ -10344,18 +10507,18 @@ function showSetting(){
     <div class="set-item" onclick="showFirebaseDataChecker()"><div class="set-ico ic-g"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#059669" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></div><div class="set-inf"><div class="set-name">Cek Data di Firebase</div><div class="set-sub">${_cloudCfg&&_cloudCfg.apiKey?'Tap untuk lihat data & status sync di cloud':'Firebase belum dikonfigurasi — tap Sinkronisasi Cloud dulu'}</div></div><span class="set-arrow">›</span></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">🤖 AI & Analisis</div>
+  <div class="set-sec"><div class="set-tit">AI & Analisis</div>
     <div class="set-item" onclick="showAiKeySetup()"><div class="set-ico ic-p">${sico('ai','#4338CA')}</div><div class="set-inf"><div class="set-name">AI API Key (Gemini)</div><div class="set-sub">${LS.g('aiKey')?'✅ API key diset · Model: gemini-2.5-flash · Tap untuk test/ubah':'❌ Belum diset — AI tidak akan berfungsi'}</div></div><span class="set-arrow">›</span></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit">📤 Export & Backup</div>
+  <div class="set-sec"><div class="set-tit">Export & Backup</div>
     <div class="set-item" onclick="showExportOptions()"><div class="set-ico ic-g">${sico('laporan','#059669')}</div><div class="set-inf"><div class="set-name">Export Excel</div><div class="set-sub">Export dengan filter rentang tanggal</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="exportJSON();toast('✅ Backup tersimpan!')"><div class="set-ico ic-p">${sico('backup','#4338CA')}</div><div class="set-inf"><div class="set-name">Backup Sekarang</div><div class="set-sub">${(()=>{const lb=localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Simpan data ke Spreadsheet Backup';})()}</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="toggleAutoBackup();showSetting()"><div class="set-ico ic-o">${sico('bell','#D97706')}</div><div class="set-inf"><div class="set-name">Backup Otomatis Bulanan</div><div class="set-sub">${cfg.autoBackup!==false?'Aktif · Notifikasi & unduh tiap awal bulan':'Nonaktif'}</div></div><div class="sw ${cfg.autoBackup!==false?'on':''}"></div></div>
     <div class="set-item" onclick="showBackupCenter()"><div class="set-ico ic-y">${sico('backup','#B45309')}</div><div class="set-inf"><div class="set-name">Backup & Restore Data</div><div class="set-sub">Simpan & pulihkan salinan data lengkap</div></div><span class="set-arrow">›</span></div>
   </div>
 
-  <div class="set-sec"><div class="set-tit" style="color:var(--exp)">⚠️ Zona Berbahaya</div>
+  <div class="set-sec"><div class="set-tit" style="color:var(--exp)">Zona Berbahaya</div>
     <div class="set-item" onclick="doReset()" style="border-color:#FFCDD2">
       <div class="set-ico ic-r"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#DC2626" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></div>
       <div class="set-inf"><div class="set-name" style="color:var(--exp)">Reset Semua Transaksi</div><div class="set-sub">Memerlukan PIN / Kata Sandi · Tidak dapat dibatalkan</div></div>
@@ -10532,15 +10695,15 @@ async function exportExcel(mode,tglDari,tglSampai){
   // T3-14: Mode 'pilih' — tampilkan sheet pilih periode dulu
   if(mode==='pilih'){
     const sh=document.getElementById('genSheet');
-    const today2=new Date().toISOString().slice(0,10);
-    const firstMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
+    const today2=new Date().toLocalISODate();
+    const firstMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocalISODate();
     sh.innerHTML=`<div class="sheet-handle"></div>
     <div class="sheet-title">📅 Export Excel — Pilih Periode</div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
       ${[
         {l:'Bulan ini',d:firstMonth,s:today2},
-        {l:'3 bulan terakhir',d:new Date(new Date().setMonth(new Date().getMonth()-2)).toISOString().slice(0,10).slice(0,8)+'01',s:today2},
-        {l:'6 bulan terakhir',d:new Date(new Date().setMonth(new Date().getMonth()-5)).toISOString().slice(0,10).slice(0,8)+'01',s:today2},
+        {l:'3 bulan terakhir',d:new Date(new Date().setMonth(new Date().getMonth()-2)).toLocalISODate().slice(0,8)+'01',s:today2},
+        {l:'6 bulan terakhir',d:new Date(new Date().setMonth(new Date().getMonth()-5)).toLocalISODate().slice(0,8)+'01',s:today2},
         {l:'Tahun ini',d:new Date().getFullYear()+'-01-01',s:today2},
         {l:'Semua data',d:'',s:''},
       ].map(p=>`<div onclick="document.getElementById('fExDari').value='${p.d}';document.getElementById('fExSampai').value='${p.s}'" class="tag-filter-chip" style="padding:10px 14px;border-radius:12px;font-size:13px;font-weight:700">${p.l}</div>`).join('')}
@@ -10666,7 +10829,7 @@ async function exportExcel(mode,tglDari,tglSampai){
       XLSX.utils.book_append_sheet(wb,ws4,'Per Kategori');
     }
 
-    const fname='UangKu_'+(mode==='bulan'?(vY+'-'+(vM+1).toString().padStart(2,'0')):'Semua')+'_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    const fname='UangKu_'+(mode==='bulan'?(vY+'-'+(vM+1).toString().padStart(2,'0')):'Semua')+'_'+new Date().toLocalISODate()+'.xlsx';
     const sheetCount=katRows&&katRows.length>0?4:3;
     toast('⏳ Menyimpan file Excel...');
     await _xlsxSave(wb,fname);
@@ -10683,7 +10846,7 @@ async function exportJSON(){
     const nTx=S.txs.length, nAkun=S.akun.length;
     await _saveBackupToSpreadsheet(payload, 'manual');
     localStorage.setItem('ukp_lastManualBackup', Date.now().toString());
-    const fname='UangKuBackup_'+new Date().toISOString().slice(0,10)+'_'+nTx+'tx.json';
+    const fname='UangKuBackup_'+new Date().toLocalISODate()+'_'+nTx+'tx.json';
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const saved=await _saveFileNative(blob,fname,'application/json');
     if(saved){
@@ -11650,7 +11813,7 @@ function showImport(){
   </div>
   <div id="importDropZone" onclick="document.getElementById('importFile').click()"
     style="border:2.5px dashed var(--bdr2);border-radius:16px;padding:28px 16px;text-align:center;background:var(--surf2);cursor:pointer;margin-bottom:14px;transition:border-color .2s,background .2s"
-    ondragover="event.preventDefault();this.style.borderColor='var(--p)';this.style.background='rgba(91,91,214,.06)'"
+    ondragover="event.preventDefault();this.style.borderColor='var(--p)';this.style.background='rgba(49,88,212,.06)'"
     ondragleave="this.style.borderColor='var(--bdr2)';this.style.background='var(--surf2)'"
     ondrop="event.preventDefault();this.style.borderColor='var(--bdr2)';this.style.background='var(--surf2)';handleImportDrop(event)">
     <div style="font-size:32px;margin-bottom:8px">📁</div>
@@ -11988,7 +12151,7 @@ Kembalikan HANYA JSON dengan format berikut (tidak ada teks lain):
 
 Aturan:
 - jumlah: angka total (tanpa titik/koma), dalam rupiah. Jika ada diskon, pakai total akhir.
-- tanggal: format YYYY-MM-DD. Jika tidak ada tanggal di struk, gunakan hari ini: ${new Date().toISOString().slice(0,10)}
+- tanggal: format YYYY-MM-DD. Jika tidak ada tanggal di struk, gunakan hari ini: ${new Date().toLocalISODate()}
 - tipe: selalu "keluar" untuk struk belanja/pembayaran
 - kategori_saran: pilih dari: Makanan & Minuman, Transportasi, Belanja, Kesehatan, Hiburan, Pendidikan, Tagihan & Utilitas, Lainnya
 - item_utama: maksimal 3 item terpenting dari struk
@@ -12995,7 +13158,7 @@ function tandaiLunas(id){
   LS.s('tagihan',S.tagihan);
   if(t.ulang==='Bulanan'){
     const next=addMonthSafe(new Date(t.tgl),1); // FIX Bug#6: gunakan addMonthSafe
-    S.tagihan.push({...t,id:luid(),tgl:next.toISOString().slice(0,10),lunas:false});
+    S.tagihan.push({...t,id:luid(),tgl:next.toLocalISODate(),lunas:false});
     LS.s('tagihan',S.tagihan);
   }
   showTagihan();renderHome();toast(t.ulang==='Bulanan'?'✓ Lunas! Tagihan bulan depan dibuat':'✓ Tandai lunas');
@@ -13005,7 +13168,7 @@ function closeTandaiLunas(id){
   LS.s('tagihan',S.tagihan);
   if(t.ulang==='Bulanan'){
     const next=addMonthSafe(new Date(t.tgl),1); // FIX Bug#6: gunakan addMonthSafe
-    S.tagihan.push({...t,id:luid(),tgl:next.toISOString().slice(0,10),lunas:false});
+    S.tagihan.push({...t,id:luid(),tgl:next.toLocalISODate(),lunas:false});
     LS.s('tagihan',S.tagihan);
   }
   closeSheet('ovGen');showTagihan();renderHome();toast('✓ Tandai lunas (saldo tidak dikurangi)');
@@ -13029,7 +13192,7 @@ function confirmTandaiLunas(id){
   LS.s('tagihan',S.tagihan);
   if(t.ulang==='Bulanan'){
     const next=addMonthSafe(new Date(t.tgl),1); // FIX Bug#6: gunakan addMonthSafe
-    S.tagihan.push({...t,id:luid(),tgl:next.toISOString().slice(0,10),lunas:false});
+    S.tagihan.push({...t,id:luid(),tgl:next.toLocalISODate(),lunas:false});
     LS.s('tagihan',S.tagihan);
   }
   closeSheet('ovGen');showTagihan();renderAll();
@@ -13278,8 +13441,8 @@ function renderMore(){
   // helpers
   const mRow=(ico,icoBg,icoStroke,label,sub,fn,badge='')=>`
     <div onclick="${fn}" style="display:flex;align-items:center;gap:14px;padding:13px 16px;cursor:pointer;border-bottom:1px solid var(--bdr);transition:background .12s;-webkit-tap-highlight-color:transparent" ontouchstart="this.style.background='var(--surf2)'" ontouchend="this.style.background=''">
-      <div style="width:40px;height:40px;border-radius:13px;background:${icoBg};display:flex;align-items:center;justify-content:center;flex-shrink:0">
-        ${ico.startsWith('<')?ico:`<span style="font-size:19px">${ico}</span>`}
+      <div style="width:40px;height:40px;border-radius:12px;background:rgba(49,88,212,.09);color:var(--p);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        ${ico.startsWith('<')?ico.replace(/stroke="#[0-9A-Fa-f]{3,8}"/g,'stroke="currentColor"').replace(/fill="#[0-9A-Fa-f]{3,8}"/g,'fill="currentColor"'):`<span style="font-size:19px;filter:grayscale(1)">${ico}</span>`}
       </div>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:800;color:var(--txt);line-height:1.2">${label}</div>
@@ -13289,7 +13452,7 @@ function renderMore(){
       <div style="color:var(--txt3);font-size:16px;flex-shrink:0">›</div>
     </div>`;
 
-  const mSec=(label)=>`<div style="padding:18px 16px 6px;font-size:12px;font-weight:800;letter-spacing:.8px;color:var(--txt3);text-transform:uppercase">${label}</div>`;
+  const mSec=(label)=>(label=String(label).replace(/^[^\w]+\s*/u,''),`<div style="padding:18px 16px 6px;font-size:12px;font-weight:800;letter-spacing:.8px;color:var(--txt3);text-transform:none">${label}</div>`);
 
   const mBadge=(txt,col)=>`<span style="background:${col};color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:20px">${txt}</span>`;
   const mTag=(txt,col='var(--p)')=>`<span style="background:var(--surf2);color:${col};font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px;border:1px solid var(--bdr2)">${txt}</span>`;
@@ -13318,11 +13481,10 @@ function renderMore(){
 
   document.getElementById('moreBody').innerHTML=`
   <!-- ── HEADER TIPIS ── -->
-  <div style="padding:18px 16px 14px;padding-top:calc(18px + env(safe-area-inset-top,0));background:var(--p);position:relative;overflow:hidden">
-    <div style="position:absolute;top:-24px;right:-24px;width:90px;height:90px;background:rgba(255,255,255,.07);border-radius:50%"></div>
+  <div style="padding:18px 16px 14px;padding-top:calc(18px + env(safe-area-inset-top,0));background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);position:relative;overflow:hidden">
     <div style="font-size:18px;font-weight:800;color:#fff;letter-spacing:-.3px;position:relative;z-index:1">Menu</div>
     <div style="font-size:12px;color:rgba(255,255,255,.88);margin-top:3px;position:relative;z-index:1">${S.txs.length} transaksi · ${S.akun.length} akun · ${S.anggota.length} anggota
-      ${notif>0?`· <span style="color:#FCD34D;font-weight:700">🔔 ${notif} perlu perhatian</span>`:''}
+      ${notif>0?`· <span style="color:#FFD9A8;font-weight:700">${notif} perlu perhatian</span>`:''}
     </div>
   </div>
 
@@ -13356,7 +13518,7 @@ function renderMore(){
   <!-- ── PENGATURAN & DATA ── -->
   <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
     ${mSec('⚙️ Pengaturan & Data')}
-    ${mRow(icoSvg('akun','#3730A3','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
+    ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
@@ -13480,7 +13642,7 @@ function saveAddCicilan(){
     const tglNext=new Date();tglNext.setMonth(tglNext.getMonth()+1);
     S.tagihan.push({
       id:luid(),nama:`Cicilan: ${nama}`,jumlah:cicilan,
-      tgl:tglNext.toISOString().slice(0,10),
+      tgl:tglNext.toLocalISODate(),
       emoji:ico,lunas:false,berulang:true,intervalBulan:1,
       _cicilanId:newC.id,updatedAt:new Date().toISOString()
     });
@@ -13955,7 +14117,7 @@ function checkTagihanNotif(){
     if(!t.tgl)return;
     const jt=new Date(t.tgl+'T00:00:00');
     const diff=Math.round((jt-today0)/(1000*60*60*24));
-    const lastNotifKey='ukp_notif_'+t.id+'_'+today0.toISOString().slice(0,10);
+    const lastNotifKey='ukp_notif_'+t.id+'_'+today0.toLocalISODate();
     if(localStorage.getItem(lastNotifKey))return; // sudah notif hari ini
     if(diff===0){
       sendLocalNotif('📅 Tagihan Hari Ini!',t.nama+' - '+rps(t.jumlah)+' jatuh tempo hari ini');
@@ -14489,7 +14651,7 @@ async function exportExcelRange(){
       _xlsxStyleHeader(wsK,6);
       XLSX.utils.book_append_sheet(wb,wsK,'Per Kategori');
     }
-    const fname='UangKu_'+from+'_sd_'+to+'_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    const fname='UangKu_'+from+'_sd_'+to+'_'+new Date().toLocalISODate()+'.xlsx';
     toast('⏳ Menyimpan file Excel...');
     await _xlsxSave(wb,fname);
     setTimeout(()=>{toast('✅ Excel ('+txs.length+' transaksi) berhasil diunduh');},600);
@@ -14741,7 +14903,7 @@ function _renderSparklines(){
   const incData=[],expData=[],tabData=[];
   for(let i=days-1;i>=0;i--){
     const d=new Date(now);d.setDate(d.getDate()-i);
-    const dStr=d.toISOString().slice(0,10);
+    const dStr=d.toLocalISODate();
     const txDay=S.txs.filter(t=>t.tgl===dStr);
     const s=calcS(txDay);
     incData.push(s.inc);expData.push(s.exp);tabData.push(s.tab||0);
@@ -14759,7 +14921,7 @@ function _renderSparklines(){
   };
   mkSpark('sparkInc7d',incData,'rgb(16,185,129)');
   mkSpark('sparkExp7d',expData,'rgb(239,68,68)');
-  mkSpark('sparkTab7d',tabData,'rgb(91,91,214)');
+  mkSpark('sparkTab7d',tabData,'rgb(49,88,212)');
 }
 
 // ── IDE #04: Waterfall Cashflow Chart — SVG native (no Chart.js dependency) ──
@@ -14955,7 +15117,7 @@ function _renderBudgetGauges(){
   const dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const budgetPerHari=S.config?.budgetHarian>0?S.config.budgetHarian:(cs.inc>0?Math.round(cs.inc/dim):0);
   // Hari ini
-  const todayStr=now.toISOString().slice(0,10);
+  const todayStr=now.toLocalISODate();
   const spentToday=mn.filter(t=>t.tgl===todayStr&&t.tipe==='pengeluaran'&&t.subTipe!=='tabungan').reduce((s,t)=>s+(+t.jumlah),0);
   const pctHari=budgetPerHari>0?Math.round((spentToday/budgetPerHari)*100):0;
   // Minggu ini
@@ -15399,6 +15561,45 @@ boot();
   function u(){c.classList.toggle('at-end',c.scrollLeft+c.clientWidth>=c.scrollWidth-4);}
   c.addEventListener('scroll',u,{passive:true});window.addEventListener('resize',u);
   setTimeout(u,300);
+})();
+
+// ── Redesain: sparkline hero (data aktual), gerak pindah tab, hitung naik ──
+function heroSparkHtml(){
+  try{
+    var f=function(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+    var d={},has=0;
+    (S.txs||[]).forEach(function(t){
+      if(t.tipe!=='pemasukan'&&t.tipe!=='pengeluaran')return;
+      var k=String(t.tgl||'').slice(0,10);if(!k)return;
+      d[k]=(d[k]||0)+(t.tipe==='pemasukan'?1:-1)*(+t.jumlah||0);
+    });
+    var now=new Date(),vals=[],cum=0,days=0;
+    for(var i=29;i>=0;i--){var x=new Date(now);x.setDate(now.getDate()-i);var k=f(x);if(d[k]!==undefined)days++;cum+=(d[k]||0);vals.push(cum);}
+    if(days<2)return '';
+    var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),rg=(mx-mn)||1,W=300,H=46,pad=3;
+    var pts=vals.map(function(v,i){return [(i/(vals.length-1))*W,H-pad-((v-mn)/rg)*(H-pad*2)]});
+    var line=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');
+    return '<div class="bal-spark" role="img" aria-label="Arus kas bersih 30 hari terakhir"><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="hsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="'+line+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#hsg)"/><path d="'+line+'" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><span class="bal-spark-lbl">Arus kas bersih 30 hari</span></div>';
+  }catch(e){return ''}
+}
+(function(){
+  var last=null;
+  function parse(t){var m=t.match(/[\d.,]+/);if(!m)return null;var raw=m[0],dec=(raw.split(',')[1]||'').length;var v=parseFloat(raw.replace(/\./g,'').replace(',','.'));if(isNaN(v))return null;return{pre:t.slice(0,m.index),post:t.slice(m.index+raw.length),v:v,dec:dec}}
+  function fmt(v,d){return d?v.toFixed(d).replace('.',','):Math.round(v).toLocaleString('id-ID')}
+  function count(el){
+    if(!el||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    var p=parse(el.textContent||'');if(!p||p.v===0)return;
+    var t0=performance.now(),D=750;
+    (function f(n){var k=Math.min(1,(n-t0)/D),e=1-Math.pow(1-k,3);el.textContent=p.pre+fmt(p.v*e,p.dec)+p.post;if(k<1)requestAnimationFrame(f);else el.textContent=p.pre+fmt(p.v,p.dec)+p.post})(t0);
+  }
+  var _g=window.goTab;
+  window.goTab=function(t){
+    _g.apply(this,arguments);
+    if(t===last)return; last=t;
+    var pn=document.getElementById('p'+t.charAt(0).toUpperCase()+t.slice(1));
+    if(pn){pn.classList.remove('pane-in');void pn.offsetWidth;pn.classList.add('pane-in');setTimeout(function(){pn.classList.remove('pane-in')},700)}
+    if(t==='home')['hSaldo','hInc','hExp','hTab'].forEach(function(i){count(document.getElementById(i))});
+  };
 })();
 </script>
 </body>
