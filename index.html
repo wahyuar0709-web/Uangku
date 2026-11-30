@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v94 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v95 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -3491,7 +3491,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v94';
+const APP_VERSION = 'v95';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -6444,6 +6444,7 @@ function renderHome(){
     <div class="htop" style="position:relative;z-index:1">
       <div class="htitle">${logoHtml}<div><div class="hname">${esc(S.config.appNama||'UangKu Pro')}</div><div style="font-size:12px;opacity:.55;font-weight:600">${_getGreeting()}${S.config.nama?', '+esc(S.config.nama):''}</div></div></div>
       <div class="hbtns">
+        <button class="hbtn" onclick="openQuickAdd(true)" title="Catat dengan suara" aria-label="Catat dengan suara"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
         <button class="hbtn" onclick="toggleDark()" title="Mode gelap">${dark?`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-sun"/></svg>`:`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-moon"/></svg>`}</button>
         <button class="hbtn" style="position:relative" onclick="showNotifCenter()" title="Notifikasi"><svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-bell"/></svg>${notifCount>0?`<span class="badge-cnt">${notifCount}</span>`:''}</button>
       </div>
@@ -15028,14 +15029,7 @@ function openQuickAdd(autoMic){
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">⚡ Catat Cepat</div>
   <div style="display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;gap:8px;align-items:center">
-      <input id="qaSay" type="text" placeholder="Ucapkan / ketik: kopi dua puluh lima ribu" autocomplete="off" enterkeyhint="done"
-        onkeydown="if(event.key==='Enter'){event.preventDefault();voiceFillFromText(this.value)}" onchange="voiceFillFromText(this.value)"
-        style="flex:1;min-width:0;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
-      <button id="qaMic" type="button" onclick="voiceListen()" aria-label="Catat dengan suara" aria-pressed="false"
-        style="flex-shrink:0;width:46px;height:46px;border:none;border-radius:50%;background:var(--p,#3158D4);color:#fff;font-size:20px;cursor:pointer">🎤</button>
-    </div>
-    <div id="qaHeard" role="status" aria-live="polite" style="font-size:12px;color:var(--txt3);min-height:15px;margin-top:-4px"></div>
+    ${typeof ukpVoicePanelHTML==='function'?ukpVoicePanelHTML():''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button onclick="qaSetType('keluar',this)" id="qaKeluar" class="btn btn-p" style="font-size:13px">⬇️ Keluar</button>
       <button onclick="qaSetType('masuk',this)" id="qaMasuk" class="btn btn-g" style="font-size:13px">⬆️ Masuk</button>
@@ -15048,7 +15042,7 @@ function openQuickAdd(autoMic){
       <select id="qaKat" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${katOpts}</select>
       <select id="qaAkun" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${akunOpts}</select>
     </div>
-    <button onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
+    <button id="qaSave" onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
     <button onclick="closeSheet('ovGen');openAdd();" class="btn btn-g" style="font-size:13px">📋 Form Lengkap</button>
   </div>`;
   window._qaType='keluar';window._qaTgl=null;
