@@ -1,0 +1,10 @@
+[
+  {
+    "id": "operasi-garuda",
+    "nama": "Operasi Garuda",
+    "ikon": "🪖",
+    "file": "operasi-garuda.html",
+    "deskripsi": "Run & gun: tembak pasukan musuh dan kalahkan komandan tank. Bisa offline.",
+    "lisensi": "Orisinal (kode buatan sendiri)"
+  }
+]
