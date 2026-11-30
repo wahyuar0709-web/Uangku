@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v95 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v96 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -2893,6 +2893,13 @@ body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px
 .bsl{color:rgba(255,255,255,.9)!important}
 /* Tombol ikon header 44px */
 .hbtn{min-width:44px;min-height:44px}
+/* v96: header 3 tombol (suara, mode, notif) tidak mendesak judul; sheet tidak melebar keluar layar */
+.htitle{min-width:0;flex:1}
+.htitle>div:last-child{min-width:0}
+.htitle>div:last-child>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbtns{flex-shrink:0;gap:6px}
+#genSheet,#genSheet>div{max-width:100%;box-sizing:border-box}
+#genSheet input,#genSheet select{max-width:100%}
 .hico{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
 
 /* ══ v89 patch langkah 13: konten dan keterbacaan ══ */
@@ -3491,7 +3498,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v95';
+const APP_VERSION = 'v96';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -15038,9 +15045,9 @@ function openQuickAdd(autoMic){
       style="width:100%;padding:14px;border:2px solid var(--bdr);border-radius:14px;font-size:22px;font-weight:800;text-align:center;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
     <input id="qaDesk" type="text" placeholder="Keterangan singkat..." autocomplete="off"
       style="width:100%;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <select id="qaKat" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${katOpts}</select>
-      <select id="qaAkun" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${akunOpts}</select>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px">
+      <select id="qaKat" aria-label="Kategori" style="width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis;padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${katOpts}</select>
+      <select id="qaAkun" aria-label="Akun" style="width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis;padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${akunOpts}</select>
     </div>
     <button id="qaSave" onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
     <button onclick="closeSheet('ovGen');openAdd();" class="btn btn-g" style="font-size:13px">📋 Form Lengkap</button>
