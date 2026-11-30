@@ -1,7 +1,7 @@
 // UangKu Pro — Service Worker. Naikkan VERSION setiap deploy agar cache ter-refresh.
-const VERSION = 'v21';
+const VERSION = 'v95';
 const CACHE = 'uangku-' + VERSION;
-const CORE = ['./', './index.html', './manifest.json', './firebase-config.js', './icons/icon-192.png', './icons/icon-512.png', './games/games.json', './games/operasi-garuda.html'];
+const CORE = ['./', './index.html', './manifest.json', './firebase-config.js', './push-client.js', './voice-tx.js', './icons/icon-192.png', './icons/icon-512.png'];
 // API/backend: jangan pernah di-cache
 const BYPASS = /firebasedatabase\.app|firebaseio\.com|googleapis\.com|script\.google\.com|script\.googleusercontent\.com|wa\.me/;
 
@@ -16,9 +16,37 @@ self.addEventListener('activate', e => {
   );
 });
 
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// Halaman utama: network-first supaya selalu versi terbaru saat online.
+// Offline / jaringan lambat (>4 dtk) -> pakai cache.
+function isPage(req) {
+  if (req.mode === 'navigate') return true;
+  const u = new URL(req.url);
+  return u.origin === self.location.origin && /\/(index\.html)?$/.test(u.pathname);
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || BYPASS.test(req.url)) return;
+  if (isPage(req)) {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 4000);
+        const r = await fetch(req, {cache: 'no-cache', signal: ctl.signal});
+        clearTimeout(timer);
+        if (r && r.status === 200) cache.put('./index.html', r.clone());
+        return r;
+      } catch (_) {
+        return (await caches.match('./index.html', {ignoreSearch: true})) || Response.error();
+      }
+    })());
+    return;
+  }
   // stale-while-revalidate (termasuk CDN: chart.js, xlsx, jspdf, firebase sdk)
   e.respondWith(
     caches.match(req, {ignoreSearch: req.mode === 'navigate'}).then(cached => {
@@ -35,11 +63,15 @@ self.addEventListener('fetch', e => {
 });
 
 self.addEventListener('push', e => {
-  let d = {title: 'UangKu Pro', body: 'Ada notifikasi baru'};
-  try { if (e.data) d = e.data.json(); } catch (_) {}
-  e.waitUntil(self.registration.showNotification(d.title || 'UangKu Pro', {
-    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
-    vibrate: [200, 100, 200], tag: 'uangku-notif', renotify: true
+  let p = {};
+  try { if (e.data) p = e.data.json(); } catch (_) {}
+  const d = p.data || p.notification || p;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(cs => {
+    if (cs.some(c => c.visibilityState === 'visible')) return; // app sedang dibuka: tidak perlu pop-up
+    return self.registration.showNotification(d.title || 'UangKu Pro', {
+      body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      vibrate: [200, 100, 200], tag: 'uangku-notif', renotify: true
+    });
   }));
 });
 
