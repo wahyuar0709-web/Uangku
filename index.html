@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v96 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v85 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -100,9 +100,6 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" onerror="window.__fbSdkFailed=true"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" onerror="window.__fbSdkFailed=true"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" onerror="window.__fbSdkFailed=true"></script>
-<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
-<script defer src="push-client.js"></script>
-<script defer src="voice-tx.js"></script>
 <script>
 // Guard semua library — app tetap jalan meski library tidak ada
 window.Chart = window.Chart || undefined;
@@ -739,31 +736,6 @@ canvas{width:100%!important}
 .donut-legend-name{flex:1;color:var(--txt2);font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .donut-legend-val{color:var(--txt);font-weight:800;font-size:12px;white-space:nowrap}
 .donut-legend-pct{font-size:12px;color:var(--txt3);font-weight:600;margin-left:2px}
-.lap-grp-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 28px);margin:14px 14px 8px;padding:14px 16px;min-height:56px;background:var(--surf);border:1px solid var(--bdr);border-radius:16px;box-shadow:var(--sh);font:inherit;font-size:15px;font-weight:800;color:var(--txt);text-align:left;cursor:pointer}
-.lap-grp-hd small{display:block;font-size:12px;font-weight:600;color:var(--txt3);margin-top:2px}
-.lap-grp-chev{font-size:18px;color:var(--txt3);transition:transform .2s}
-.lap-grp-hd[aria-expanded="false"] .lap-grp-chev{transform:rotate(-90deg)}
-.lap-grp-bd[hidden]{display:none}
-.lg-scr{position:fixed;inset:0;z-index:650;background:linear-gradient(155deg,#3158D4 0%,#173B7A 100%);display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 18px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;-webkit-overflow-scrolling:touch}
-.lg-scr.on{display:flex}
-.lg-logo{font-size:44px;line-height:1}.lg-ttl{font-size:24px;font-weight:800;color:#fff;margin-top:10px}.lg-sub{font-size:13px;color:rgba(255,255,255,.7);margin:4px 0 18px;text-align:center}
-.lg-card{width:100%;max-width:400px;background:var(--surf,#fff);color:var(--txt,#111);border-radius:22px;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.28)}
-.lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surf2,#eef0f6);border-radius:12px;padding:4px;margin-bottom:14px}
-.lg-tab{border:0;background:transparent;border-radius:9px;padding:10px;font:inherit;font-size:14px;font-weight:800;color:var(--txt3,#667);cursor:pointer;min-height:44px}
-.lg-tab.on{background:var(--surf,#fff);color:var(--p,#3158D4);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.lg-lbl{display:block;font-size:12px;font-weight:700;color:var(--txt2,#445);margin:10px 0 4px}
-.lg-in{width:100%;box-sizing:border-box;padding:12px 14px;border:2px solid var(--bdr,#dde);border-radius:12px;font:inherit;font-size:15px;background:var(--surf,#fff);color:var(--txt,#111);min-height:46px}
-.lg-in:focus{outline:none;border-color:var(--p,#3158D4)}
-.lg-pw{position:relative}.lg-pw .lg-in{padding-right:52px}
-.lg-eye{position:absolute;right:4px;top:3px;width:44px;height:44px;border:0;background:transparent;font-size:18px;cursor:pointer}
-.lg-btn{width:100%;margin-top:14px;min-height:48px;border:0;border-radius:13px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;background:var(--p,#3158D4);color:#fff}
-.lg-btn[disabled]{opacity:.6;cursor:default}
-.lg-btn.sec{background:var(--surf2,#eef0f6);color:var(--txt,#111)}
-.lg-link{display:block;width:100%;margin-top:10px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--p,#3158D4);cursor:pointer;min-height:40px}
-.lg-err{min-height:18px;margin-top:10px;font-size:13px;font-weight:700;color:var(--exp,#d33);line-height:1.35}
-.lg-ok{color:var(--inc,#0a8f5b)}
-.lg-or{display:flex;align-items:center;gap:10px;margin:12px 0 2px;font-size:12px;color:var(--txt3,#667)}.lg-or:before,.lg-or:after{content:'';flex:1;height:1px;background:var(--bdr,#dde)}
-.lg-note{font-size:12px;color:var(--txt3,#667);text-align:center;margin-top:8px;line-height:1.4}
 .chart-insight-strip{background:var(--surf2);border-top:1px solid var(--bdr);padding:9px 16px;display:flex;align-items:center;gap:7px}
 .chart-insight-ico{font-size:14px}
 .chart-insight-txt{font-size:12px;color:var(--txt2);font-weight:600;flex:1;line-height:1.4}
@@ -2047,7 +2019,7 @@ canvas{width:100%!important}
 .wsc-header{background:linear-gradient(135deg,#173B7A,#3158D4,#6F8BE8);padding:13px 16px 12px;color:#fff;display:flex;align-items:center;justify-content:space-between}
 .wsc-title{font-size:12px;font-weight:800;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
 .wsc-range{font-size:12px;font-weight:600;opacity:.7}
-.wsc-body{display:grid;grid-template-columns:1fr 1fr;padding:10px;gap:7px}
+.wsc-body{display:grid;grid-template-columns:1fr 1fr 1fr;padding:10px;gap:7px}
 /* v71: tiap item punya warna sendiri */
 .wsc-item{border-radius:14px;padding:12px 10px;text-align:center;position:relative;overflow:hidden}
 .wsc-item.wsc-inc{background:linear-gradient(135deg,#E6FFF5,#D0FCEA);border:1px solid rgba(0,185,120,.2)}
@@ -2624,8 +2596,49 @@ canvas{width:100%!important}
 </svg>
 
 <script>
-// PWA — manifest memakai file statis manifest.json (<link rel="manifest"> di <head>).
-// Manifest Blob + ikon SVG data: dihapus karena membuat Chrome HP hanya menawarkan "Tambah ke layar utama", bukan "Instal".
+// ═══════════════════════════════════════
+// PWA — MANIFEST (Blob injection)
+// ═══════════════════════════════════════
+(function(){
+  const manifest = {
+    name: 'UangKu Pro',
+    short_name: 'UangKu',
+    description: 'Aplikasi Keuangan Keluarga Lengkap',
+    start_url: window.location.href.split('#')[0],
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#5B4FE8',
+    theme_color: '#5B4FE8',
+    lang: 'id',
+    categories: ['finance', 'productivity'],
+    icons: [
+      {
+        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%235B4FE8'/><text y='130' x='96' text-anchor='middle' font-size='110'>💰</text></svg>",
+        sizes: '192x192',
+        type: 'image/svg+xml',
+        purpose: 'any maskable'
+      },
+      {
+        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%235B4FE8'/><text y='360' x='256' text-anchor='middle' font-size='300'>💰</text></svg>",
+        sizes: '512x512',
+        type: 'image/svg+xml',
+        purpose: 'any maskable'
+      }
+    ],
+    shortcuts: [
+      // FIX #9: Gunakan base URL tanpa hash agar tidak terjadi double-hash
+      {name:'⚡ Catat Cepat',short_name:'Catat Cepat',description:'Catat transaksi dengan 2 tap',url:window.location.href.split('#')[0]+'?tab=quick'},
+      {name:'Catat Transaksi',short_name:'Catat',description:'Catat pengeluaran baru',url:window.location.href.split('#')[0]+'?tab=tx'},
+      {name:'Lihat Laporan',short_name:'Laporan',description:'Lihat laporan keuangan',url:window.location.href.split('#')[0]+'?tab=lap'}
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.querySelector('link[rel="manifest"]') || document.createElement('link');
+  link.rel = 'manifest';
+  link.href = url;
+  if(!document.querySelector('link[rel="manifest"]')) document.head.appendChild(link);
+})();
 
 // ═══════════════════════════════════════
 // PWA — SERVICE WORKER (Inline via Blob)
@@ -2633,35 +2646,20 @@ canvas{width:100%!important}
 // Gunakan clientId dan postMessage agar SW bisa mengambil URL asli halaman.
 // ═══════════════════════════════════════
 // Service Worker: skip di Android WebView (tidak didukung & menyebabkan error)
-const _isAndroidWebView = /wv/.test(navigator.userAgent) || (/Android.*Version\/\d/.test(navigator.userAgent)&&!/Chrome\//.test(navigator.userAgent)) || (window.Android !== undefined) || (window.NativeBridge !== undefined && !navigator.userAgent.includes('Chrome/'));
+const _isAndroidWebView = /wv/.test(navigator.userAgent) || /Android.*Version\/\d/.test(navigator.userAgent) || (window.Android !== undefined) || (window.NativeBridge !== undefined && !navigator.userAgent.includes('Chrome/'));
 if('serviceWorker' in navigator && !_isAndroidWebView){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./sw.js', {scope: './'})
       .then(reg => {
         console.log('[PWA] Service Worker registered:', reg.scope);
         window._swReg = reg;
-        // Cek pembaruan saat app dibuka kembali / kembali ke foreground (maks 1x per 30 dtk)
-        let _swLast=0;
-        const _swCheck=()=>{const n=Date.now();if(n-_swLast<30000)return;_swLast=n;try{reg.update().catch(()=>{});}catch(e){}};
-        document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_swCheck();});
-        _swCheck();
         reg.addEventListener('updatefound', ()=>{
           const nw = reg.installing;
           if(nw) nw.addEventListener('statechange', ()=>{
             if(nw.state==='installed' && navigator.serviceWorker.controller){
-              // Minta SW baru aktif sekarang (diabaikan bila sw.js belum mendukung), lalu muat ulang sekali
-              try{nw.postMessage({type:'SKIP_WAITING'});}catch(e){}
-              if(typeof toast==='function') toast('🔄 Versi baru tersedia — memuat ulang…');
+              if(typeof toast==='function') toast('🔄 Update tersedia! Refresh untuk memperbarui.');
             }
           });
-        });
-        let _swReloaded=false;
-        navigator.serviceWorker.addEventListener('controllerchange',()=>{
-          if(_swReloaded)return;_swReloaded=true;
-          // Jangan reload paksa saat sheet input terbuka (data belum disimpan)
-          const busy=['ovTx','ovGen'].some(i=>document.getElementById(i)?.classList.contains('open'));
-          if(busy){window._swPendingReload=true;return;}
-          location.reload();
         });
       })
       .catch(err => console.log('[PWA] SW gagal:', err));
@@ -2686,13 +2684,7 @@ window.addEventListener('appinstalled', () => {
   if(typeof toast === 'function') toast('🎉 UangKu Pro berhasil diinstall!');
 });
 
-function _installBannerSuppressed(){
-  const d=localStorage.getItem('ukp_pwa_dismissed')||'0';
-  if(d==='forever') return true;                       // ✕ ditekan: tidak muncul lagi
-  return Date.now()-(parseInt(d)||0) < 14*24*60*60*1000; // ditutup/dipakai: diam 14 hari
-}
 function showInstallBanner(){
-  if(_installBannerSuppressed()) return;
   if(document.getElementById('pwaBanner')) return;
   if(window.matchMedia('(display-mode: standalone)').matches) return;
   const isDesk = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
@@ -2893,13 +2885,6 @@ body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px
 .bsl{color:rgba(255,255,255,.9)!important}
 /* Tombol ikon header 44px */
 .hbtn{min-width:44px;min-height:44px}
-/* v96: header 3 tombol (suara, mode, notif) tidak mendesak judul; sheet tidak melebar keluar layar */
-.htitle{min-width:0;flex:1}
-.htitle>div:last-child{min-width:0}
-.htitle>div:last-child>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hbtns{flex-shrink:0;gap:6px}
-#genSheet,#genSheet>div{max-width:100%;box-sizing:border-box}
-#genSheet input,#genSheet select{max-width:100%}
 .hico{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
 
 /* ══ v89 patch langkah 13: konten dan keterbacaan ══ */
@@ -2930,10 +2915,9 @@ body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;t
 .wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
 .wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
 .wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
-.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:0;background:var(--surf)!important;border:1px solid var(--bdr);border-radius:14px;box-shadow:none!important}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:1px solid var(--bdr);border-radius:14px;box-shadow:none!important}
 .wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 8px;text-align:left}
-.wsc-flat .wsc-item:nth-child(even){border-left:1px solid var(--bdr)!important}
-.wsc-flat .wsc-item:nth-child(n+3){border-top:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
 .wsc-flat .wsc-ico{display:none}
 .wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
 .wsc-flat .wsc-val{font-size:14px;margin-top:2px}
@@ -2989,10 +2973,9 @@ button,input,select,textarea{font-family:inherit}
 .wsc-flat .wsc-header{background:none!important;color:var(--txt2);padding:0 2px 8px;border-radius:0!important}
 .wsc-flat .wsc-title{font-size:13px;font-weight:700;letter-spacing:0;color:var(--txt)}
 .wsc-flat .wsc-range{opacity:1;color:var(--txt2)}
-.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:0;background:var(--surf)!important;border:0;border-radius:var(--r-card);box-shadow:var(--sh)!important}
+.wsc-flat .wsc-body{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;background:var(--surf)!important;border:0;border-radius:var(--r-card);box-shadow:var(--sh)!important}
 .wsc-flat .wsc-item,.dk .wsc-flat .wsc-item{background:none!important;border:0!important;border-radius:0;padding:12px 10px;text-align:left}
-.wsc-flat .wsc-item:nth-child(even){border-left:1px solid var(--bdr)!important}
-.wsc-flat .wsc-item:nth-child(n+3){border-top:1px solid var(--bdr)!important}
+.wsc-flat .wsc-item+.wsc-item{border-left:1px solid var(--bdr)!important}
 .wsc-flat .wsc-ico{display:none}
 .wsc-flat .wsc-lbl{font-size:12px;font-weight:700;letter-spacing:0;color:var(--txt2)!important}
 .wsc-flat .wsc-val{font-size:14px;margin-top:2px}
@@ -3132,6 +3115,8 @@ window.onunhandledrejection=function(e){
 <div class="ptr-indicator" id="ptrIndicator">🔄 Tarik untuk refresh...</div>
 
 <!-- Lightbox -->
+<style>#gameOverlay{display:none;position:fixed;inset:0;z-index:760;background:#000;flex-direction:column}#gameOverlay.open{display:flex}</style>
+<div id="gameOverlay"><div style="display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:#0b0f1a;color:#fff"><button onclick="closeGame()" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer">✕ Tutup</button><div id="gameTitle" style="font-weight:800;font-size:13px"></div></div><iframe id="gameFrame" title="Game" sandbox="allow-scripts" style="flex:1;border:0;width:100%;background:#000"></iframe></div>
 <div class="lightbox" id="lightbox" onclick="closeLb()">
   <button class="lb-close">✕</button>
   <img class="lb-img" id="lbImg" src="" alt="">
@@ -3190,37 +3175,6 @@ window.onunhandledrejection=function(e){
 </div>
 
 <!-- Splash -->
-<div class="lg-scr" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
-  <div class="lg-logo" aria-hidden="true">💰</div>
-  <div class="lg-ttl" id="lgTitle">UangKu Pro</div>
-  <div class="lg-sub" id="lgSub">Masuk untuk sinkronisasi data ke semua HP keluarga</div>
-  <div class="lg-card">
-    <div id="lgAuth">
-      <div class="lg-tabs" role="tablist"><button type="button" class="lg-tab on" id="lgTabIn" role="tab" onclick="lgTab('in')">Masuk</button><button type="button" class="lg-tab" id="lgTabUp" role="tab" onclick="lgTab('up')">Daftar</button></div>
-      <div id="lgNameRow" style="display:none"><label class="lg-lbl" for="lgName">Nama panggilan (opsional)</label><input class="lg-in" id="lgName" type="text" autocomplete="nickname" maxlength="30"></div>
-      <label class="lg-lbl" for="lgEmail">Email</label><input class="lg-in" id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false">
-      <label class="lg-lbl" for="lgPass">Password</label>
-      <div class="lg-pw"><input class="lg-in" id="lgPass" type="password" autocomplete="current-password"><button type="button" class="lg-eye" id="lgEye" aria-label="Tampilkan password" onclick="lgToggleEye()">👁</button></div>
-      <div id="lgPass2Row" style="display:none"><label class="lg-lbl" for="lgPass2">Ulangi password</label><input class="lg-in" id="lgPass2" type="password" autocomplete="new-password"></div>
-      <div class="lg-err" id="lgErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="lg-btn" id="lgGo" onclick="lgSubmit()">Masuk</button>
-      <button type="button" class="lg-link" id="lgForgot" onclick="lgForgot()">Lupa password?</button>
-      <div class="lg-or">atau</div>
-      <button type="button" class="lg-btn sec" onclick="lgLocal()">Lanjut tanpa akun</button>
-      <div class="lg-note">Tanpa akun, data tersimpan hanya di HP ini. Kamu bisa masuk kapan saja lewat menu Lainnya.</div>
-    </div>
-    <div id="lgRoom" style="display:none">
-      <div class="lg-note" id="lgWho" style="font-weight:700;color:var(--txt2,#445);margin:0 0 12px"></div>
-      <button type="button" class="lg-btn" style="margin-top:0" onclick="lgCreateRoom()">➕ Buat Room Baru</button>
-      <div class="lg-or">atau gabung dengan kode undangan</div>
-      <input class="lg-in" id="lgCode" placeholder="KODE UNDANGAN" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;text-align:center">
-      <div class="lg-err" id="lgRoomErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="lg-btn sec" style="margin-top:6px" onclick="lgJoinRoom()">Gabung Room</button>
-      <button type="button" class="lg-link" onclick="lgSkipRoom()">Lewati dulu</button>
-      <button type="button" class="lg-link" style="color:var(--exp,#d33)" onclick="lgSwitchAccount()">Bukan kamu? Keluar</button>
-    </div>
-  </div>
-</div>
 <div class="splash" id="splash" style="display:none">
   <div class="sp-logo">💰</div>
   <div class="sp-title">UangKu Pro</div>
@@ -3498,7 +3452,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v96';
+const APP_VERSION = 'v79';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -3886,9 +3840,7 @@ function disableCloud(){
 async function cloudSignOut(){
   _stopSync();_origLSs('cloudCfg',null);
   try{await _auth.signOut();}catch(e){}
-  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
   closeSheet('ovGen');renderMore();setSyncStatus('offline');toast('Keluar akun');
-  setTimeout(()=>showLogin('auth',_lgRefresh),250);
 }
 
 // ── AUTH + ROOM ───────────────────────────────────────
@@ -3934,135 +3886,18 @@ async function cloudMakeInvite(){
     if(el)el.innerHTML='<div style="margin-top:12px;padding:12px;border-radius:12px;background:#EEF2FF;text-align:center"><div style="font-size:12px;color:var(--txt3)">Kode undangan (berlaku 7 hari)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;margin-top:4px">'+code+'</div></div>';
   }catch(e){toast(_errMsg(e));}
 }
-async function cloudJoinRoom(inputId){
+async function cloudJoinRoom(){
   const u=_auth.currentUser;if(!u)return;
-  const code=(document.getElementById(inputId||'cCode')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const code=(document.getElementById('cCode')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length<6){toast('⚠️ Masukkan kode undangan');return;}
   try{
     const s=await _fs.collection('invites').doc(code).get();
-    if(!s.exists){toast(code.length===12&&code[0]==='R'?'❌ Itu ID room, bukan kode undangan. Buka Sinkronisasi di HP pertama → Buat Kode Undangan':'❌ Kode tidak valid');return;}
+    if(!s.exists){toast('❌ Kode tidak valid');return;}
     const iv=s.data();
     if(iv.exp&&iv.exp.toMillis()<Date.now()){toast('❌ Kode sudah kedaluwarsa');return;}
     await _fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid).set({role:'member',email:u.email,joinCode:code,joinedAt:_TS()});
     _saveRoomCfg(iv.roomId);
   }catch(e){toast(_errMsg(e));}
-}
-
-
-// ══════════════════════════════════════════════════════════
-// LOGIN — layar masuk/daftar (Firebase Auth email+password)
-// Local-first: "Lanjut tanpa akun" tetap tersedia; data hanya disinkron bila login + room.
-// ══════════════════════════════════════════════════════════
-let _lgMode='in',_lgCb=null,_lgBusy=false;
-const _LG_LOCAL='ukp_localMode';
-// Keputusan murni (mudah diuji): 'none' | 'auth' | 'room'
-function _loginDecision(o){
-  if(!o.cfgOk||o.localMode)return 'none';
-  if(!o.user)return 'auth';
-  return o.hasRoom?'none':'room';
-}
-function _lgEl(i){return document.getElementById(i);}
-function _lgErr(m,ok,id){const e=_lgEl(id||'lgErr');if(!e)return;e.textContent=m||'';e.classList.toggle('lg-ok',!!ok);}
-function lgTab(m){
-  _lgMode=m==='up'?'up':'in';const up=_lgMode==='up';
-  _lgEl('lgTabIn').classList.toggle('on',!up);_lgEl('lgTabUp').classList.toggle('on',up);
-  _lgEl('lgNameRow').style.display=up?'block':'none';_lgEl('lgPass2Row').style.display=up?'block':'none';
-  _lgEl('lgForgot').style.display=up?'none':'block';
-  _lgEl('lgGo').textContent=up?'Daftar':'Masuk';
-  _lgEl('lgPass').setAttribute('autocomplete',up?'new-password':'current-password');
-  _lgErr('');
-}
-function lgToggleEye(){const i=_lgEl('lgPass'),sh=i.type==='password';i.type=sh?'text':'password';const p2=_lgEl('lgPass2');if(p2)p2.type=i.type;_lgEl('lgEye').setAttribute('aria-label',sh?'Sembunyikan password':'Tampilkan password');}
-function _lgStep(step){
-  _lgEl('lgAuth').style.display=step==='auth'?'block':'none';_lgEl('lgRoom').style.display=step==='room'?'block':'none';
-  _lgEl('lgSub').textContent=step==='room'?'Satu langkah lagi: hubungkan ke room keluarga':'Masuk untuk sinkronisasi data ke semua HP keluarga';
-}
-function showLogin(step,cb){
-  const el=_lgEl('loginScreen');if(!el)return;
-  _lgCb=cb||null;_lgBusy=false;
-  const cfg=LS.g('cloudCfg')||{};
-  if(step==='room'){const u=_auth&&_auth.currentUser;_lgEl('lgWho').textContent='Masuk sebagai '+((u&&u.email)||cfg.email||'');_lgErr('','',  'lgRoomErr');_lgStep('room');}
-  else{_lgStep('auth');lgTab('in');const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;_lgEl('lgPass').value='';}
-  el.classList.add('on');
-  setTimeout(()=>{try{(step==='room'?_lgEl('lgCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
-}
-function hideLogin(){
-  const el=_lgEl('loginScreen');if(el)el.classList.remove('on');
-  const cb=_lgCb;_lgCb=null;if(typeof cb==='function'){try{cb();}catch(e){console.error(e);}}
-}
-async function _lgReady(){
-  if(!_cfgOk())throw new Error('Fitur login belum dikonfigurasi (firebase-config.js)');
-  if(!await _waitFirebaseReady(8000))throw new Error('Tidak bisa terhubung ke server login — cek internet');
-  if(!_auth||!_fs)await initFirebase();
-}
-async function lgSubmit(){
-  if(_lgBusy)return;
-  const em=(_lgEl('lgEmail').value||'').trim(),pw=_lgEl('lgPass').value||'',up=_lgMode==='up';
-  if(!em||!pw){_lgErr('Isi email dan password');return;}
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_lgErr('Format email tidak valid');return;}
-  if(up){
-    if(pw.length<8){_lgErr('Password minimal 8 karakter');return;}
-    if(pw!==_lgEl('lgPass2').value){_lgErr('Ulangi password tidak sama');return;}
-  }
-  _lgBusy=true;const b=_lgEl('lgGo');b.disabled=true;b.textContent='Memproses…';_lgErr('');
-  try{
-    await _lgReady();
-    if(up){
-      const cr=await _auth.createUserWithEmailAndPassword(em,pw);
-      const nm=(_lgEl('lgName').value||'').trim();
-      if(nm){try{await cr.user.updateProfile({displayName:nm});}catch(e){}
-        if(!S.config.nama||S.config.nama==='Pengguna'){S.config.nama=nm;LS.s('cfg',S.config);}}
-    }else{await _auth.signInWithEmailAndPassword(em,pw);}
-    _lgAfterAuth();
-  }catch(e){_lgErr(_authMsg(e));}
-  finally{_lgBusy=false;b.disabled=false;b.textContent=_lgMode==='up'?'Daftar':'Masuk';}
-}
-function _lgAfterAuth(){
-  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
-  const cfg=LS.g('cloudCfg');
-  if(cfg&&cfg.roomId){LS.s('cloudCfg',{...cfg,email:_auth.currentUser.email});_startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();renderMore&&_lgRefresh();return;}
-  showLogin('room',_lgCb);
-}
-function _lgRefresh(){try{if(typeof renderMore==='function')renderMore();}catch(e){}}
-async function lgForgot(){
-  const em=(_lgEl('lgEmail').value||'').trim();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_lgErr('Isi email dulu, lalu tekan Lupa password');return;}
-  try{await _lgReady();await _auth.sendPasswordResetEmail(em);_lgErr('Tautan reset dikirim ke '+em+'. Cek inbox/spam.',true);}
-  catch(e){_lgErr(_authMsg(e));}
-}
-function lgLocal(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();}
-async function lgCreateRoom(){
-  _lgErr('','', 'lgRoomErr');
-  const before=LS.g('cloudCfg');await cloudCreateRoom();
-  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
-  else _lgErr('Gagal membuat room — coba lagi','', 'lgRoomErr');
-}
-async function lgJoinRoom(){
-  _lgErr('','', 'lgRoomErr');
-  const before=LS.g('cloudCfg');await cloudJoinRoom('lgCode');
-  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
-  else _lgErr('Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
-}
-function lgSkipRoom(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();toast('Kamu sudah masuk. Hubungkan room kapan saja di Sinkronisasi.');}
-async function lgSwitchAccount(){try{await _auth.signOut();}catch(e){}showLogin('auth',_lgCb);}
-// Gerbang saat aplikasi dibuka: tunda splash/onboarding sampai keputusan login selesai.
-async function _loginGate(cont){
-  let done=false;const go=()=>{if(done)return;done=true;cont();};
-  try{
-    if(!_cfgOk()||localStorage.getItem(_LG_LOCAL)==='1')return go();
-    const cfg=LS.g('cloudCfg')||{};
-    let user=null;
-    if(!await _waitFirebaseReady(3500))return go();            // offline / SDK gagal → jangan blokir
-    try{user=await initFirebase();}catch(e){return go();}
-    const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId});
-    if(d==='none')return go();
-    showLogin(d,go);
-  }catch(e){console.warn('[Login] gate:',e);go();}
-}
-// Baris "Akun" di menu Lainnya
-function accountRowTap(){
-  const u=_auth&&_auth.currentUser;
-  if(u)showCloudSetup();else{if(!_cfgOk()){toast('⚠️ Login belum dikonfigurasi');return;}showLogin('auth',_lgRefresh);}
 }
 
 // ── UI ────────────────────────────────────────────────
@@ -4518,13 +4353,9 @@ function _showSplashOrApp(){
   if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
   const loadEl=document.getElementById('loading');
   if(loadEl)loadEl.style.display='none';
-  const _cont=()=>{
-    const seen=LS.g('onb_seen');
-    if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
-    else startSplash();
-  };
-  if(loadEl)loadEl.style.display='';   // tampilkan lagi selama gerbang login memeriksa sesi
-  _loginGate(()=>{if(loadEl)loadEl.style.display='none';_cont();});
+  const seen=LS.g('onb_seen');
+  if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
+  else startSplash();
 }
 
 // ══════════════════════════════════════════════════════════
@@ -5943,41 +5774,11 @@ function saveQAConfig(){
 // tapi ditampilkan terpisah di UI. net = masuk - keluar (keluar sudah include tabungan)
 // L2: SATU definisi "pengeluaran nyata": bukan tabungan dan bukan transfer antar akun (pindah/mutasi).
 function isRealExpense(t){return !!t&&t.tipe==='pengeluaran'&&t.subTipe!=='tabungan'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi';}
-/* Sisa = Masuk - Keluar - Ditabung (satu definisi untuk semua tampilan) */
-function netOf(c){return (c.inc||0)-(c.exp||0)-(c.tab||0);}
 function isRealIncome(t){return !!t&&t.tipe==='pemasukan'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi'&&t.subTipe!=='tabungan';}
 // L3: Keluar (exp) | Ditabung (tab) | Sisa (net) = Masuk - Keluar - Ditabung. Selalu jumlahkan ke angka yang sama.
 function calcS(txs){let masuk=0,keluar=0,tabung=0;txs.forEach(t=>{const st=t.subTipe||'';if(st==='pindah'||st==='mutasi'){/* skip */}else if(t.tipe==='pemasukan'){masuk+=+t.jumlah;}else if(t.tipe==='pengeluaran'){keluar+=+t.jumlah;if(st==='tabungan')tabung+=+t.jumlah;}});return{inc:masuk,exp:keluar-tabung,tab:tabung,net:masuk-keluar};}
 function txMonth(m,y){return S.txs.filter(t=>{const d=new Date(t.tgl+'T00:00:00');return d.getMonth()===m&&d.getFullYear()===y;});}
 function prevM(m,y){return m===0?{m:11,y:y-1}:{m:m-1,y};}
-/* R6/R9: SATU helper proyeksi untuk Prediksi & Heatmap.
-   - Pengeluaran: diekstrapolasi linier (rata-rata/hari berjalan x jumlah hari).
-   - Pemasukan: aktual; bila belum ada di bulan berjalan, pakai pemasukan bulan lalu (L4).
-   - Tabungan: aktual (tidak diekstrapolasi, karena menabung biasanya lumpy/bulanan).
-   - projNet = projInc - projExp - projTab (konsisten dgn definisi Sisa). */
-function projMonth(cs,m,y){
-  const now=new Date();
-  const isCur=y===now.getFullYear()&&m===now.getMonth();
-  const dim=new Date(y,m+1,0).getDate();
-  const daysPassed=isCur?now.getDate():dim;
-  const daysLeft=isCur?dim-now.getDate():0;
-  const totalExp=cs.exp||0,totalInc=cs.inc||0,totalTab=cs.tab||0;
-  const avgExpPerDay=daysPassed>0?totalExp/daysPassed:0;
-  const projExp=Math.round(avgExpPerDay*dim);
-  const pm=prevM(m,y);
-  const prevInc=calcS(txMonth(pm.m,pm.y)).inc;
-  const incFromPrev=isCur&&totalInc===0&&prevInc>0;
-  const projInc=incFromPrev?prevInc:totalInc;
-  const projTab=totalTab;
-  return {isCurrentMonth:isCur,dim,daysPassed,daysLeft,totalExp,totalInc,totalTab,avgExpPerDay,projExp,prevInc,incFromPrev,projInc,projTab,projNet:projInc-projExp-projTab};
-}
-/* R4: bulan berjalan dibandingkan dgn bulan lalu SAMPAI TANGGAL YANG SAMA (MTD). Bukan bulan berjalan => null (pakai bulan penuh). */
-function mtdPrev(m,y){
-  const now=new Date();
-  if(m!==now.getMonth()||y!==now.getFullYear())return null;
-  const p=prevM(m,y),cut=now.getDate();
-  return calcS(txMonth(p.m,p.y).filter(t=>new Date(t.tgl+'T00:00:00').getDate()<=cut));
-}
 function dChart(id){
   if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}
   // Jika Chart.js belum dimuat, tampilkan placeholder
@@ -6262,7 +6063,6 @@ const AC_ALL = [
   {id:'budget',   ico:'📉', lbl:'Budget Bulanan',        fn:'goToBudget()',     val:()=>`${(S.budget||[]).length} kategori`},
   {id:'catatan',  ico:'📝', lbl:'Catat Transaksi',       fn:'openAdd();',       val:()=>'Tambah cepat'},
   {id:'quickadd', ico:'⚡', lbl:'Catat Cepat',           fn:'openQuickAdd();',  val:()=>'2 tap selesai'},
-  {id:'voice',    ico:'🎤', lbl:'Catat Suara',           fn:'openQuickAdd(true);', val:()=>'Ucapkan transaksi'},
 ];
 
 function getAksiAktif(){
@@ -6375,7 +6175,13 @@ function renderWeeklySummary(){
   });
   if(!txsWeek.length)return'';
 
-  const _wc=calcS(txsWeek);const wInc=_wc.inc,wExp=_wc.exp,wTab=_wc.tab||0,wNet=netOf(_wc);
+  let wInc=0,wExp=0,wTab=0;
+  txsWeek.forEach(t=>{
+    if(t.subTipe==='tabungan')wTab+=(+t.jumlah||0);
+    else if(t.tipe==='pemasukan')wInc+=(+t.jumlah||0);
+    else if(t.tipe==='pengeluaran')wExp+=(+t.jumlah||0);
+  });
+  const wNet=wInc-wExp;
 
   const startStr=startOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
   const endStr=endOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
@@ -6396,13 +6202,9 @@ function renderWeeklySummary(){
         <div class="wsc-lbl">Keluar</div>
         <div class="wsc-val" style="color:var(--exp)">${rps(wExp)}</div>
       </div>
-      <div class="wsc-item wsc-tab" style="background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border:1px solid rgba(245,158,11,.25)">
-<div class="wsc-lbl">Ditabung</div>
-<div class="wsc-val" style="color:#B45309">${rps(wTab)}</div>
-</div>
-<div class="wsc-item wsc-net">
+      <div class="wsc-item wsc-net">
         <div class="wsc-ico"><svg viewBox="0 0 16 16" fill="none" stroke="${wNet>=0?'var(--p)':'var(--exp)'}" stroke-width="2.2" stroke-linecap="round" width="14" height="14"><line x1="2" y1="8" x2="14" y2="8"/>${wNet>=0?'<polyline points="10,4 14,8 10,12"/>':'<polyline points="6,4 2,8 6,12"/>'}</svg></div>
-        <div class="wsc-lbl">Sisa</div>
+        <div class="wsc-lbl">Bersih</div>
         <div class="wsc-val" style="color:${wNet>=0?'var(--p)':'var(--exp)'}">${wNet>=0?'+':''}${rps(wNet)}</div>
       </div>
     </div>
@@ -6451,7 +6253,6 @@ function renderHome(){
     <div class="htop" style="position:relative;z-index:1">
       <div class="htitle">${logoHtml}<div><div class="hname">${esc(S.config.appNama||'UangKu Pro')}</div><div style="font-size:12px;opacity:.55;font-weight:600">${_getGreeting()}${S.config.nama?', '+esc(S.config.nama):''}</div></div></div>
       <div class="hbtns">
-        <button class="hbtn" onclick="openQuickAdd(true)" title="Catat dengan suara" aria-label="Catat dengan suara"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
         <button class="hbtn" onclick="toggleDark()" title="Mode gelap">${dark?`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-sun"/></svg>`:`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-moon"/></svg>`}</button>
         <button class="hbtn" style="position:relative" onclick="showNotifCenter()" title="Notifikasi"><svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-bell"/></svg>${notifCount>0?`<span class="badge-cnt">${notifCount}</span>`:''}</button>
       </div>
@@ -6626,7 +6427,7 @@ function renderChartHomePeriod(){
     }else{
       const wks=[[1,7],[8,14],[15,21],[22,28],[29,31]];
       const incData=[],expData=[],tabData=[],netData=[];
-      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incData.push(cs.inc);expData.push(cs.exp);tabData.push(cs.tab||0);netData.push(netOf(cs));});
+      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incData.push(cs.inc);expData.push(cs.exp);tabData.push(cs.tab||0);netData.push(cs.inc-cs.exp);});
       let datasets;
       if(view==='pemasukan'){
         const dyn=yScaleDynamic([{data:incData}]);if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
@@ -7083,9 +6884,9 @@ function mkBarDS(label,data,cc,ctx,radius){
 }
 
 // ── Helper: hitung insight tren (naik/turun/stabil) ──
-function calcTrend(arr,prevOv){
+function calcTrend(arr){
   if(!arr||arr.length<2)return{dir:'stabil',pct:0};
-  const last=arr[arr.length-1];const prev=(prevOv!=null)?prevOv:arr[arr.length-2]; // prevOv = pembanding MTD (R4)
+  const last=arr[arr.length-1];const prev=arr[arr.length-2];
   if(prev===0)return{dir:last>0?'naik':'stabil',pct:0};
   const pct=Math.round(((last-prev)/prev)*100);
   return{dir:pct>5?'naik':pct<-5?'turun':'stabil',pct};
@@ -7146,7 +6947,7 @@ function renderChart6M(canvasId){
     const dyn=yScaleDynamic(allDS);
     if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
     // IDE #10: Render summary strip dengan animasi angka
-    _renderAnimatedSummaryStrip(incD,expD,tabD6,mtdPrev(vM,vY));
+    _renderAnimatedSummaryStrip(incD,expD);
     charts[canvasId]=new Chart(ctx,{data:{labels:months,datasets},type:'line',options:opts});
   }catch(e){console.error(e);}
 }
@@ -7303,25 +7104,24 @@ function setHome6mFilter(f,el){
   const CC=getChartColors();
   const months=[];const incD=[];const expD=[];const tabD=[];
   for(let i=5;i>=0;i--){let m=new Date().getMonth()-i,y=new Date().getFullYear();while(m<0){m+=12;y--;}const s=calcS(txMonth(m,y));incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);}
-  const _mp=mtdPrev(new Date().getMonth(),new Date().getFullYear())||{inc:0,exp:0,tab:0};
   if(f==='masuk'){
-    const t=calcTrend(incD,_mp.inc);
+    const t=calcTrend(incD);
     if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">💚 Pemasukan ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
     if(ico)ico.textContent=t.dir==='naik'?'📈':'📉';
     if(ins)ins.textContent=t.dir==='naik'?`Pemasukan naik ${Math.abs(t.pct)}% dari bulan lalu`:t.dir==='turun'?`Pemasukan turun ${Math.abs(t.pct)}%`:'Pemasukan stabil';
   }else if(f==='keluar'){
-    const t=calcTrend(expD,_mp.exp);
+    const t=calcTrend(expD);
     if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-exp">🔴 Pengeluaran ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
     if(ico)ico.textContent=t.dir==='naik'?'😬':'😊';
     if(ins)ins.textContent=t.dir==='naik'?`Pengeluaran naik ${Math.abs(t.pct)}%`:`Pengeluaran turun ${Math.abs(t.pct)}% — hemat!`;
   }else if(f==='tabungan'){
-    const t=calcTrend(tabD,_mp.tab||0);
+    const t=calcTrend(tabD);
     if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">Nabung ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
     if(ico)ico.textContent='🎯';
     if(ins)ins.textContent=t.dir==='naik'?`Nabung naik ${Math.abs(t.pct)}% — semangat!`:t.dir==='turun'?`Nabung turun ${Math.abs(t.pct)}%`:'Tabungan stabil';
   }else{
-    const t=calcTrend(expD,_mp.exp);const _ti=calcTrend(incD,_mp.inc);
-    if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">Masuk ${deltaArrow(_ti.pct)} ${Math.abs(_ti.pct)}%</div><div class="chart-stat-badge csb-exp">Keluar ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
+    const t=calcTrend(expD);
+    if(badges)badges.innerHTML=`<div class="chart-stat-badge csb-inc">Masuk ${deltaArrow(calcTrend(incD).pct)} ${Math.abs(calcTrend(incD).pct)}%</div><div class="chart-stat-badge csb-exp">Keluar ${deltaArrow(t.pct)} ${Math.abs(t.pct)}%</div>`;
     if(ico)ico.textContent=t.dir==='naik'?'📈':'📉';
     if(ins)ins.textContent=t.dir==='naik'?`Pengeluaran naik ${Math.abs(t.pct)}%`:`Pengeluaran turun ${Math.abs(t.pct)}%`;
   }
@@ -7332,10 +7132,8 @@ function renderLap(){
   const cs=calcS(curTxs);
   const prev=prevM(vM,vY);
   const ps=calcS(txMonth(prev.m,prev.y));
-  const _mtd=mtdPrev(vM,vY),psC=_mtd||ps,mtdDay=new Date().getDate();
-  const prevCnt=_mtd?txMonth(prev.m,prev.y).filter(t=>new Date(t.tgl+'T00:00:00').getDate()<=mtdDay).length:txMonth(prev.m,prev.y).length;
   const mn=new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
-  const diffI=cs.inc-psC.inc;const diffE=cs.exp-psC.exp;const diffT=(cs.tab||0)-(psC.tab||0);const diffN=cs.net-psC.net;
+  const diffI=cs.inc-ps.inc;const diffE=cs.exp-ps.exp;
   const prevHas=txMonth(prev.m,prev.y).length>0;
   const NOPREV='Belum ada data bulan lalu';
   const dArrow=d=>d===0?'Sama dengan bulan lalu':(d>0?'▲ +':'▼ -')+rps(Math.abs(d));
@@ -7351,7 +7149,7 @@ function renderLap(){
       <div class="mnav-tit" style="color:#fff;font-size:18px;font-weight:800">${mn}</div>
       <button class="mnav-btn" onclick="chM(1)" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);color:#fff">›</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:1">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;position:relative;z-index:1">
       <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
         <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Masuk</div>
         <div style="font-size:15px;font-weight:800;color:#86EFAC">${rps(cs.inc)}</div>
@@ -7363,17 +7161,11 @@ function renderLap(){
         <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffE):'&nbsp;'}</div>
       </div>
       <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
-        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Ditabung</div>
-        <div style="font-size:15px;font-weight:800;color:#FCD34D">${rps(cs.tab||0)}</div>
-        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffT):'&nbsp;'}</div>
-      </div>
-      <div style="background:rgba(255,255,255,.14);border:0;border-radius:14px;padding:12px;text-align:center">
-        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Sisa</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.6);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Bersih</div>
         <div style="font-size:15px;font-weight:800;color:${cs.net>=0?'#86EFAC':'#FCA5A5'}">${cs.net>=0?'+':''}${rps(cs.net)}</div>
-        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${prevHas?dArrow(diffN):'&nbsp;'}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">${curTxs.length} transaksi</div>
       </div>
     </div>
-    <div style="text-align:center;font-size:12px;color:rgba(255,255,255,.6);margin-top:8px;position:relative;z-index:1">${curTxs.length} transaksi${prevHas?' · selisih vs bulan lalu'+(_mtd?' s.d. tgl '+mtdDay:''):''}</div>
     <!-- Action buttons di laporan -->
     <div style="display:flex;gap:8px;margin-top:12px;position:relative;z-index:1">
       <button class="tgt44" onclick="showWAReportQuickSend()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:9px 14px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;box-shadow:0 3px 12px rgba(37,211,102,.35)">
@@ -7384,33 +7176,15 @@ function renderLap(){
 
   h+=`<div style="margin:-16px 14px 0;position:relative;z-index:10;background:var(--surf);border-radius:22px 22px 0 0;padding:12px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.06)">`;
 
-  const _sec={};let _hS;
-  _hS=h;h='';
-  // ── LAJU PENGELUARAN (garis kumulatif bulan ini vs bulan lalu) ──
-  (()=>{
-    const d=lapCumul(vM,vY);
-    const nm=new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'});
-    let msg,col='var(--txt3)';
-    if(d.prevTot<=0){msg='Belum ada pengeluaran bulan lalu sebagai pembanding';}
-    else{
-      const diff=d.curTo-d.prevTo;
-      const pre=d.isCur?'s.d. tgl '+d.lastDay:'total '+nm;
-      if(diff===0){msg=`${pre}: ${rps(d.curTo)} · sama dengan ${d.pLabel}`;}
-      else{msg=`${pre}: ${rps(d.curTo)} vs ${rps(d.prevTo)} (${d.pLabel}) · ${diff>0?'lebih boros':'lebih hemat'} ${rps(Math.abs(diff))}`;col=diff>0?'var(--exp)':'var(--inc)';}
-    }
-    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-down"/></svg>Laju Pengeluaran</span></div></div>
-    <div class="chart-card-premium">
-      <div style="padding:12px 16px 0;display:flex;gap:6px;flex-wrap:wrap">
-        <div class="chart-stat-badge csb-exp">${nm}${d.isCur?' s.d. tgl '+d.lastDay:''} ${rps(d.curTo)}</div>
-        <div class="chart-stat-badge csb-neu">${d.pLabel}${d.isCur?' s.d. tgl '+d.lastDay:''} ${rps(d.prevTo)}</div>
-      </div>
-      <div id="chartCumulWrap" style="height:200px;padding:8px 8px 0"><canvas id="chartCumul"></canvas></div>
-      <div class="chart-insight-strip" style="color:${col}">${msg}</div>
-    </div>`;
-  })();
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-down"/></svg>Perbandingan Bulan Lalu</span></div></div>
+  <div class="cmp-grid" style="padding:0 14px 12px">
+    <div class="cmp-c"><div class="cmp-lbl">Pemasukan</div><div class="cmp-val">${rps(cs.inc)}</div><div class="cmp-diff ${prevHas?(diffI>=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffI):NOPREV}</div></div>
+    <div class="cmp-c"><div class="cmp-lbl">Pengeluaran</div><div class="cmp-val">${rps(cs.exp)}</div><div class="cmp-diff ${prevHas?(diffE<=0?'d-dn':'d-up'):'d-eq'}">${prevHas?dArrow(diffE):NOPREV}</div></div>
+    <div class="cmp-c"><div class="cmp-lbl">Saldo Bersih</div><div class="cmp-val" style="color:${cs.net>=0?'var(--inc)':'var(--exp)'}">${rps(cs.net)}</div><div class="cmp-diff d-eq">bulan ini</div></div>
+    <div class="cmp-c"><div class="cmp-lbl">Jml Transaksi</div><div class="cmp-val">${curTxs.length}</div><div class="cmp-diff d-eq">${prevHas?'vs '+txMonth(prev.m,prev.y).length+' bulan lalu':NOPREV}</div></div>
+  </div>
+  </div>`;
 
-  _sec.laju=h;h=_hS;
-  _hS=h;h='';
   // ── HEATMAP KALENDER ──
   (()=>{
     const dim=new Date(vY,vM+1,0).getDate();
@@ -7465,9 +7239,10 @@ function renderLap(){
     const totalInc=Object.values(dayInc).reduce((a,b)=>a+b,0);
     const activeDays=Object.keys(dayExp).length;
     const avgPerDay=activeDays>0?Math.round(totalExp/activeDays):0;
-    // Prediksi akhir bulan: helper yang sama dgn kartu Prediksi (R6)
-    const _pj=projMonth(cs,vM,vY);
-    const projExp=_pj.projExp,projInc=_pj.projInc,projNet=_pj.projNet;
+    // Prediksi akhir bulan
+    const daysPassed=isCurrentMonth?todayD:dim;
+    const projExp=daysPassed>0?Math.round((totalExp/daysPassed)*dim):0;
+    const projNet=totalInc-projExp;
 
     h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-cal"/></svg>Kalender Aktivitas</span></div>
     <div style="display:flex;gap:4px">
@@ -7487,13 +7262,12 @@ function renderLap(){
         <!-- Stats bar -->
         <div class="hm-stats">
           <div class="hm-stat"><div class="hm-stat-lbl">Hari aktif</div><div class="hm-stat-val">${activeDays} hari</div></div>
-          <div class="hm-stat"><div class="hm-stat-lbl">Rata/hari aktif</div><div class="hm-stat-val" style="color:var(--exp)">${rps(avgPerDay)}</div></div>
-          <div class="hm-stat"><div class="hm-stat-lbl">🔮 Proyeksi keluar</div><div class="hm-stat-val" style="color:${projInc>0&&projNet<0?'var(--exp)':'var(--txt)'}">${rps(projExp)}</div></div>
-          <div class="hm-stat"><div class="hm-stat-lbl">🔮 Proyeksi net</div><div class="hm-stat-val" style="color:${projInc<=0?'var(--txt3)':projNet>=0?'var(--inc)':'var(--exp)'}">${projInc<=0?'–':(projNet>=0?'+':'')+rps(projNet)}</div></div>
+          <div class="hm-stat"><div class="hm-stat-lbl">Rata-rata/hari</div><div class="hm-stat-val" style="color:var(--exp)">${rps(avgPerDay)}</div></div>
+          <div class="hm-stat"><div class="hm-stat-lbl">🔮 Proyeksi keluar</div><div class="hm-stat-val" style="color:${projExp>totalInc?'var(--exp)':'var(--txt)'}">${rps(projExp)}</div></div>
+          <div class="hm-stat"><div class="hm-stat-lbl">🔮 Proyeksi net</div><div class="hm-stat-val" style="color:${projNet>=0?'var(--inc)':'var(--exp)'}">${projNet>=0?'+':''}${rps(projNet)}</div></div>
         </div>
-        ${projInc>0?`<div style="font-size:12px;color:var(--txt3);margin-top:8px;text-align:center">Proyeksi net = ${rps(projInc)} masuk − ${rps(projExp)} keluar − ${rps(_pj.projTab)} ditabung${_pj.incFromPrev?' (pemasukan: estimasi bulan lalu)':''}</div>`:''}
-        ${isCurrentMonth&&projInc>0&&projNet<0?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:12px;font-weight:700;color:var(--exp)">⚠️ Proyeksi pengeluaran melebihi pemasukan ${rps(-projNet)}. Waktunya rem pengeluaran!</div>`:''}
-        ${isCurrentMonth&&projInc>0&&projNet>0?`<div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:12px;font-weight:700;color:var(--inc)">✅ Proyeksi surplus ${rps(projNet)} sampai akhir bulan. Bagus!</div>`:''}
+        ${isCurrentMonth&&projExp>totalInc?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:12px;font-weight:700;color:var(--exp)">⚠️ Proyeksi pengeluaran melebihi pemasukan ${rps(projExp-totalInc)}. Waktunya rem pengeluaran!</div>`:''}
+        ${isCurrentMonth&&projNet>=0&&projNet>0?`<div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:12px;font-weight:700;color:var(--inc)">✅ Proyeksi surplus ${rps(projNet)} sampai akhir bulan. Bagus!</div>`:''}
       </div>
     </div>
     <!-- Modal detail hari -->
@@ -7506,14 +7280,36 @@ function renderLap(){
   })();
 
 
-  _sec.heat=h;h=_hS;
-  _hS=h;h='';
+  // Tren Harian & Mingguan
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot inc"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-up"/></svg>Tren Periode</span></div>
+  <div class="lapPeriodChartPills" style="display:flex;gap:5px">
+    <div class="pill ${lapPeriodChart==='harian'?'on':''}" onclick="setLapPeriodChart('harian',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Harian</div>
+    <div class="pill ${lapPeriodChart==='mingguan'?'on':''}" onclick="setLapPeriodChart('mingguan',this)" style="padding:4px 11px;font-size:12px;min-height:44px;display:inline-flex;align-items:center">Mingguan</div>
+  </div></div>
+  <div class="cvt-row">
+    <div class="cvt ${lapPeriodView==='gabungan'?'on':''}" onclick="setLapPeriodView('gabungan',this)">📊 Gabungan</div>
+    <div class="cvt ${lapPeriodView==='pemasukan'?'on-inc':''}" onclick="setLapPeriodView('pemasukan',this)">Masuk</div>
+    <div class="cvt ${lapPeriodView==='pengeluaran'?'on-exp':''}" onclick="setLapPeriodView('pengeluaran',this)">Keluar</div>
+  </div>
+  <div class="chart-card-premium">
+    <div class="chart-stat-badges">
+      <div class="chart-stat-badge csb-inc">↑ Masuk ${rps(cs.inc)}</div>
+      <div class="chart-stat-badge csb-exp">↓ Keluar ${rps(cs.exp)}</div>
+      <div class="chart-stat-badge ${cs.net>=0?'csb-inc':'csb-exp'}">${cs.net>=0?'+':'-'}${rps(Math.abs(cs.net))} net</div>
+    </div>
+    <div class="chart-wrap-prem"><canvas id="chartPeriod"></canvas></div>
+    <div class="chart-insight-strip">
+      <span class="chart-insight-ico">💡</span>
+      <span class="chart-insight-txt">Bar = nominal · Net line = surplus/defisit per periode</span>
+    </div>
+  </div>`;
+
   // Tren 6 Bulan — upgraded
   (()=>{
     const inc6=[],exp6=[],tab6=[],lab6=[];
     for(let i=5;i>=0;i--){let m=vM-i,y=vY;while(m<0){m+=12;y--;}lab6.push(new Date(y,m,1).toLocaleDateString('id-ID',{month:'short',year:'2-digit'}));const s=calcS(txMonth(m,y));inc6.push(s.inc);exp6.push(s.exp);tab6.push(s.tab||0);}
     const net6=inc6.map((v,i)=>v-exp6[i]-tab6[i]); // Sisa (konsisten dgn header)
-    const _m6=mtdPrev(vM,vY);const tInc=calcTrend(inc6,_m6?_m6.inc:null),tExp=calcTrend(exp6,_m6?_m6.exp:null),tTab=calcTrend(tab6,_m6?(_m6.tab||0):null);
+    const tInc=calcTrend(inc6),tExp=calcTrend(exp6),tTab=calcTrend(tab6);
     const avgInc=Math.round(inc6.reduce((a,b)=>a+b,0)/(inc6.filter(v=>v>0).length||1));
     const avgExp=Math.round(exp6.reduce((a,b)=>a+b,0)/(exp6.filter(v=>v>0).length||1));
     const bestNetIdx=net6.indexOf(Math.max(...net6));
@@ -7577,15 +7373,13 @@ function renderLap(){
     else if(inc6[5]>0&&ratioSave<10)insights.push({ico:'💡',title:'Tingkatkan Tabungan',sub:`Baru ${ratioSave}% dari pemasukan ditabung. Targetkan minimal 20%.`,color:'var(--gold)'});
     if(inc6[5]-exp6[5]<0)insights.push({ico:'🚨',title:'Defisit Bulan Ini',sub:`Pengeluaran melebihi pemasukan ${rps(Math.abs(inc6[5]-exp6[5]))}. Waktunya review budget.`,color:'var(--exp)'});
     if(insights.length){
-      _sec.ins=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Smart Insights</span></div></div>
+      h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bulb"/></svg>Smart Insights</span></div></div>
       <div class="insight-card">
-        ${insights.slice(0,3).map(ins=>`<div class="insight-row"><div class="insight-ico">${ins.ico}</div><div class="insight-body"><div class="insight-title" style="color:${ins.color}">${ins.title}</div><div class="insight-sub">${ins.sub}</div></div></div>`).join('')}
+        ${insights.map(ins=>`<div class="insight-row"><div class="insight-ico">${ins.ico}</div><div class="insight-body"><div class="insight-title" style="color:${ins.color}">${ins.title}</div><div class="insight-sub">${ins.sub}</div></div></div>`).join('')}
       </div>`;
     }
   })();
 
-  _sec.t6=h;h=_hS;
-  _hS=h;h='';
   if(topKat.length){
     // Donut chart kategori pengeluaran
     h+=`<div class="sh"><span class="st">Kategori Pengeluaran</span></div>
@@ -7611,14 +7405,67 @@ function renderLap(){
     h+=`</div>`;
   }
 
-  _sec.donut=h;h=_hS;
-  _hS=h;h='';
+  if(S.budget.length){const _hBak=h;try{
+    const totalBudgetHome=S.budget.reduce((s,b)=>s+b.amount,0);
+    const totalSpentHome=S.budget.reduce((s,b)=>{
+      const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((ss,t)=>ss+(+t.jumlah),0);
+      return s+Math.min(exp,b.amount*1.5);
+    },0);
+    const totalPctHome=totalBudgetHome>0?Math.round((totalSpentHome/totalBudgetHome)*100):0;
+    const overCount=S.budget.filter(b=>{const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((s,t)=>s+(+t.jumlah),0);return exp>b.amount;}).length;
+    h+=`<div class="sh"><span class="st"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Bulan Ini</span><button class="slink" onclick="goToBudget()">Lihat Semua</button></div>
+    <div class="card" onclick="goToBudget()" style="cursor:pointer">
+      <div style="padding:13px 16px 6px;border-bottom:1px solid var(--bdr)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div>
+            <div style="font-size:12px;color:var(--txt3);font-weight:600">Terpakai dari total budget</div>
+            <div style="font-size:18px;font-weight:800;color:var(--txt);letter-spacing:-.5px;margin-top:1px">${rps(totalSpentHome)} <span style="font-size:12px;color:var(--txt3);font-weight:500">/ ${rps(totalBudgetHome)}</span></div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:22px;font-weight:800;color:${totalPctHome>=100?'var(--exp)':totalPctHome>=80?'var(--gold)':'var(--inc)'}">${totalPctHome}%</div>
+            ${overCount>0?`<div style="font-size:12px;color:var(--exp);font-weight:700">${overCount} melebihi!</div>`:''}
+          </div>
+        </div>
+        <div style="height:8px;background:var(--bdr);border-radius:8px;overflow:hidden;margin-bottom:4px">
+          <div style="height:100%;width:${Math.min(100,totalPctHome)}%;background:${totalPctHome>=100?'var(--exp)':totalPctHome>=80?'var(--gold)':'var(--inc)'};border-radius:8px;transition:width .7s"></div>
+        </div>
+        <div style="font-size:12px;color:var(--txt3);text-align:right;padding-bottom:4px">Tap untuk detail per kategori →</div>
+      </div>`;
+    S.budget.slice(0,4).forEach(b=>{
+      const exp=curTxs.filter(t=>isRealExpense(t)&&t.kat==b.katId).reduce((s,t)=>s+(+t.jumlah),0);
+      const pct=b.amount>0?Math.min(120,Math.round((exp/b.amount)*100)):0;
+      const over=exp>b.amount;
+      const color=pct>=100?'var(--exp)':pct>=80?'var(--gold)':'var(--inc)';
+      h+=`<div class="bud-item" onclick="event.stopPropagation();goToBudget()">
+        <div class="bud-top">
+          <div class="bud-left"><div class="bud-ico">${ki(b.katId)}</div><div><div class="bud-name">${esc(kn(b.katId))}</div></div></div>
+          <div class="bud-nums" style="color:${color};font-weight:700">${rps(exp)} / ${rps(b.amount)}</div>
+        </div>
+        <div class="bud-bg"><div class="bud-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div>
+        <div class="bud-foot"><span style="color:${color};font-weight:600">${pct}%</span><span class="${over?'bud-over':''}">${over?'🚨 Melebihi!':'✅ '+rps(b.amount-exp)+' sisa'}</span></div>
+      </div>`;
+    });
+    if(S.budget.length>4){
+      h+=`<div style="padding:10px 16px;text-align:center;font-size:12px;color:var(--p);font-weight:700">+${S.budget.length-4} lainnya — Tap untuk lihat semua</div>`;
+    }
+    h+=`</div>`;
+  }catch(e){h=_hBak;console.error('[Laporan] seksi budget gagal:',e);}
+  }
+
   // ── PREDIKSI AKHIR BULAN ──
   if(S.config?.showPrediksi!==false)(()=>{
-    const now0=new Date();
-    const _pj=projMonth(cs,vM,vY);
-    const {isCurrentMonth,dim,daysPassed,daysLeft,totalExp,totalInc,totalTab,avgExpPerDay,projExp,projInc,projTab,projNet,incFromPrev}=_pj;
-    const daysRem=isCurrentMonth?daysLeft+1:0; // R9: hari ini ikut dihitung (belum selesai)
+    const now=new Date();
+    const isCurrentMonth=vY===now.getFullYear()&&vM===now.getMonth();
+    const dim=new Date(vY,vM+1,0).getDate();
+    const daysPassed=isCurrentMonth?now.getDate():dim;
+    const daysLeft=isCurrentMonth?dim-now.getDate():0;
+    const totalExp=cs.exp, totalInc=cs.inc, totalTab=cs.tab||0;
+    const avgExpPerDay=daysPassed>0?totalExp/daysPassed:0;
+    const avgIncPerDay=daysPassed>0?totalInc/daysPassed:0;
+    const projExp=Math.round(avgExpPerDay*dim);
+    const projInc=Math.round(avgIncPerDay*dim);
+    const projNet=projInc-projExp;
+    const projTab=Math.round((totalTab/daysPassed)*dim);
     const pctDone=Math.round((daysPassed/dim)*100);
     // By-week projection
     const wks=[[1,7],[8,14],[15,21],[22,28],[29,dim]];
@@ -7627,13 +7474,12 @@ function renderLap(){
       return calcS(wt);
     });
     // Spending pace: ahead/on-track/below
-    const expBudgetDaily=projInc>0?projInc/dim:0;
+    const expBudgetDaily=totalInc>0?totalInc/dim:0;
     const pace=expBudgetDaily>0?avgExpPerDay/expBudgetDaily:1;
-    const paceKnown=expBudgetDaily>0; // R5: tanpa pemasukan tidak ada pembanding
-    const paceLabel=!paceKnown?'Belum ada pembanding':pace>1.15?'Boros 🚨':pace>1.0?'Di atas rata ⚠️':pace<0.85?'Hemat ✅':'Sesuai rencana 👍';
-    const paceColor=!paceKnown?'var(--txt3)':pace>1.15?'var(--exp)':pace>1.0?'var(--gold)':'var(--inc)';
+    const paceLabel=pace>1.15?'Boros 🚨':pace>1.0?'Di atas rata ⚠️':pace<0.85?'Hemat ✅':'Sesuai rencana 👍';
+    const paceColor=pace>1.15?'var(--exp)':pace>1.0?'var(--gold)':'var(--inc)';
     // Predicted saving rate
-    const predSaveRate=projInc>0?Math.max(0,Math.round((projTab/projInc)*100)):0; // R9: rate = simpanan / pemasukan
+    const predSaveRate=projInc>0?Math.max(0,Math.round(((projInc-projExp)/projInc)*100)):0;
 
     h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-spark"/></svg>Prediksi Akhir Bulan</span></div>
     <div style="display:flex;align-items:center;gap:6px">
@@ -7671,12 +7517,12 @@ function renderLap(){
           <div class="pred-item" style="border-left:3px solid var(--inc)">
             <div class="pred-lbl">Prediksi Pemasukan</div>
             <div class="pred-val" style="color:var(--inc)">${rps(projInc)}</div>
-            <div class="pred-sub">Aktual: ${rps(totalInc)}${incFromPrev?' · estimasi dari bulan lalu':''}</div>
+            <div class="pred-sub">Aktual: ${rps(totalInc)}</div>
           </div>
           <div class="pred-item" style="border-left:3px solid var(--exp)">
             <div class="pred-lbl">Prediksi Pengeluaran</div>
             <div class="pred-val" style="color:var(--exp)">${rps(projExp)}</div>
-            <div class="pred-sub">Aktual: ${rps(totalExp)}${isCurrentMonth?' · perkiraan linier':''}</div>
+            <div class="pred-sub">Aktual: ${rps(totalExp)}</div>
           </div>
           <div class="pred-item" style="border-left:3px solid ${projNet>=0?'var(--inc)':'var(--exp)'}">
             <div class="pred-lbl">Prediksi Saldo Bersih</div>
@@ -7684,23 +7530,20 @@ function renderLap(){
             <div class="pred-sub">${projNet>=0?'Surplus 🎉':'Defisit 🚨'}</div>
           </div>
           <div class="pred-item" style="border-left:3px solid var(--p)">
-            <div class="pred-lbl">Simpanan Bulan Ini</div>
+            <div class="pred-lbl">Prediksi Simpanan</div>
             <div class="pred-val" style="color:var(--p)">${rps(projTab)}</div>
-            <div class="pred-sub">Aktual · ~${predSaveRate}% pemasukan</div>
+            <div class="pred-sub">Rate: ~${predSaveRate}%</div>
           </div>
         </div>
-
-        <div style="font-size:12px;color:var(--txt3);margin-top:8px;text-align:center">Saldo bersih = pemasukan − pengeluaran − simpanan</div>
 
         <!-- Mingguan breakdown -->
         <div style="margin-top:14px">
           <div style="font-size:12px;font-weight:800;color:var(--txt2);margin-bottom:8px">Breakdown per Minggu</div>
           ${wkActual.map((w,i)=>{
             const wLabel=['Mg 1 (1–7)','Mg 2 (8–14)','Mg 3 (15–21)','Mg 4 (22–28)',`Mg 5 (29–${dim})`][i];
-            const wNet=netOf(w);
+            const wNet=w.inc-w.exp;
             const wPct=projExp>0?Math.round((w.exp/projExp)*100):0;
-            const _wStart=wks[i][0];
-            if(w.inc===0&&w.exp===0&&(w.tab||0)===0)return `<div class="pred-week pred-week-empty"><span class="pred-week-lbl">${wLabel}</span><span style="font-size:12px;color:var(--txt3)">${isCurrentMonth&&_wStart>now0.getDate()?'Belum dimulai':'Belum ada data'}</span></div>`;
+            if(w.inc===0&&w.exp===0)return `<div class="pred-week pred-week-empty"><span class="pred-week-lbl">${wLabel}</span><span style="font-size:12px;color:var(--txt3)">Belum ada data</span></div>`;
             return `<div class="pred-week">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
                 <span class="pred-week-lbl">${wLabel}</span>
@@ -7712,23 +7555,20 @@ function renderLap(){
                 </div>
                 <span style="font-size:12px;color:var(--txt3);min-width:32px;text-align:right">${rps(w.exp)}</span>
               </div>
-              <div style="font-size:12px;color:var(--txt3);margin-top:5px">Masuk ${rps(w.inc)} · Keluar ${rps(w.exp)} · Ditabung ${rps(w.tab||0)}</div>
             </div>`;
           }).join('')}
         </div>
 
         <!-- Sisa anggaran harian -->
-        ${isCurrentMonth&&daysRem>0?(()=>{const _sisa=Math.max(0,projInc-totalExp-totalTab);const _pos=_sisa>0;const _c=_pos?'var(--inc)':'var(--exp)';return `<div style="margin-top:14px;background:${_pos?'rgba(16,185,129,.08)':'rgba(239,68,68,.08)'};border:1px solid ${_pos?'rgba(16,185,129,.2)':'rgba(239,68,68,.2)'};border-radius:14px;padding:12px 14px">
+        ${isCurrentMonth&&daysLeft>0?`<div style="margin-top:14px;background:${projNet>=0?'rgba(16,185,129,.08)':'rgba(239,68,68,.08)'};border:1px solid ${projNet>=0?'rgba(16,185,129,.2)':'rgba(239,68,68,.2)'};border-radius:14px;padding:12px 14px">
           <div style="font-size:12px;font-weight:800;color:var(--txt2);margin-bottom:4px">💰 Anggaran Harian Sisa</div>
-          <div style="font-size:22px;font-weight:800;color:${_c}">${rps(Math.round(_sisa/daysRem))}<span style="font-size:12px;font-weight:700;color:var(--txt3)">/hari</span></div>
-          <div style="font-size:12px;color:var(--txt3);margin-top:4px">Sisa ${rps(_sisa)} untuk ${daysRem} hari (termasuk hari ini)</div>
-        </div>`;})():''}
+          <div style="font-size:22px;font-weight:800;color:${projNet>=0?'var(--inc)':'var(--exp)'}">${rps(Math.round(Math.max(0,(projInc-totalExp))/daysLeft))}<span style="font-size:12px;font-weight:700;color:var(--txt3)">/hari</span></div>
+          <div style="font-size:12px;color:var(--txt3);margin-top:4px">Sisa ${rps(Math.max(0,projInc-totalExp))} untuk ${daysLeft} hari ke depan</div>
+        </div>`:''}
       </div>
     </div>`;
   })();
 
-  _sec.pred=h;h=_hS;
-  _hS=h;h='';
   // ── BUDGET HARIAN ──
   if(S.config?.showBudgetHarian!==false)(()=>{
     const now=new Date();
@@ -7738,20 +7578,6 @@ function renderLap(){
     const daysLeft=isCurrentMonth?dim-now.getDate():0;
     const totalInc=cs.inc;
     const totalExp=cs.exp;
-
-    // R5: bulan yang sudah lewat -> ringkasan bulan itu (bukan "hari ini")
-    if(!isCurrentMonth){
-      const dayE={};curTxs.filter(t=>isRealExpense(t)).forEach(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();dayE[d]=(dayE[d]||0)+(+t.jumlah||0);});
-      const topD=Object.entries(dayE).sort((a,b)=>b[1]-a[1])[0];
-      h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-coin"/></svg>Ringkasan Harian</span></div></div>
-      <div style="padding:0 14px 14px"><div class="bh-card">
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
-          <div class="bh-stat"><div class="bh-stat-lbl">Rata-rata/hari</div><div class="bh-stat-val" style="color:var(--exp)">${rps(Math.round(totalExp/dim))}</div></div>
-          <div class="bh-stat"><div class="bh-stat-lbl">Hari terboros</div><div class="bh-stat-val">${topD?'Tgl '+topD[0]:'-'}</div><div style="font-size:12px;color:var(--exp);font-weight:700">${topD?rps(topD[1]):''}</div></div>
-          <div class="bh-stat"><div class="bh-stat-lbl">Total keluar</div><div class="bh-stat-val" style="color:var(--exp)">${rps(totalExp)}</div></div>
-        </div></div></div>`;
-      return;
-    }
 
     // Hitung budget harian dari pemasukan atau custom
     const cfgHarian=S.config?.budgetHarian||0;
@@ -7763,10 +7589,9 @@ function renderLap(){
     })();
     const avgExpPerDay=daysPassed>0?Math.round(totalExp/daysPassed):0;
     const budgetUsedPct=budgetPerHari>0?Math.min(100,Math.round((spentToday/budgetPerHari)*100)):0;
-    const paceColor=budgetPerHari<=0?'var(--txt)':budgetUsedPct>=100?'var(--exp)':budgetUsedPct>=75?'var(--gold)':'var(--inc)';
+    const paceColor=budgetUsedPct>=100?'var(--exp)':budgetUsedPct>=75?'var(--gold)':'var(--inc)';
     const sisaHari=Math.max(0,budgetPerHari-spentToday);
-    const noBudget=budgetPerHari<=0; // R5: tanpa budget tidak ada status
-    const statusLabel=noBudget?'':budgetUsedPct>=100?'⚠️ Budget Habis!':budgetUsedPct>=75?'🟡 Hampir Habis':budgetUsedPct>=50?'🟢 Setengah Jalan':'✅ Aman';
+    const statusLabel=budgetUsedPct>=100?'⚠️ Budget Habis!':budgetUsedPct>=75?'🟡 Hampir Habis':budgetUsedPct>=50?'🟢 Setengah Jalan':'✅ Aman';
 
     h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-coin"/></svg>Budget Harian</span></div>
     <div style="display:flex;align-items:center;gap:6px">
@@ -7777,8 +7602,8 @@ function renderLap(){
       <div class="bh-card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
           <div>
-            <div style="font-size:12px;color:var(--txt3);font-weight:700;margin-bottom:3px">Budget Per Hari ${cfgHarian>0?'(custom)':noBudget?'':'(auto dari pemasukan)'}</div>
-            <div style="font-size:22px;font-weight:800;color:var(--p)">${noBudget?'–':rps(budgetPerHari)}</div>
+            <div style="font-size:12px;color:var(--txt3);font-weight:700;margin-bottom:3px">Budget Per Hari ${cfgHarian>0?'(custom)':'(auto dari pemasukan)'}</div>
+            <div style="font-size:22px;font-weight:800;color:var(--p)">${rps(budgetPerHari)}</div>
           </div>
           <div style="text-align:right">
             <div style="font-size:12px;color:var(--txt3);margin-bottom:3px">Hari ini</div>
@@ -7787,7 +7612,7 @@ function renderLap(){
           </div>
         </div>
         <!-- Progress bar hari ini -->
-        ${noBudget?`<div style="padding:12px;border-radius:12px;background:var(--surf2);border:1px dashed var(--bdr2);margin-bottom:10px;text-align:center"><div style="font-size:13px;font-weight:700;color:var(--txt2);margin-bottom:8px">Belum ada budget harian. Akan otomatis dihitung dari pemasukan, atau atur sendiri.</div><button class="tgt44" onclick="openBudgetHarianSetting()" style="font-size:13px;font-weight:800;padding:8px 16px;border-radius:20px;border:0;background:var(--p);color:#fff;cursor:pointer">⚙️ Atur budget harian</button></div>`:`<div style="margin-bottom:10px">
+        <div style="margin-bottom:10px">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt3);font-weight:700;margin-bottom:4px">
             <span>Terpakai ${budgetUsedPct}%</span>
             <span>Sisa ${rps(sisaHari)}</span>
@@ -7795,12 +7620,12 @@ function renderLap(){
           <div style="height:10px;background:var(--bdr);border-radius:10px;overflow:hidden">
             <div style="height:100%;width:${budgetUsedPct}%;background:${paceColor};border-radius:10px;transition:width 1s"></div>
           </div>
-        </div>`}
+        </div>
         <!-- 3 stat -->
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
           <div class="bh-stat"><div class="bh-stat-lbl">Rata-rata/hari</div><div class="bh-stat-val" style="color:var(--exp)">${rps(avgExpPerDay)}</div></div>
           <div class="bh-stat"><div class="bh-stat-lbl">${isCurrentMonth?'Sisa hari':'Total hari'}</div><div class="bh-stat-val">${isCurrentMonth?daysLeft:dim} hari</div></div>
-          <div class="bh-stat"><div class="bh-stat-lbl">Sisa anggaran</div><div class="bh-stat-val" style="color:${totalInc<=0?'var(--txt3)':Math.max(0,totalInc-totalExp)>0?'var(--inc)':'var(--exp)'}">${totalInc<=0?'–':rps(Math.max(0,totalInc-totalExp))}</div></div>
+          <div class="bh-stat"><div class="bh-stat-lbl">Sisa anggaran</div><div class="bh-stat-val" style="color:${Math.max(0,totalInc-totalExp)>0?'var(--inc)':'var(--exp)'}">${rps(Math.max(0,totalInc-totalExp))}</div></div>
         </div>
         ${budgetUsedPct>=75?`<div style="margin-top:10px;padding:9px 12px;border-radius:10px;background:${budgetUsedPct>=100?'rgba(239,68,68,.1)':'rgba(245,158,11,.1)'};border:1px solid ${budgetUsedPct>=100?'rgba(239,68,68,.25)':'rgba(245,158,11,.25)'};font-size:12px;font-weight:700;color:${budgetUsedPct>=100?'var(--exp)':'var(--gold2)'}">
           ${budgetUsedPct>=100?`🚨 Kamu sudah melebihi budget harian ${rps(spentToday-budgetPerHari)}. Tahan pengeluaran sampai besok!`:`⚠️ Budget harian tersisa ${rps(sisaHari)} (${100-budgetUsedPct}%). Hati-hati belanja!`}
@@ -7809,24 +7634,30 @@ function renderLap(){
     </div>`;
   })();
 
-  _sec.bh=h;h=_hS;
-  _hS=h;h='';
   // ── IDE #04: Waterfall Cashflow Chart ──
-  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-drop"/></svg>Cashflow Bridge ${vM===new Date().getMonth()&&vY===new Date().getFullYear()?'Bulan Ini':new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'})}</span></div></div>
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-drop"/></svg>Cashflow Bridge Bulan Ini</span></div></div>
   <div class="chart-waterfall-wrap">
-    <div class="chart-wf-title">💹 Saldo awal → saldo akhir ${new Date(vY,vM,1).toLocaleDateString('id-ID',{month:'long'})}</div>
+    <div class="chart-wf-title">💹 Cashflow Bridge Bulan Ini</div>
     <div id="chartWaterfallWrap"><canvas id="chartWaterfall"></canvas></div>
     <div id="chartWaterfallSummary"></div>
   </div>`;
 
-  _sec.wf=h;h=_hS;
-  const _lo=_lapOpenState();
-  const _grp=(id,title,sub,body)=>{const o=!!_lo[id];return `<div id="lapg-${id}"><button type="button" class="lap-grp-hd" aria-expanded="${o}" aria-controls="lapgb-${id}" onclick="toggleLapGroup('${id}')"><span>${title}<small>${sub}</small></span><span class="lap-grp-chev" aria-hidden="true">▾</span></button><div class="lap-grp-bd" id="lapgb-${id}"${o?'':' hidden'}>${body}</div></div>`;};
-  h+=(_sec.laju||'')+'</div>';
-  h+=(_sec.pred||'')+(_sec.bh||'');
-  h+=_sec.ins||'';
-  h+=_grp('peng','Pengeluaran','Kategori dan kalender harian',(_sec.donut||'')+(_sec.heat||''));
-  h+=_grp('tren','Tren &amp; Saldo','6 bulan terakhir dan saldo awal → akhir',(_sec.t6||'')+(_sec.wf||''));
+  // ── IDE #07: Stacked Bar Mingguan ──
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-layers"/></svg>Komposisi Pengeluaran / Minggu</span></div></div>
+  <div class="chart-stacked-wrap">
+    <div id="chartStackedWeeklyWrap"><canvas id="chartStackedWeekly"></canvas></div>
+  </div>`;
+
+  // ── IDE #09: Multi-Period Overlay ──
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot exp"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-sync"/></svg>Perbandingan 3 Bulan</span></div></div>
+  <div class="chart-multiperiod-wrap">
+    <div style="margin-bottom:8px;font-size:12px;color:var(--txt3);font-weight:600">Pengeluaran harian: bulan ini vs 2 bulan sebelumnya</div>
+    <div id="chartMultiPeriodWrap"><canvas id="chartMultiPeriod"></canvas></div>
+  </div>`;
+
+  // ── IDE #06: Budget Gauges ──
+  h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-target"/></svg>Budget Gauge</span></div></div>
+  <div class="gauges-section"><div class="gauges-row" id="budgetGaugesRow"></div></div>`;
 
   h+=`<div class="sh"><span class="st">Export Laporan</span></div>
   <div class="export-row"><button class="export-btn exp-xls" onclick="exportExcel('bulan')">&#x1F4E5; Excel Bulan Ini</button></div>
@@ -7844,9 +7675,9 @@ function renderLap(){
   if(pLapEl&&!pLapEl.classList.contains('active')){pLapEl.classList.add('active');}
   // v42 FIX Bug#5: destroy semua lap charts sebelum buat ulang untuk cegah memory leak
   // S5-01 FIX: tambah chartT6Inc/Exp/All + IDE charts yang juga direbuild tiap renderLap()
-  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartDonutKat','chartMingguan',
-   'chartT6Inc','chartT6Exp','chartT6All','chartCumul',
-   'chartWaterfall'].forEach(id=>{
+  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartPeriod','chartDonutKat','chartMingguan',
+   'chartT6Inc','chartT6Exp','chartT6All',
+   'chartWaterfall','chartStackedWeekly','chartMultiPeriod'].forEach(id=>{
     if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}
   });
   setTimeout(()=>{
@@ -7855,70 +7686,23 @@ function renderLap(){
       document.querySelectorAll('#lapBody canvas').forEach(cv=>{
         if(cv.parentElement)cv.parentElement.innerHTML='<div style="text-align:center;padding:20px 14px;color:var(--txt3);font-size:12px;background:var(--surf2);border-radius:12px;margin:8px 14px">📵 Grafik tidak tersedia (mode offline)<br><span style="font-size:12px">Data tetap tampil di tabel atas</span></div>';
       });
+      _renderBudgetGauges();
       return;
     }
-    renderChartCumul();
-    _lapRenderGroups(katMap,topKat);
+    if(lapTrend==='all3'){renderChartT6Panels();}else{renderChartTrend();}
+    renderChartPeriod();
+    if(topKat.length){renderChartDonutKat('chartDonutKat',katMap);}
+    // IDE #04: Waterfall Cashflow (SVG)
+    renderChartWaterfall('chartWaterfall');
+    // IDE #07: Stacked Bar Mingguan (SVG)
+    renderChartStackedWeekly('chartStackedWeekly');
+    // IDE #09: Multi-Period Overlay (SVG)
+    renderChartMultiPeriod('chartMultiPeriod');
+    // IDE #03: upgrade heatmap interactivity
     setTimeout(_upgradeHeatmap,200);
+    // IDE #06: gauges di laporan
+    _renderBudgetGauges();
   },50);
-}
-// ── Laporan: grup lipat + Laju Pengeluaran ──
-function _lapOpenState(){let o={};try{o=JSON.parse(localStorage.getItem('ukp_lapOpen')||'{}')||{};}catch(e){}return{peng:o.peng!==undefined?!!o.peng:true,tren:o.tren!==undefined?!!o.tren:false};}
-function _lapRenderGroups(katMap,topKat){
-  const o=_lapOpenState();
-  if(typeof Chart==='undefined')return;
-  if(o.peng&&topKat&&topKat.length)renderChartDonutKat('chartDonutKat',katMap);
-  if(o.tren)_lapRenderTren();
-}
-function _lapRenderTren(){
-  ['chartTrend','chartTrend0','chartTrend1','chartTrend2','chartT6Inc','chartT6Exp','chartT6All','chartWaterfall'].forEach(id=>{if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}});
-  try{if(lapTrend==='all3')renderChartT6Panels();else renderChartTrend();}catch(e){console.error(e);}
-  try{renderChartWaterfall('chartWaterfall');}catch(e){console.error(e);}
-}
-function toggleLapGroup(id){
-  const o=_lapOpenState();o[id]=!o[id];
-  try{localStorage.setItem('ukp_lapOpen',JSON.stringify(o));}catch(e){}
-  const bd=document.getElementById('lapgb-'+id),hd=document.querySelector('#lapg-'+id+' .lap-grp-hd');
-  if(bd){if(o[id])bd.removeAttribute('hidden');else bd.setAttribute('hidden','');}
-  if(hd)hd.setAttribute('aria-expanded',o[id]?'true':'false');
-  if(o[id]&&typeof Chart!=='undefined'){
-    setTimeout(()=>{
-      if(id==='tren')_lapRenderTren();
-      else if(id==='peng'){const km={};txMonth(vM,vY).filter(isRealExpense).forEach(t=>{km[t.kat]=(km[t.kat]||0)+(+t.jumlah);});if(Object.keys(km).length)renderChartDonutKat('chartDonutKat',km);}
-    },30);
-  }
-}
-function lapCumul(m,y){
-  const now=new Date(),isCur=m===now.getMonth()&&y===now.getFullYear();
-  const pv=prevM(m,y);
-  const dimC=new Date(y,m+1,0).getDate(),dimP=new Date(pv.y,pv.m+1,0).getDate();
-  const dimMax=Math.max(dimC,dimP);
-  const lastDay=isCur?Math.min(now.getDate(),dimC):dimC;
-  const daily=(mm,yy)=>{const a={};txMonth(mm,yy).filter(isRealExpense).forEach(t=>{const d=+String(t.tgl).slice(8,10);a[d]=(a[d]||0)+(+t.jumlah);});return a;};
-  const dc=daily(m,y),dp=daily(pv.m,pv.y);
-  const c=[],p=[];let sc=0,sp=0,prevAtLast=0;
-  for(let d=1;d<=dimMax;d++){
-    if(d<=dimC&&d<=lastDay){sc+=dc[d]||0;c.push(sc);}else c.push(null);
-    if(d<=dimP){sp+=dp[d]||0;p.push(sp);if(d<=lastDay)prevAtLast=sp;}else p.push(null);
-  }
-  const prevTot=sp;
-  return{isCur,lastDay,dimMax,c,p,curTo:sc,prevTot,prevTo:isCur?prevAtLast:prevTot,
-    pLabel:new Date(pv.y,pv.m,1).toLocaleDateString('id-ID',{month:'long'}),
-    cLabel:new Date(y,m,1).toLocaleDateString('id-ID',{month:'long'})};
-}
-function renderChartCumul(){
-  if(dChart('chartCumul'))return;
-  const ctx=document.getElementById('chartCumul');if(!ctx)return;
-  const d=lapCumul(vM,vY);
-  const opts=chartDefaults();const CC=getChartColors();
-  const labels=[];for(let i=1;i<=d.dimMax;i++)labels.push((i===1||i%5===0||i===d.dimMax)?String(i):'');
-  opts.scales=opts.scales||{};opts.scales.x={...(opts.scales.x||{}),ticks:{...((opts.scales.x||{}).ticks||{}),autoSkip:false,maxRotation:0,minRotation:0}};
-  opts.plugins=opts.plugins||{};opts.plugins.legend={display:true,position:'bottom',labels:{boxWidth:10,font:{size:11}}};
-  opts.plugins.tooltip={...(opts.plugins.tooltip||{}),filter:it=>it.raw!==null&&it.raw!==undefined,callbacks:{title:it=>'Tgl '+(it[0].dataIndex+1),label:it=>it.dataset.label+': '+rps(it.raw),afterBody:()=>[]}};
-  charts['chartCumul']=new Chart(ctx,{type:'line',data:{labels,datasets:[
-    {label:d.pLabel,data:d.p,borderColor:'rgba(148,163,184,.9)',backgroundColor:'transparent',borderWidth:2,borderDash:[5,4],pointRadius:0,tension:.2,spanGaps:false},
-    {label:d.cLabel,data:d.c,borderColor:(CC.exp&&CC.exp.line)||'#EF4444',backgroundColor:'rgba(239,68,68,.10)',fill:true,borderWidth:2.5,pointRadius:0,tension:.2,spanGaps:false}
-  ]},options:opts});
 }
 function chM(d){vM+=d;if(vM<0){vM=11;vY--;}if(vM>11){vM=0;vY++;}renderLap();
   if(charts['chartHome']){try{charts['chartHome'].destroy();}catch(e){}delete charts['chartHome'];}
@@ -8068,9 +7852,9 @@ async function exportPDFLaporan(){
   txt('Dibuat: '+new Date().toLocaleDateString('id-ID'),pw-mg,25,8,'#A5B4FC',false,'right');
   y=38;
 
-  // RINGKASAN 4 KOTAK
-  const bw3=(pw-mg*2-12)/4;
-  [['Pemasukan',rp(cs.inc),'#059669','#D1FAE5'],['Pengeluaran',rp(cs.exp),'#DC2626','#FEE2E2'],['Ditabung',rp(cs.tab||0),'#B45309','#FEF3C7'],['Sisa',(cs.net>=0?'+':'')+rp(cs.net),cs.net>=0?'#059669':'#DC2626',cs.net>=0?'#D1FAE5':'#FEE2E2']].forEach(([lb,val,col,bg],i)=>{
+  // RINGKASAN 3 KOTAK
+  const bw3=(pw-mg*2-8)/3;
+  [['Pemasukan',rp(cs.inc),'#059669','#D1FAE5'],['Pengeluaran',rp(cs.exp),'#DC2626','#FEE2E2'],['Saldo Bersih',rp(cs.net),cs.net>=0?'#059669':'#DC2626',cs.net>=0?'#D1FAE5':'#FEE2E2']].forEach(([lb,val,col,bg],i)=>{
     const bx=mg+i*(bw3+4);
     fillBox(bx,y,bw3,18,bg,col+'55');
     txt(lb,bx+bw3/2,y+6.5,7,col,true,'center');
@@ -8294,7 +8078,7 @@ function renderChartT6Panels(){
   const CC=getChartColors();
   const months=[],incD=[],expD=[],tabD=[];
   for(let i=5;i>=0;i--){let m=vM-i,y=vY;while(m<0){m+=12;y--;}months.push(new Date(y,m,1).toLocaleDateString('id-ID',{month:'short',year:'2-digit'}));const s=calcS(txMonth(m,y));incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);}
-  const netD=incD.map((v,i)=>v-expD[i]-tabD[i]);
+  const netD=incD.map((v,i)=>v-expD[i]);
   // Gradient factory
   function mkGrad(ctx,color1,color2){
     try{const g=ctx.getContext('2d').createLinearGradient(0,0,0,ctx.offsetHeight||80);g.addColorStop(0,color1);g.addColorStop(1,color2);return g;}catch(e){return color1;}
@@ -8345,7 +8129,7 @@ function renderChartPeriod(){
       const incD=[],expD=[],tabD=[],netD=[],tickLabels=[];
       for(let i=1;i<=dim;i++){
         const dt=curTxs.filter(t=>new Date(t.tgl+'T00:00:00').getDate()===i);
-        const s=calcS(dt);incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);netD.push(netOf(s));
+        const s=calcS(dt);incD.push(s.inc);expD.push(s.exp);tabD.push(s.tab||0);netD.push(s.inc-s.exp);
         tickLabels.push((i===1||i%5===0||i===dim)?String(i):'');
       }
       const todayIdx=vY===new Date().getFullYear()&&vM===new Date().getMonth()?new Date().getDate()-1:-1;
@@ -8365,7 +8149,7 @@ function renderChartPeriod(){
     }else{
       const wks=[[1,7],[8,14],[15,21],[22,28],[29,31]];
       const incD=[],expD=[],tabD=[],netD=[];
-      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incD.push(cs.inc);expD.push(cs.exp);tabD.push(cs.tab||0);netD.push(netOf(cs));});
+      wks.forEach(([s,e])=>{const wt=curTxs.filter(t=>{const d=new Date(t.tgl+'T00:00:00').getDate();return d>=s&&d<=e;});const cs=calcS(wt);incD.push(cs.inc);expD.push(cs.exp);tabD.push(cs.tab||0);netD.push(cs.inc-cs.exp);});
       let datasets;
       if(view==='pemasukan'){
         const dyn=yScaleDynamic([{data:incD}]);if(dyn.suggestedMin!==undefined){opts.scales.y.suggestedMin=dyn.suggestedMin;opts.scales.y.suggestedMax=dyn.suggestedMax;delete opts.scales.y.beginAtZero;}
@@ -8475,7 +8259,7 @@ function renderChartDonutKat(canvasId,katMap){
     // Center label (fallback jika ada el)
     const centerEl=document.getElementById(canvasId+'_center');
     if(centerEl){
-      centerEl.innerHTML=''; /* teks tengah sudah digambar plugin kanvas; hindari dobel */
+      centerEl.innerHTML=`<div class="dcl-val">${rps(total)}</div><div class="dcl-lbl">Total keluar</div>`;
     }
   }catch(e){console.error(e);}
 }
@@ -8557,8 +8341,8 @@ function renderChartMingguan(){
     const wt=curTxs.filter(t=>{const d=new Date(t.tgl).getDate();return d>=start&&d<=end;});
     const s=calcS(wt);
     incData.push(s.inc);expData.push(s.exp);
-    tabData.push(s.tab||0);
-    netData.push(netOf(s));
+    tabData.push(wt.filter(t=>t.kat==tabKatId).reduce((s,t)=>s+(+t.jumlah),0));
+    netData.push(s.inc-s.exp);
   });
   const ctx=document.getElementById('chartMingguan');if(!ctx)return;
   const opts=chartDefaults();
@@ -11993,21 +11777,14 @@ function checkAutoBackup(){
   if(!S.txs||S.txs.length===0) return;
   // Sudah backup hari ini?
   if(localStorage.getItem(_autoBackupKey())) return;
-  // Ditunda ("Nanti" = 3 hari, ✕ = 7 hari)? ukp_backupSnooze kini berisi waktu berakhirnya penundaan.
-  const snoozeUntil=parseInt(localStorage.getItem('ukp_backupSnoozeUntil')||'0');
-  if(snoozeUntil&&Date.now()<snoozeUntil) return;
-  // Paling sering sekali per 24 jam, bukan tiap app dibuka.
-  const shownAt=parseInt(localStorage.getItem('ukp_backupShownAt')||'0');
-  if(shownAt&&Date.now()-shownAt<24*60*60*1000) return;
-  setTimeout(()=>{
-    if(document.getElementById('pwaBanner')) return;   // jangan menumpuk dengan banner Install
-    showAutoBackupBanner();
-  },3500);
+  // Snooze < 4 jam?
+  const snooze=localStorage.getItem('ukp_backupSnooze');
+  if(snooze&&(Date.now()-parseInt(snooze))<4*60*60*1000) return;
+  setTimeout(()=>showAutoBackupBanner(),3500);
 }
 
 function showAutoBackupBanner(){
   if(document.getElementById('autoBackupBanner')) return;
-  try{localStorage.setItem('ukp_backupShownAt',Date.now().toString());}catch(e){}
   const cfg=getGSheetCfg();
   const hasGSheet=!!(cfg.scriptUrl);
   const lastTs=_getGSheetLastBackupTs();
@@ -12078,14 +11855,14 @@ async function doAutoBackupNow(){
 }
 
 function snoozeAutoBackup(){
-  localStorage.setItem('ukp_backupSnoozeUntil',(Date.now()+3*86400000).toString());
+  localStorage.setItem('ukp_backupSnooze',Date.now().toString());
   _removeBackupBanner();
-  toast('🔔 Diingatkan lagi dalam 3 hari');
+  toast('🔔 Diingatkan lagi dalam 4 jam');
 }
 
 function dismissAutoBackup(){
-  // ✕: diam 7 hari (backup manual tetap ada di Lainnya → Backup)
-  localStorage.setItem('ukp_backupSnoozeUntil',(Date.now()+7*86400000).toString());
+  // Tandai sudah dismiss hari ini
+  localStorage.setItem(_autoBackupKey(),'dismissed');
   _removeBackupBanner();
 }
 
@@ -12622,6 +12399,7 @@ let _backPressTime=0;
 // Return 'exit' hanya bila di PWA/browser user menekan back dua kali di home (tanpa NativeBridge asli).
 function onAndroidBack(){
   const isOpen=id=>{const el=document.getElementById(id);return !!(el&&el.classList.contains('open'));};
+  if(isOpen('gameOverlay')){closeGame();return;}
   if(isOpen('calcOverlay')){closeCalc();return;}
   if(isOpen('lightbox')){closeLb();return;}
   const sp=document.getElementById('splash'),ob=document.getElementById('onboard');
@@ -13726,6 +13504,39 @@ function selAnggotaForm(id,el){
 }
 
 // ── UPDATE MORE MENU dengan fitur baru ──
+// ── GAME: daftar dari games/games.json; tiap game satu file HTML di folder games/ ──
+// Game berjalan di iframe sandbox TANPA allow-same-origin: tidak bisa membaca localStorage / data keuangan.
+const _GAME_FILE_RE=/^[a-z0-9][a-z0-9._-]*\.html$/i;
+async function showGames(){
+  const sh=document.getElementById('genSheet');
+  sh.innerHTML='<div class="sheet-handle"></div><div class="sheet-title">🎮 Game</div><div style="padding:20px;text-align:center;color:var(--txt3);font-size:13px">Memuat daftar game…</div>';
+  openSheet('ovGen');
+  let list=[];
+  try{const r=await fetch('games/games.json',{cache:'no-cache'});if(!r.ok)throw new Error(r.status);list=await r.json();}
+  catch(e){sh.innerHTML='<div class="sheet-handle"></div><div class="sheet-title">🎮 Game</div><div style="padding:20px;text-align:center;color:var(--txt3);font-size:13px">Daftar game tidak bisa dimuat. Buka sekali saat online agar tersimpan untuk offline.</div>';return;}
+  list=(Array.isArray(list)?list:[]).filter(g=>g&&_GAME_FILE_RE.test(String(g.file||'')));
+  window._gameList=list;
+  sh.innerHTML='<div class="sheet-handle"></div><div class="sheet-title">🎮 Game</div>'+
+    (list.length?list.map((g,i)=>`<div onclick="openGame(${i})" style="display:flex;align-items:center;gap:14px;padding:13px 4px;border-bottom:1px solid var(--bdr);cursor:pointer">
+      <div style="width:44px;height:44px;border-radius:12px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:24px">${esc(g.ikon||'🎮')}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;color:var(--txt)">${esc(g.nama||g.file)}</div>
+      <div style="font-size:12px;color:var(--txt3);margin-top:2px">${esc(g.deskripsi||'')}</div></div><div style="color:var(--txt3);font-size:16px">›</div></div>`).join(''):
+    '<div style="padding:20px;text-align:center;color:var(--txt3);font-size:13px">Belum ada game.</div>');
+}
+function openGame(i){
+  const g=(window._gameList||[])[i];
+  if(!g||!_GAME_FILE_RE.test(String(g.file||''))){toast('Game tidak valid');return;}
+  closeSheet('ovGen');
+  document.getElementById('gameTitle').textContent=g.nama||g.file;
+  const f=document.getElementById('gameFrame');
+  f.src='games/'+g.file;
+  document.getElementById('gameOverlay').classList.add('open');
+  setTimeout(()=>{try{f.focus();}catch(e){}},300);
+}
+function closeGame(){
+  document.getElementById('gameOverlay').classList.remove('open');
+  document.getElementById('gameFrame').src='about:blank';   // hentikan game
+}
 function renderMore(){
   const soon=S.tagihan.filter(t=>{if(t.lunas)return false;const diff=(new Date(t.tgl)-new Date())/(1000*60*60*24);return diff<=7&&diff>=-2;}).length;
   const _nowMid3=new Date();_nowMid3.setHours(0,0,0,0);const overdueH=S.hutang.filter(h=>h.tipe==='hutang'&&h.jatuhTempo&&new Date(h.jatuhTempo+'T00:00:00')<_nowMid3&&h.sisa>0).length; // M2 FIX
@@ -13814,12 +13625,12 @@ function renderMore(){
 
   <!-- ── PENGATURAN & DATA ── -->
   <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
+    ${mSec('🎮 Hiburan')}
+    <div style="border-bottom:none">${mRow('🎮',_mkBg('#FCE7F3','190,24,93'),'','Game','Istirahat sejenak, main game di sini','showGames()','')}</div>
     ${mSec('⚙️ Pengaturan & Data')}
     ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
-    ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?esc(_auth.currentUser.email||''):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
-    ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',(localStorage.getItem('ukp_pushTok')?mTag('✅ AKTIF','var(--inc)'):''))}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
     ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
     ${mRow(icoSvg('wa','#065F46','')            ,_mkBg('#D1FAE5','6,95,70')      ,'','Laporan WA Otomatis',waSub,'showWAReportSettings()','')}
@@ -14001,10 +13812,9 @@ function renderKal(){
     const dt=new Date(tx.tgl+'T00:00:00');
     if(dt.getMonth()===kalM&&dt.getFullYear()===kalY){
       const k=dt.getDate();
-      if(!dayMap[k])dayMap[k]={inc:0,exp:0,tab:0,txs:[]};
-      if(tx.subTipe==='pindah'||tx.subTipe==='mutasi'){/* transfer bukan arus kas */}
-      else if(tx.tipe==='pemasukan')dayMap[k].inc+=(+tx.jumlah||0);
-      else if(tx.tipe==='pengeluaran'){if(tx.subTipe==='tabungan')dayMap[k].tab+=(+tx.jumlah||0);else dayMap[k].exp+=(+tx.jumlah||0);}
+      if(!dayMap[k])dayMap[k]={inc:0,exp:0,txs:[]};
+      if(tx.tipe==='pemasukan'&&tx.subTipe!=='pindah')dayMap[k].inc+=(+tx.jumlah||0);
+      else if(tx.tipe==='pengeluaran'&&tx.subTipe!=='pindah'&&tx.subTipe!=='mutasi')dayMap[k].exp+=(+tx.jumlah||0);
       dayMap[k].txs.push(tx);
     }
   });
@@ -14027,13 +13837,13 @@ function renderKal(){
     const dm=dayMap[d];
     const todayCls=isToday(dt)?'today':'';
     const selCls=isSelected(dt)?'selected':'';
-    const net=dm?netOf(dm):0;
+    const net=dm?(dm.inc-dm.exp):0;
     let dotsHtml='';
     if(dm){
       if(dm.inc>0)dotsHtml+='<div class="cal-dot inc"></div>';
-      if(dm.exp>0||dm.tab>0)dotsHtml+='<div class="cal-dot exp"></div>';
+      if(dm.exp>0)dotsHtml+='<div class="cal-dot exp"></div>';
     }
-    const amtHtml=dm&&(dm.inc>0||dm.exp>0||dm.tab>0)?
+    const amtHtml=dm&&(dm.inc>0||dm.exp>0)?
       '<div class="cal-amt '+(net>=0?'pos':'neg')+'">'+(net>=0?'+':'')+rps(net).replace('Rp ','')+'</div>':'';
     calHtml+='<div class="cal-cell '+todayCls+' '+selCls+'" onclick="kalSelDate('+d+')">'
       +'<div class="cal-dn">'+d+'</div>'
@@ -14069,13 +13879,13 @@ function renderKalDetail(){
   if(!kalSelDay){
     // Show month summary
     const txsThisM=S.txs.filter(t=>{if(!t.tgl)return false;const dt=new Date(t.tgl+'T00:00:00');return dt.getMonth()===kalM&&dt.getFullYear()===kalY;});
-    const _kc=calcS(txsThisM);const inc=_kc.inc,exp=_kc.exp,tabK=_kc.tab||0,sisaK=netOf(_kc);
-detail.innerHTML='<div class="cal-detail">'
+    const inc=txsThisM.filter(t=>t.tipe==='pemasukan'&&t.subTipe!=='pindah').reduce((s,t)=>s+(+t.jumlah||0),0);
+    const exp=txsThisM.filter(t=>t.tipe==='pengeluaran'&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi').reduce((s,t)=>s+(+t.jumlah||0),0);
+    detail.innerHTML='<div class="cal-detail">'
       +'<div class="cal-det-date">Ringkasan '+MONTH_NAMES[kalM]+' '+kalY+'</div>'
       +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x25B2; Pemasukan</span><span style="font-weight:800;color:var(--inc)">'+rps(inc)+'</span></div>'
       +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x25BC; Pengeluaran</span><span style="font-weight:800;color:var(--exp)">'+rps(exp)+'</span></div>'
-      +'<div class="cal-det-row"><span style="color:var(--txt2)">&#x1F3AF; Ditabung</span><span style="font-weight:800;color:#B45309">'+rps(tabK)+'</span></div>'
-+'<div class="cal-det-row"><span style="color:var(--txt2)">Sisa</span><span style="font-weight:800;color:'+(sisaK>=0?'var(--inc)':'var(--exp)')+'">'+(sisaK>=0?'+':'')+rps(sisaK)+'</span></div>'
+      +'<div class="cal-det-row"><span style="color:var(--txt2)">Saldo Bersih</span><span style="font-weight:800;color:'+(inc-exp>=0?'var(--inc)':'var(--exp)')+'">'+rps(inc-exp)+'</span></div>'
       +'<div style="font-size:12px;color:var(--txt3);text-align:center;margin-top:10px">Tap tanggal untuk lihat detail transaksi</div>'
       +'</div>';
     return;
@@ -14085,16 +13895,16 @@ detail.innerHTML='<div class="cal-detail">'
   const dayName=dayNames[new Date(y,m,d).getDay()];
   const tglStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
   const txs=S.txs.filter(t=>t.tgl===tglStr&&t.subTipe!=='pindah'&&t.subTipe!=='mutasi');
-  const _dc=calcS(txs);const inc=_dc.inc,exp=_dc.exp,tabDay=_dc.tab||0;
+  const inc=txs.filter(t=>t.tipe==='pemasukan').reduce((s,t)=>s+(+t.jumlah||0),0);
+  const exp=txs.filter(t=>t.tipe==='pengeluaran').reduce((s,t)=>s+(+t.jumlah||0),0);
   let h='<div class="cal-detail">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
     +'<div class="cal-det-date">'+dayName+' '+d+'/'+String(m+1).padStart(2,'0')+'/'+String(y).slice(2)+'</div>'
     +'<div style="font-size:12px;font-weight:700;color:var(--txt3)">'+txs.length+' transaksi</div>'
     +'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
     +'<div style="background:#E0FFF4;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:var(--inc);text-transform:uppercase">Masuk</div><div style="font-size:14px;font-weight:800;color:var(--inc)">'+rps(inc)+'</div></div>'
     +'<div style="background:#FFF0EB;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:var(--exp);text-transform:uppercase">Keluar</div><div style="font-size:14px;font-weight:800;color:var(--exp)">'+rps(exp)+'</div></div>'
-    +'<div style="background:#FFFBEB;border-radius:10px;padding:8px;text-align:center"><div style="font-size:12px;font-weight:700;color:#B45309;text-transform:uppercase">Ditabung</div><div style="font-size:14px;font-weight:800;color:#B45309">'+rps(tabDay)+'</div></div>'
     +'</div>';
   if(!txs.length){
     h+='<div style="text-align:center;padding:16px;color:var(--txt3);font-size:13px">Tidak ada transaksi</div>';
@@ -15029,14 +14839,13 @@ function openAddSafe(){
 }
 
 // v42: Quick Add — form minimal 2 input (dari shortcut ?tab=quick)
-function openQuickAdd(autoMic){
+function openQuickAdd(){
   const sh=document.getElementById('genSheet');
   const akunOpts=S.akun.map(a=>`<option value="${a.id}">${esc(a.nama)} (${rps(hitungSaldoEfektif(a.id))})</option>`).join('');
   const katOpts=S.kat.filter(k=>k.tipe==='pengeluaran'||!k.tipe).map(k=>`<option value="${k.id}">${esc(k.nama)}</option>`).join('');
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">⚡ Catat Cepat</div>
   <div style="display:flex;flex-direction:column;gap:10px">
-    ${typeof ukpVoicePanelHTML==='function'?ukpVoicePanelHTML():''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button onclick="qaSetType('keluar',this)" id="qaKeluar" class="btn btn-p" style="font-size:13px">⬇️ Keluar</button>
       <button onclick="qaSetType('masuk',this)" id="qaMasuk" class="btn btn-g" style="font-size:13px">⬆️ Masuk</button>
@@ -15045,17 +14854,16 @@ function openQuickAdd(autoMic){
       style="width:100%;padding:14px;border:2px solid var(--bdr);border-radius:14px;font-size:22px;font-weight:800;text-align:center;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
     <input id="qaDesk" type="text" placeholder="Keterangan singkat..." autocomplete="off"
       style="width:100%;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
-    <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px">
-      <select id="qaKat" aria-label="Kategori" style="width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis;padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${katOpts}</select>
-      <select id="qaAkun" aria-label="Akun" style="width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis;padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${akunOpts}</select>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <select id="qaKat" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${katOpts}</select>
+      <select id="qaAkun" style="padding:10px 12px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);font-family:inherit">${akunOpts}</select>
     </div>
-    <button id="qaSave" onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
+    <button onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
     <button onclick="closeSheet('ovGen');openAdd();" class="btn btn-g" style="font-size:13px">📋 Form Lengkap</button>
   </div>`;
-  window._qaType='keluar';window._qaTgl=null;
+  window._qaType='keluar';
   openSheet('ovGen');
-  if(autoMic===true&&typeof voiceListen==='function'){setTimeout(voiceListen,350);}
-  else setTimeout(()=>document.getElementById('qaJml')?.focus(),200);
+  setTimeout(()=>document.getElementById('qaJml')?.focus(),200);
 }
 function qaSetType(t,btn){
   window._qaType=t;
@@ -15074,10 +14882,9 @@ function doQuickSave(){
     const sf=hitungSaldoEfektif(akun);
     if(jumlah>sf){toast('Saldo '+an(akun)+' tidak cukup! Saldo: '+rp(sf));return;}
   }
-  const tx={id:luid(),tgl:window._qaTgl||today(),jumlah,desk,kat,akun,note:'',anggotaId:null,tipe,tags:[],fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()};
+  const tx={id:luid(),tgl:today(),jumlah,desk,kat,akun,note:'',anggotaId:null,tipe,tags:[],fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()};
   S.txs.push(tx);
   LS.s('txs',S.txs);
-  if(typeof ukpPushNotify==='function'){try{ukpPushNotify(tx);}catch(e){}} // notifikasi ke HP lain
   closeSheet('ovGen');
   renderAll();
   haptic('medium');
@@ -15142,14 +14949,14 @@ window.addEventListener('resize', ()=>{
 
 // ── IDE #10: Animated Count-Up Summary Strip ──
 let _prevSummaryVals={inc:0,exp:0,net:0};
-function _renderAnimatedSummaryStrip(incArr,expArr,tabArr,mtdP){
+function _renderAnimatedSummaryStrip(incArr,expArr){
   const el=document.getElementById('home6mSummaryStrip');
   if(!el)return;
   const inc=incArr[incArr.length-1]||0;
   const exp=expArr[expArr.length-1]||0;
-  const net=inc-exp-((tabArr&&tabArr[tabArr.length-1])||0);
-  const incPrev=(mtdP?mtdP.inc:incArr[incArr.length-2])||0;
-  const expPrev=(mtdP?mtdP.exp:expArr[expArr.length-2])||0;
+  const net=inc-exp;
+  const incPrev=incArr[incArr.length-2]||0;
+  const expPrev=expArr[expArr.length-2]||0;
   const incDelta=incPrev>0?Math.round(((inc-incPrev)/incPrev)*100):0;
   const expDelta=expPrev>0?Math.round(((exp-expPrev)/expPrev)*100):0;
   const incArrow=incDelta>0?'▲':incDelta<0?'▼':'=';
@@ -15171,7 +14978,7 @@ function _renderAnimatedSummaryStrip(incArr,expArr,tabArr,mtdP){
     <div class="sum-strip-sep"></div>
     <div class="sum-strip-item">
       <div class="sum-strip-val" id="ssv_net" style="color:${net>=0?'var(--inc)':'var(--exp)'}">${net>=0?'+':''}${rps(net)}</div>
-      <div class="sum-strip-lbl">SISA</div>
+      <div class="sum-strip-lbl">NET</div>
       <div class="sum-strip-delta" style="color:var(--txt3)">bulan ini</div>
     </div>
   </div>`;
@@ -15236,25 +15043,14 @@ function renderChartWaterfall(canvasId){
 
   const curTxs=txMonth(vM,vY);
   const cs=calcS(curTxs);
-  // L5: saldo awal = saldo awal akun + semua transaksi sebelum tgl 1 bulan yg dilihat;
-  // saldo akhir = idem sampai akhir bulan tsb. Tabungan sudah termasuk keluar di saldo.
-  const _mulai=vY+'-'+String(vM+1).padStart(2,'0')+'-01';
-  const _akhir=new Date(vY,vM+1,1);
-  const _batas=_akhir.getFullYear()+'-'+String(_akhir.getMonth()+1).padStart(2,'0')+'-01';
-  const _sal=(lt)=>S.akun.reduce((s0,a)=>s0+(+a.saldo||0),0)+S.txs.reduce((s0,t)=>{
-    if(!(String(t.tgl)<lt))return s0;
-    const j=+t.jumlah||0;
-    return s0+(t.tipe==='pemasukan'?j:t.tipe==='pengeluaran'?-j:0);
-  },0);
-  const saldoAwal=_sal(_mulai);
-  const totalSaldo=_sal(_batas);
+  const totalSaldo=totalSaldoEfektif();
+  const saldoAwal=Math.max(0,totalSaldo-cs.inc+cs.exp);
   const isDark=document.body.classList.contains('dk')||document.body.classList.contains('th-neondark');
 
   const bars=[
     {label:'Saldo\nAwal',  val:saldoAwal, color:'#818CF8', type:'base'},
     {label:'Pemasukan',    val:cs.inc,    color:'#10B981', type:'up'},
     {label:'Pengeluaran',  val:cs.exp,    color:'#EF4444', type:'down'},
-    ...(cs.tab>0?[{label:'Ditabung', val:cs.tab, color:'#F59E0B', type:'down'}]:[]),
     {label:'Saldo\nAkhir', val:totalSaldo,color:'#6366F1', type:'base'},
   ];
 
@@ -15266,7 +15062,7 @@ function renderChartWaterfall(canvasId){
     return Math.round(v)+'';
   };
 
-  const maxVal=Math.max(...bars.map(b=>b.val),saldoAwal+cs.inc,1);
+  const maxVal=Math.max(...bars.map(b=>b.val),1);
 
   // Layout — lebih lebar dan tinggi
   const W=340, H=220;
@@ -15288,11 +15084,11 @@ function renderChartWaterfall(canvasId){
   const gridClr=isDark?'rgba(255,255,255,.05)':'rgba(0,0,0,.05)';
 
   // Running y untuk waterfall
-  let runY=Math.max(0,saldoAwal);
+  let runY=saldoAwal;
   const rects=bars.map((b,i)=>{
     let yStart,yEnd;
     if(b.type==='base'){
-      yStart=0; yEnd=Math.max(0,b.val);
+      yStart=0; yEnd=b.val;
     } else if(b.type==='up'){
       yStart=runY; yEnd=runY+b.val; runY+=b.val;
     } else {
@@ -15407,8 +15203,6 @@ function renderChartWaterfall(canvasId){
 function _buildGaugeSVG(pct,color,label,sublabel){
   const r=32,cx=40,cy=40;
   const circ=2*Math.PI*r;
-  const noVal=(pct===null||pct===undefined); // tanpa data tampil "–", bukan 0%
-  if(noVal)pct=0;
   const filled=Math.max(0,Math.min(1,pct/100))*circ;
   const gColor=pct>=100?'#EF4444':pct>=80?'#F59E0B':color||'#10B981';
   return `<svg viewBox="0 0 80 80" width="70" height="70">
@@ -15419,7 +15213,7 @@ function _buildGaugeSVG(pct,color,label,sublabel){
       transform="rotate(-90 ${cx} ${cy})"
       style="transition:stroke-dasharray 1.2s cubic-bezier(.4,0,.2,1)"/>
     <text x="${cx}" y="${cy-5}" text-anchor="middle" font-size="13" font-weight="900"
-      fill="currentColor" font-family="-apple-system,system-ui,sans-serif">${noVal?'–':Math.min(999,pct)+'%'}</text>
+      fill="currentColor" font-family="-apple-system,system-ui,sans-serif">${Math.min(999,pct)}%</text>
     <text x="${cx}" y="${cy+10}" text-anchor="middle" font-size="7" font-weight="700"
       fill="${gColor}" font-family="-apple-system,system-ui,sans-serif" opacity=".85">${sublabel||''}</text>
   </svg>`;
@@ -15443,23 +15237,20 @@ function _renderBudgetGauges(){
   const pctMinggu=budgetMinggu>0?Math.round((spentWeek/budgetMinggu)*100):0;
   // Bulan ini
   const pctBulan=cs.inc>0?Math.min(150,Math.round((cs.exp/cs.inc)*100)):0;
-  const noB=budgetPerHari<=0; // R5: tanpa budget/pemasukan jangan beri label Aman/Surplus
-  const lblHM=p=>noB?'Belum diatur':p>=100?'⚠️ Habis':p>=80?'🟡 Hampir':'✅ Aman';
-  const lblBulan=cs.inc>0?(pctBulan>=100?'⚠️ Defisit':pctBulan>=80?'🟡 Waspada':'✅ Surplus'):(cs.exp>0?'Tanpa pemasukan':'–');
   el.innerHTML=`
     <div class="gauge-item">
-      <div style="color:var(--txt)">${_buildGaugeSVG(noB?null:pctHari,'#10B981','Harian','HARI')}</div>
-      <div class="gauge-label">${lblHM(pctHari)}</div>
+      <div style="color:var(--txt)">${_buildGaugeSVG(pctHari,'#10B981','Harian','HARI')}</div>
+      <div class="gauge-label">${pctHari>=100?'⚠️ Habis':pctHari>=80?'🟡 Hampir':'✅ Aman'}</div>
       <div class="gauge-sub">Hari Ini</div>
     </div>
     <div class="gauge-item">
-      <div style="color:var(--txt)">${_buildGaugeSVG(noB?null:pctMinggu,'#6366F1','Mingguan','MINGGU')}</div>
-      <div class="gauge-label">${lblHM(pctMinggu)}</div>
+      <div style="color:var(--txt)">${_buildGaugeSVG(pctMinggu,'#6366F1','Mingguan','MINGGU')}</div>
+      <div class="gauge-label">${pctMinggu>=100?'⚠️ Habis':pctMinggu>=80?'🟡 Hampir':'✅ Aman'}</div>
       <div class="gauge-sub">Minggu Ini</div>
     </div>
     <div class="gauge-item">
-      <div style="color:var(--txt)">${_buildGaugeSVG(cs.inc>0?pctBulan:null,'#F59E0B','Bulanan','BULAN')}</div>
-      <div class="gauge-label">${lblBulan}</div>
+      <div style="color:var(--txt)">${_buildGaugeSVG(pctBulan,'#F59E0B','Bulanan','BULAN')}</div>
+      <div class="gauge-label">${pctBulan>=100?'⚠️ Defisit':pctBulan>=80?'🟡 Waspada':'✅ Surplus'}</div>
       <div class="gauge-sub">Bulan Ini</div>
     </div>`;
 }
