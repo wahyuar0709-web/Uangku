@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>UangKu Pro v92 — Firestore Sync (PWA)</title>
+<title>UangKu Pro v94 — Firestore Sync (PWA)</title>
 <!-- FIX #14: Terapkan dark mode sebelum render DOM untuk mencegah flash putih -->
 <script>
 (function(){
@@ -102,6 +102,7 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" onerror="window.__fbSdkFailed=true"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script defer src="push-client.js"></script>
+<script defer src="voice-tx.js"></script>
 <script>
 // Guard semua library — app tetap jalan meski library tidak ada
 window.Chart = window.Chart || undefined;
@@ -2685,7 +2686,13 @@ window.addEventListener('appinstalled', () => {
   if(typeof toast === 'function') toast('🎉 UangKu Pro berhasil diinstall!');
 });
 
+function _installBannerSuppressed(){
+  const d=localStorage.getItem('ukp_pwa_dismissed')||'0';
+  if(d==='forever') return true;                       // ✕ ditekan: tidak muncul lagi
+  return Date.now()-(parseInt(d)||0) < 14*24*60*60*1000; // ditutup/dipakai: diam 14 hari
+}
 function showInstallBanner(){
+  if(_installBannerSuppressed()) return;
   if(document.getElementById('pwaBanner')) return;
   if(window.matchMedia('(display-mode: standalone)').matches) return;
   const isDesk = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
@@ -3484,7 +3491,7 @@ window.onunhandledrejection=function(e){
 // ═══════════════════════════════════════════════════════════════
 
 // ── KONSTANTA VERSI ──
-const APP_VERSION = 'v92';
+const APP_VERSION = 'v94';
 // ─── [v37 FIX-01+03] PBKDF2 crypto — replaces static APP_SALT + SHA-256 ───
 const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_HASH = 'SHA-256';
@@ -6248,6 +6255,7 @@ const AC_ALL = [
   {id:'budget',   ico:'📉', lbl:'Budget Bulanan',        fn:'goToBudget()',     val:()=>`${(S.budget||[]).length} kategori`},
   {id:'catatan',  ico:'📝', lbl:'Catat Transaksi',       fn:'openAdd();',       val:()=>'Tambah cepat'},
   {id:'quickadd', ico:'⚡', lbl:'Catat Cepat',           fn:'openQuickAdd();',  val:()=>'2 tap selesai'},
+  {id:'voice',    ico:'🎤', lbl:'Catat Suara',           fn:'openQuickAdd(true);', val:()=>'Ucapkan transaksi'},
 ];
 
 function getAksiAktif(){
@@ -11977,14 +11985,21 @@ function checkAutoBackup(){
   if(!S.txs||S.txs.length===0) return;
   // Sudah backup hari ini?
   if(localStorage.getItem(_autoBackupKey())) return;
-  // Snooze < 4 jam?
-  const snooze=localStorage.getItem('ukp_backupSnooze');
-  if(snooze&&(Date.now()-parseInt(snooze))<4*60*60*1000) return;
-  setTimeout(()=>showAutoBackupBanner(),3500);
+  // Ditunda ("Nanti" = 3 hari, ✕ = 7 hari)? ukp_backupSnooze kini berisi waktu berakhirnya penundaan.
+  const snoozeUntil=parseInt(localStorage.getItem('ukp_backupSnoozeUntil')||'0');
+  if(snoozeUntil&&Date.now()<snoozeUntil) return;
+  // Paling sering sekali per 24 jam, bukan tiap app dibuka.
+  const shownAt=parseInt(localStorage.getItem('ukp_backupShownAt')||'0');
+  if(shownAt&&Date.now()-shownAt<24*60*60*1000) return;
+  setTimeout(()=>{
+    if(document.getElementById('pwaBanner')) return;   // jangan menumpuk dengan banner Install
+    showAutoBackupBanner();
+  },3500);
 }
 
 function showAutoBackupBanner(){
   if(document.getElementById('autoBackupBanner')) return;
+  try{localStorage.setItem('ukp_backupShownAt',Date.now().toString());}catch(e){}
   const cfg=getGSheetCfg();
   const hasGSheet=!!(cfg.scriptUrl);
   const lastTs=_getGSheetLastBackupTs();
@@ -12055,14 +12070,14 @@ async function doAutoBackupNow(){
 }
 
 function snoozeAutoBackup(){
-  localStorage.setItem('ukp_backupSnooze',Date.now().toString());
+  localStorage.setItem('ukp_backupSnoozeUntil',(Date.now()+3*86400000).toString());
   _removeBackupBanner();
-  toast('🔔 Diingatkan lagi dalam 4 jam');
+  toast('🔔 Diingatkan lagi dalam 3 hari');
 }
 
 function dismissAutoBackup(){
-  // Tandai sudah dismiss hari ini
-  localStorage.setItem(_autoBackupKey(),'dismissed');
+  // ✕: diam 7 hari (backup manual tetap ada di Lainnya → Backup)
+  localStorage.setItem('ukp_backupSnoozeUntil',(Date.now()+7*86400000).toString());
   _removeBackupBanner();
 }
 
@@ -15006,13 +15021,21 @@ function openAddSafe(){
 }
 
 // v42: Quick Add — form minimal 2 input (dari shortcut ?tab=quick)
-function openQuickAdd(){
+function openQuickAdd(autoMic){
   const sh=document.getElementById('genSheet');
   const akunOpts=S.akun.map(a=>`<option value="${a.id}">${esc(a.nama)} (${rps(hitungSaldoEfektif(a.id))})</option>`).join('');
   const katOpts=S.kat.filter(k=>k.tipe==='pengeluaran'||!k.tipe).map(k=>`<option value="${k.id}">${esc(k.nama)}</option>`).join('');
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div class="sheet-title">⚡ Catat Cepat</div>
   <div style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="qaSay" type="text" placeholder="Ucapkan / ketik: kopi dua puluh lima ribu" autocomplete="off" enterkeyhint="done"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();voiceFillFromText(this.value)}" onchange="voiceFillFromText(this.value)"
+        style="flex:1;min-width:0;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);font-family:inherit;box-sizing:border-box">
+      <button id="qaMic" type="button" onclick="voiceListen()" aria-label="Catat dengan suara" aria-pressed="false"
+        style="flex-shrink:0;width:46px;height:46px;border:none;border-radius:50%;background:var(--p,#3158D4);color:#fff;font-size:20px;cursor:pointer">🎤</button>
+    </div>
+    <div id="qaHeard" role="status" aria-live="polite" style="font-size:12px;color:var(--txt3);min-height:15px;margin-top:-4px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button onclick="qaSetType('keluar',this)" id="qaKeluar" class="btn btn-p" style="font-size:13px">⬇️ Keluar</button>
       <button onclick="qaSetType('masuk',this)" id="qaMasuk" class="btn btn-g" style="font-size:13px">⬆️ Masuk</button>
@@ -15028,9 +15051,10 @@ function openQuickAdd(){
     <button onclick="doQuickSave()" class="btn btn-p" style="padding:14px;font-size:15px;font-weight:800">✅ Simpan</button>
     <button onclick="closeSheet('ovGen');openAdd();" class="btn btn-g" style="font-size:13px">📋 Form Lengkap</button>
   </div>`;
-  window._qaType='keluar';
+  window._qaType='keluar';window._qaTgl=null;
   openSheet('ovGen');
-  setTimeout(()=>document.getElementById('qaJml')?.focus(),200);
+  if(autoMic===true&&typeof voiceListen==='function'){setTimeout(voiceListen,350);}
+  else setTimeout(()=>document.getElementById('qaJml')?.focus(),200);
 }
 function qaSetType(t,btn){
   window._qaType=t;
@@ -15049,9 +15073,10 @@ function doQuickSave(){
     const sf=hitungSaldoEfektif(akun);
     if(jumlah>sf){toast('Saldo '+an(akun)+' tidak cukup! Saldo: '+rp(sf));return;}
   }
-  const tx={id:luid(),tgl:today(),jumlah,desk,kat,akun,note:'',anggotaId:null,tipe,tags:[],fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()};
+  const tx={id:luid(),tgl:window._qaTgl||today(),jumlah,desk,kat,akun,note:'',anggotaId:null,tipe,tags:[],fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()};
   S.txs.push(tx);
   LS.s('txs',S.txs);
+  if(typeof ukpPushNotify==='function'){try{ukpPushNotify(tx);}catch(e){}} // notifikasi ke HP lain
   closeSheet('ovGen');
   renderAll();
   haptic('medium');
