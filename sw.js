@@ -1,9 +1,9 @@
 // UangKu Pro — Service Worker. Naikkan VERSION setiap deploy agar cache ter-refresh.
-const VERSION = 'v95';
+const VERSION = 'v96';
 const CACHE = 'uangku-' + VERSION;
 const CORE = ['./', './index.html', './manifest.json', './firebase-config.js', './push-client.js', './voice-tx.js', './icons/icon-192.png', './icons/icon-512.png'];
 // API/backend: jangan pernah di-cache
-const BYPASS = /firebasedatabase\.app|firebaseio\.com|googleapis\.com|script\.google\.com|script\.googleusercontent\.com|wa\.me/;
+const BYPASS = /\/api\/|firebasedatabase\.app|firebaseio\.com|googleapis\.com|script\.google\.com|script\.googleusercontent\.com|wa\.me/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

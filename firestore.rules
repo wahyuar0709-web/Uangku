@@ -3,46 +3,113 @@ service cloud.firestore {
   match /databases/{db}/documents {
 
     function signedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && !id.matches('.*[/\\\\].*');
+    }
     function isMember(rid) {
-      return signedIn() && exists(/databases/$(db)/documents/rooms/$(rid)/members/$(request.auth.uid));
+      return signedIn() && isValidId(rid)
+        && exists(/databases/$(db)/documents/rooms/$(rid)/members/$(request.auth.uid));
     }
     function isOwner(rid) {
-      return signedIn() && get(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == request.auth.uid;
+      return signedIn() && isValidId(rid)
+        && get(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == request.auth.uid;
     }
 
     // Room
     match /rooms/{rid} {
       allow read: if isMember(rid);
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && isValidId(rid)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasAll(['ownerUid', 'v'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt', 'v'])
+        && request.resource.data.v is number;
       allow update, delete: if isOwner(rid);
 
-      // Anggota: owner membuat dirinya sendiri (batch dengan room), anggota baru butuh kode undangan valid
+      // Anggota: owner membuat dirinya sendiri (batch dengan room), anggota baru wajib kode undangan valid & role='member'
       match /members/{uid} {
         allow read: if isMember(rid);
         allow create: if signedIn() && request.auth.uid == uid && (
-          getAfter(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == uid
+          (
+            request.resource.data.role == 'owner'
+            && getAfter(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == uid
+          )
           || (
-            get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.roomId == rid
+            request.resource.data.role == 'member'
+            && request.resource.data.joinCode is string
+            && request.resource.data.joinCode.matches('^[A-Z0-9]{6,16}$')
+            && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.roomId == rid
             && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.exp > request.time
           )
         );
-        allow delete: if isOwner(rid) || (signedIn() && request.auth.uid == uid);
+        allow delete: if (isOwner(rid) && uid != request.auth.uid)
+          || (signedIn() && request.auth.uid == uid && !isOwner(rid));
         allow update: if false;
       }
 
-      // Data keuangan (hanya koleksi yang dikenal; 'members' sengaja tidak termasuk)
+      // Perangkat push notification: hanya pemilik device uid (atau owner untuk bersih-bersih)
+      match /devices/{id} {
+        allow read: if isMember(rid) && isValidId(id);
+        allow create, update: if isMember(rid) && isValidId(id)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasAll(['token', 'uid'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 10
+          && request.resource.data.token.size() <= 4096;
+        allow delete: if isOwner(rid)
+          || (isMember(rid) && isValidId(id) && resource.data.uid == request.auth.uid);
+      }
+
+      // Pengaturan room (aksiCepat)
+      match /settings/{id} {
+        allow read: if isMember(rid) && id in ['aksiCepat'];
+        allow create, update: if isMember(rid) && id in ['aksiCepat']
+          && request.resource.data.keys().hasAll(['list'])
+          && request.resource.data.list is list
+          && request.resource.data.list.size() <= 50;
+        allow delete: if isOwner(rid);
+      }
+
+      // Lampiran foto transaksi
+      match /fotos/{id} {
+        allow read: if isMember(rid) && isValidId(id);
+        allow create, update: if isMember(rid) && isValidId(id)
+          && request.resource.data.keys().hasAll(['data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000;
+        allow delete: if isMember(rid) && isValidId(id);
+      }
+
+      // Data keuangan (koleksi yang dikenal; validasi ukuran & field metadata)
       match /{col}/{id} {
-        allow read, write: if isMember(rid)
-          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset','fotos','settings','devices'];
+        allow read: if isMember(rid) && isValidId(id)
+          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset'];
+        allow create, update: if isMember(rid) && isValidId(id)
+          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset']
+          && request.resource.data.keys().size() >= 1
+          && request.resource.data.keys().size() <= 35
+          && (!('_by' in request.resource.data) || (request.resource.data._by is string && request.resource.data._by.size() <= 100));
+        allow delete: if isMember(rid) && isValidId(id)
+          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset'];
       }
     }
 
     // Undangan: hanya bisa di-get dengan kode persis (tanpa list); dibuat/dihapus owner room
     match /invites/{code} {
-      allow get: if signedIn();
+      allow get: if signedIn() && code.matches('^[A-Z0-9]{6,16}$');
       allow list: if false;
-      allow create: if isOwner(request.resource.data.roomId) && request.resource.data.createdBy == request.auth.uid;
+      allow create: if isOwner(request.resource.data.roomId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['roomId', 'createdBy', 'exp'])
+        && request.resource.data.roomId is string
+        && request.resource.data.exp is timestamp
+        && request.resource.data.exp > request.time;
+      allow update: if false;
       allow delete: if isOwner(resource.data.roomId);
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

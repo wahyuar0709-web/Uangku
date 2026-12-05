@@ -31,14 +31,3 @@ Edit file, naikkan `VERSION` di `sw.js`, push.
 ## Batasan
 - Foto >700KB dikompres otomatis (maks 1280px); foto yang dihapus dari transaksi (tanpa menghapus transaksi) tidak dihapus di cloud.
 - Tidak ada: biometrik/vibrate/save-ke-Downloads native, notifikasi FCM dari native.
-
-## 🎮 Game
-
-Menu **Lainnya → Hiburan → Game** membaca `games/games.json`. Untuk menambah game:
-
-1. Simpan game sebagai **satu file HTML mandiri** di `games/` (tanpa CDN agar jalan offline).
-2. Tambahkan entri di `games/games.json` (`id`, `nama`, `ikon`, `file`, `deskripsi`, `lisensi`).
-3. Tambahkan path file itu ke `CORE` di `sw.js` dan naikkan `VERSION`.
-
-Game dijalankan di iframe `sandbox="allow-scripts"` tanpa akses ke data keuangan aplikasi.
-**Hanya masukkan game buatan sendiri atau berlisensi bebas (MIT/CC0/dll).** Jangan commit ROM atau game berhak cipta tanpa izin. Sertakan file LICENSE game pihak ketiga di `games/<nama>/`.
