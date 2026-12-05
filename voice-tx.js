@@ -93,9 +93,20 @@
     return 'keluar';
   }
 
-  function pickKat(low, tipe, kats) {
+  function pickKat(low, tipe, kats, katRules) {
     const want = tipe === 'masuk' ? 'pemasukan' : 'pengeluaran';
     const pool = (kats || []).filter((k) => k.tipe === want || (!k.tipe && want === 'pengeluaran'));
+    if (Array.isArray(katRules) && katRules.length) {
+      for (const r of katRules) {
+        const hit = pool.find((k) => String(k.id) === String(r.katId));
+        if (!hit) continue;
+        const kws = String(r.keywords || '').split(/[,;\n]+/).map((s) => s.trim().toLowerCase()).filter((s) => s.length >= 2);
+        const matched = kws.some((kw) => kw.length <= 3
+          ? new RegExp('(?:^|[^a-z0-9])' + escRe(kw) + '(?:$|[^a-z0-9])').test(low)
+          : low.includes(kw));
+        if (matched) return hit.id;
+      }
+    }
     const rules = tipe === 'masuk' ? KAT_MASUK : KAT_KELUAR;
     for (const [kw, nm] of rules) {
       if (!kw.test(low)) continue;
@@ -146,7 +157,7 @@
     }
     const jumlah = best ? best.v : 0;
     const tipe = detectTipe(low);
-    const katId = pickKat(low, tipe, ctx.kat);
+    const katId = pickKat(low, tipe, ctx.kat, ctx.katRules);
     const ak = pickAkun(low, ctx.akun);
     let tgl = null;
     const now = ctx.now ? new Date(ctx.now) : new Date();
@@ -257,7 +268,8 @@
     const sayEl = $('qaSay');
     if (!text || !$('qaJml') || (sayEl && sayEl._last === text)) return;
     if (sayEl) sayEl._last = text;
-    const r = parse(text, { kat: S.kat, akun: S.akun });
+    const katRules = (typeof S !== 'undefined' && S.config && S.config.autoKat !== false && Array.isArray(S.config.katRules)) ? S.config.katRules : [];
+    const r = parse(text, { kat: S.kat, akun: S.akun, katRules });
     if (!r.jumlah) {
       setVx('warn', 'Nominal belum terdengar', 'Sebut jumlahnya, mis. “kopi <b>dua puluh lima ribu</b>”. Ketuk mikrofon untuk coba lagi.');
       return;
@@ -267,6 +279,7 @@
     $('qaJml').value = String(r.jumlah);
     const katNama = r.katId ? (S.kat.find((k) => k.id == r.katId) || {}).nama : null;
     $('qaDesk').value = r.desk || katNama || 'Transaksi suara';
+    if ($('qaAutoKatHint')) $('qaAutoKatHint').style.display = 'none';
     if (r.akunId != null && $('qaAkun')) $('qaAkun').value = String(r.akunId);
     window._qaTgl = r.tgl || null;
     const akunNama = r.akunId != null ? (S.akun.find((a) => a.id == r.akunId) || {}).nama : null;
