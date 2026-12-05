@@ -3204,11 +3204,12 @@ window.onunhandledrejection=function(e){
     </div>
     <div id="lgRoom" style="display:none">
       <div class="lg-note" id="lgWho" style="font-weight:700;color:var(--txt2,#445);margin:0 0 12px"></div>
+      <div id="lgSavedRooms" style="display:none;margin-bottom:12px"></div>
       <button type="button" class="lg-btn" style="margin-top:0" onclick="lgCreateRoom()">➕ Buat Room Baru</button>
-      <div class="lg-or">atau gabung dengan kode undangan</div>
-      <input class="lg-in" id="lgCode" placeholder="KODE UNDANGAN" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;text-align:center">
+      <div class="lg-or">atau masuk ke room yang sudah ada</div>
+      <input class="lg-in" id="lgCode" placeholder="Kode Undangan atau ID Room (R...)" autocomplete="off" autocapitalize="none" spellcheck="false" style="letter-spacing:1px;text-align:center">
       <div class="lg-err" id="lgRoomErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="lg-btn sec" style="margin-top:6px" onclick="lgJoinRoom()">Gabung Room</button>
+      <button type="button" class="lg-btn sec" id="lgJoinBtn" style="margin-top:6px" onclick="lgJoinRoom()">Gabung / Masuk Room</button>
       <button type="button" class="lg-link" onclick="lgSkipRoom()">Lewati dulu</button>
       <button type="button" class="lg-link" style="color:var(--exp,#d33)" onclick="lgSwitchAccount()">Bukan kamu? Keluar</button>
     </div>
@@ -3854,6 +3855,82 @@ function _stopSync(){
   _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];
   ROOM_ID='';lastSyncAt=0;_snapMap={};
 }
+function _getLocalUserRooms(uid){
+  if(!uid)return [];
+  try{
+    const m=JSON.parse(localStorage.getItem('ukp_userRooms')||'{}')||{};
+    return Array.isArray(m[uid])?m[uid].filter(Boolean):[];
+  }catch(e){return [];}
+}
+function _addLocalUserRoom(uid,roomId){
+  if(!uid||!roomId)return;
+  try{
+    const m=JSON.parse(localStorage.getItem('ukp_userRooms')||'{}')||{};
+    const arr=(Array.isArray(m[uid])?m[uid]:[]).filter(x=>x&&x!==roomId);
+    arr.unshift(roomId);
+    m[uid]=arr.slice(0,10);
+    localStorage.setItem('ukp_userRooms',JSON.stringify(m));
+  }catch(e){}
+}
+async function _verifyRoomAccess(u,rid){
+  if(!u||!_fs||!rid||/[\/\\]/.test(rid))return null;
+  try{
+    const memSnap=await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid).get();
+    if(memSnap.exists){
+      const d=memSnap.data()||{};
+      return {id:rid,role:d.role||'member'};
+    }
+  }catch(e){}
+  try{
+    const roomSnap=await _fs.collection('rooms').doc(rid).get();
+    if(roomSnap.exists&&roomSnap.data()&&roomSnap.data().ownerUid===u.uid){
+      await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid)
+        .set({role:'owner',uid:u.uid,email:u.email||'',joinedAt:_TS()})
+        .catch(()=>{});
+      return {id:rid,role:'owner'};
+    }
+  }catch(e){}
+  return null;
+}
+async function _discoverUserRooms(u){
+  if(!u||!_fs)return [];
+  const candidates=[];
+  const pushId=(id)=>{const s=String(id||'').trim();if(s&&!candidates.includes(s))candidates.push(s);};
+  _getLocalUserRooms(u.uid).forEach(pushId);
+  const queries=[];
+  queries.push(_fs.collection('users').doc(u.uid).get().then(s=>{
+    if(s.exists){const d=s.data()||{};if(d.lastRoomId)pushId(d.lastRoomId);if(Array.isArray(d.roomIds))d.roomIds.forEach(pushId);}
+  }).catch(()=>{}));
+  queries.push(_fs.collection('rooms').where('ownerUid','==',u.uid).get().then(snap=>{
+    snap.forEach(d=>pushId(d.id));
+  }).catch(()=>{}));
+  if(u.email){
+    queries.push(_fs.collectionGroup('members').where('email','==',u.email).get().then(snap=>{
+      snap.forEach(d=>{const p=d.ref&&d.ref.parent&&d.ref.parent.parent;if(p&&p.id)pushId(p.id);});
+    }).catch(()=>{}));
+  }
+  await Promise.race([Promise.all(queries),new Promise(r=>setTimeout(r,4500))]);
+  const checked=await Promise.all(candidates.slice(0,10).map(rid=>_verifyRoomAccess(u,rid)));
+  const found=[];
+  checked.forEach(r=>{
+    if(r&&!found.some(x=>x.id===r.id)){
+      found.push(r);
+      _addLocalUserRoom(u.uid,r.id);
+    }
+  });
+  return found;
+}
+function _renderSavedRoomButtons(rooms,onPickFnName){
+  if(!rooms||!rooms.length)return '';
+  return '<div style="background:var(--surf2,#EEF2FF);border:1.5px solid var(--bdr2,#C7D2FE);border-radius:12px;padding:10px">'
+    +'<div style="font-size:12px;font-weight:700;color:var(--txt2,#334);margin-bottom:8px">☁️ Room yang sudah ada di akun ini</div>'
+    +rooms.map(r=>'<button type="button" class="btn btn-p" style="width:100%;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left" onclick="'+onPickFnName+'(\''+esc(r.id)+'\')">'
+      +'<span>Masuk Room <strong>'+esc(r.id)+'</strong></span>'
+      +'<span style="font-size:11px;opacity:.85">'+(r.role==='owner'?'Pemilik':'Anggota')+' →</span>'
+    +'</button>').join('')
+  +'</div>';
+}
+
 async function bootCloud(){
   const cfg=LS.g('cloudCfg');
   if(!cfg||!cfg.roomId||!_cfgOk())return;
@@ -3863,6 +3940,8 @@ async function bootCloud(){
     setTimeout(()=>{if(!syncEnabled)bootCloud();},30000);return;}
   let u;try{u=await initFirebase();}catch(e){setSyncStatus('err','❌ '+e.message);return;}
   if(!u){setSyncStatus('err','🔑 Login diperlukan — buka ☁️ Sinkronisasi');return;}
+  if(cfg.uid&&cfg.uid!==u.uid){_origLSs('cloudCfg',null);setSyncStatus('offline');return;}
+  _addLocalUserRoom(u.uid,cfg.roomId);
   lastSyncAt=parseInt(localStorage.getItem('ukp_lastSync')||'0')||0;
   _startSync(cfg.roomId);  // tidak di-await: UI tidak menunggu
 }
@@ -3898,25 +3977,55 @@ async function cloudLogin(reg){
   if(!em||!pw){toast('⚠️ Isi email & password');return;}
   try{
     reg?await _auth.createUserWithEmailAndPassword(em,pw):await _auth.signInWithEmailAndPassword(em,pw);
+    const u=_auth.currentUser;
     const cfg=LS.g('cloudCfg');
-    if(cfg&&cfg.roomId)_startSync(cfg.roomId);
-    showCloudSetup();
+    if(cfg&&cfg.roomId&&(!cfg.uid||cfg.uid===u.uid)){
+      _saveRoomCfg(cfg.roomId,true);
+      toast('✅ Masuk — sinkronisasi aktif');
+      return;
+    }
+    if(!reg){
+      const rooms=await _discoverUserRooms(u);
+      if(rooms.length===1){
+        _saveRoomCfg(rooms[0].id,true);
+        toast('✅ Masuk ke room '+rooms[0].id);
+        return;
+      }
+      showCloudSetup(rooms);
+      return;
+    }
+    showCloudSetup([]);
   }catch(e){toast('❌ '+_authMsg(e));}
 }
-function _saveRoomCfg(roomId){
-  LS.s('cloudCfg',{apiKey:window.FIREBASE_CONFIG.apiKey,roomId,email:_auth.currentUser.email,fs:2});
+function _saveRoomCfg(roomId,silent){
+  const u=_auth&&_auth.currentUser;
+  const uid=u?u.uid:'';
+  const email=u?(u.email||''):'';
+  LS.s('cloudCfg',{apiKey:window.FIREBASE_CONFIG.apiKey,roomId,uid,email,fs:2});
+  if(uid){
+    _addLocalUserRoom(uid,roomId);
+    if(_fs&&typeof firebase!=='undefined'&&firebase.firestore&&firebase.firestore.FieldValue){
+      _fs.collection('users').doc(uid).set({
+        lastRoomId:roomId,
+        roomIds:firebase.firestore.FieldValue.arrayUnion(roomId),
+        email,
+        updatedAt:_TS()
+      },{merge:true}).catch(()=>{});
+    }
+  }
   lastSyncAt=0;_startSync(roomId);closeSheet('ovGen');renderMore();
-  toast('☁️ Sync aktif! Data lokal digabung ke cloud');
+  if(!silent)toast('☁️ Sync aktif! Data lokal digabung ke cloud');
 }
 async function cloudCreateRoom(){
-  const u=_auth.currentUser;if(!u)return;
+  const u=_auth.currentUser;if(!u)return false;
   const rid='R'+_rand(11,'abcdefghjkmnpqrstuvwxyz23456789');
   try{
     const b=_fs.batch(),rr=_fs.collection('rooms').doc(rid);
     b.set(rr,{ownerUid:u.uid,createdAt:_TS(),v:2});
-    b.set(rr.collection('members').doc(u.uid),{role:'owner',email:u.email,joinedAt:_TS()});
+    b.set(rr.collection('members').doc(u.uid),{role:'owner',uid:u.uid,email:u.email,joinedAt:_TS()});
     await b.commit();_saveRoomCfg(rid);
-  }catch(e){toast(_errMsg(e));}
+    return true;
+  }catch(e){toast(_errMsg(e));return false;}
 }
 async function cloudMakeInvite(){
   const u=_auth.currentUser;if(!u||!ROOM_ID)return;
@@ -3927,18 +4036,66 @@ async function cloudMakeInvite(){
     if(el)el.innerHTML='<div style="margin-top:12px;padding:12px;border-radius:12px;background:#EEF2FF;text-align:center"><div style="font-size:12px;color:var(--txt3)">Kode undangan (berlaku 7 hari)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;margin-top:4px">'+code+'</div></div>';
   }catch(e){toast(_errMsg(e));}
 }
+async function cloudPickRoom(roomId){
+  const u=_auth&&_auth.currentUser;if(!u||!roomId)return false;
+  const verified=await _verifyRoomAccess(u,roomId);
+  if(verified){
+    _saveRoomCfg(verified.id);
+    return true;
+  }
+  toast('❌ Akses ke room '+roomId+' ditolak atau room tidak ditemukan');
+  return false;
+}
 async function cloudJoinRoom(inputId){
-  const u=_auth.currentUser;if(!u)return;
-  const code=(document.getElementById(inputId||'cCode')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(code.length<6){toast('⚠️ Masukkan kode undangan');return;}
+  const u=_auth&&_auth.currentUser;if(!u)return {ok:false,error:'Silakan login terlebih dahulu'};
+  const raw=(document.getElementById(inputId||'cCode')?.value||'').trim();
+  const clean=raw.replace(/\s+/g,'');
+  if(clean.length<6){const msg='⚠️ Masukkan kode undangan atau ID room';toast(msg);return {ok:false,error:msg};}
+  const inviteCode=clean.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const looksLikeRoomId=/^r[a-z0-9]{8,}$/i.test(clean);
   try{
-    const s=await _fs.collection('invites').doc(code).get();
-    if(!s.exists){toast(code.length===12&&code[0]==='R'?'❌ Itu ID room, bukan kode undangan. Buka Sinkronisasi di HP pertama → Buat Kode Undangan':'❌ Kode tidak valid');return;}
-    const iv=s.data();
-    if(iv.exp&&iv.exp.toMillis()<Date.now()){toast('❌ Kode sudah kedaluwarsa');return;}
-    await _fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid).set({role:'member',email:u.email,joinCode:code,joinedAt:_TS()});
-    _saveRoomCfg(iv.roomId);
-  }catch(e){toast(_errMsg(e));}
+    if(/^[A-Z0-9]{6,16}$/.test(inviteCode)&&!looksLikeRoomId){
+      try{
+        const s=await _fs.collection('invites').doc(inviteCode).get();
+        if(s.exists){
+          const iv=s.data();
+          if(iv.exp&&iv.exp.toMillis()<Date.now()){
+            const msg='❌ Kode undangan sudah kedaluwarsa';toast(msg);return {ok:false,error:msg};
+          }
+          const memRef=_fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid);
+          let alreadyMember=false;
+          try{const memSnap=await memRef.get();alreadyMember=memSnap.exists;}catch(_){}
+          if(!alreadyMember){
+            await memRef.set({role:'member',uid:u.uid,email:u.email,joinCode:inviteCode,joinedAt:_TS()});
+          }
+          _saveRoomCfg(iv.roomId);
+          return {ok:true,roomId:iv.roomId};
+        }
+      }catch(e){
+        if((e&&e.code||'').includes('permission-denied')){
+          const msg=_errMsg(e);toast(msg);return {ok:false,error:msg};
+        }
+      }
+    }
+    const roomCandidates=[
+      clean,
+      looksLikeRoomId?('R'+clean.slice(1).toLowerCase()):null
+    ].filter((v,i,a)=>v&&!/[\/\\]/.test(v)&&a.indexOf(v)===i);
+    for(const rid of roomCandidates){
+      const verified=await _verifyRoomAccess(u,rid);
+      if(verified){
+        _saveRoomCfg(verified.id);
+        return {ok:true,roomId:verified.id};
+      }
+    }
+    const msg=looksLikeRoomId
+      ?'❌ Room tidak ditemukan atau akun ini belum terdaftar di room tersebut. Gunakan Kode Undangan (8 huruf) dari pemilik room, atau masuk dengan akun yang sudah tergabung.'
+      :'❌ Kode undangan tidak valid atau ID room tidak ditemukan';
+    toast(msg);
+    return {ok:false,error:msg};
+  }catch(e){
+    const msg=_errMsg(e);toast(msg);return {ok:false,error:msg};
+  }
 }
 
 
@@ -3970,11 +4127,34 @@ function _lgStep(step){
   _lgEl('lgAuth').style.display=step==='auth'?'block':'none';_lgEl('lgRoom').style.display=step==='room'?'block':'none';
   _lgEl('lgSub').textContent=step==='room'?'Satu langkah lagi: hubungkan ke room keluarga':'Masuk untuk sinkronisasi data ke semua HP keluarga';
 }
-function showLogin(step,cb){
+function showLogin(step,cb,rooms){
   const el=_lgEl('loginScreen');if(!el)return;
   _lgCb=cb||null;_lgBusy=false;
   const cfg=LS.g('cloudCfg')||{};
-  if(step==='room'){const u=_auth&&_auth.currentUser;_lgEl('lgWho').textContent='Masuk sebagai '+((u&&u.email)||cfg.email||'');_lgErr('','',  'lgRoomErr');_lgStep('room');}
+  if(step==='room'){
+    const u=_auth&&_auth.currentUser;
+    _lgEl('lgWho').textContent='Masuk sebagai '+((u&&u.email)||cfg.email||'');
+    _lgErr('','', 'lgRoomErr');
+    _lgStep('room');
+    const savedEl=_lgEl('lgSavedRooms');
+    if(savedEl){
+      if(Array.isArray(rooms)&&rooms.length){
+        savedEl.innerHTML=_renderSavedRoomButtons(rooms,'lgPickRoom');
+        savedEl.style.display='block';
+      }else{
+        savedEl.innerHTML='';savedEl.style.display='none';
+        if(u&&_fs){
+          _discoverUserRooms(u).then(found=>{
+            const box=_lgEl('lgSavedRooms');
+            if(box&&found.length&&_lgEl('lgRoom').style.display!=='none'){
+              box.innerHTML=_renderSavedRoomButtons(found,'lgPickRoom');
+              box.style.display='block';
+            }
+          }).catch(()=>{});
+        }
+      }
+    }
+  }
   else{_lgStep('auth');lgTab('in');const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;_lgEl('lgPass').value='';}
   el.classList.add('on');
   setTimeout(()=>{try{(step==='room'?_lgEl('lgCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
@@ -4006,15 +4186,28 @@ async function lgSubmit(){
       if(nm){try{await cr.user.updateProfile({displayName:nm});}catch(e){}
         if(!S.config.nama||S.config.nama==='Pengguna'){S.config.nama=nm;LS.s('cfg',S.config);}}
     }else{await _auth.signInWithEmailAndPassword(em,pw);}
-    _lgAfterAuth();
+    await _lgAfterAuth();
   }catch(e){_lgErr(_authMsg(e));}
   finally{_lgBusy=false;b.disabled=false;b.textContent=_lgMode==='up'?'Daftar':'Masuk';}
 }
-function _lgAfterAuth(){
+async function _lgAfterAuth(){
   try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
+  const u=_auth&&_auth.currentUser;
   const cfg=LS.g('cloudCfg');
-  if(cfg&&cfg.roomId){LS.s('cloudCfg',{...cfg,email:_auth.currentUser.email});_startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();renderMore&&_lgRefresh();return;}
-  showLogin('room',_lgCb);
+  if(cfg&&cfg.roomId&&(!cfg.uid||(u&&cfg.uid===u.uid))){
+    LS.s('cloudCfg',{...cfg,uid:u?u.uid:(cfg.uid||''),email:(u&&u.email)||cfg.email||''});
+    _startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();renderMore&&_lgRefresh();return;
+  }
+  if(u){
+    const rooms=await _discoverUserRooms(u);
+    if(rooms.length===1){
+      _saveRoomCfg(rooms[0].id,true);
+      toast('✅ Masuk ke room '+rooms[0].id);
+      hideLogin();_lgRefresh();return;
+    }
+    showLogin('room',_lgCb,rooms);return;
+  }
+  showLogin('room',_lgCb,[]);
 }
 function _lgRefresh(){try{if(typeof renderMore==='function')renderMore();}catch(e){}}
 async function lgForgot(){
@@ -4026,15 +4219,27 @@ async function lgForgot(){
 function lgLocal(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();}
 async function lgCreateRoom(){
   _lgErr('','', 'lgRoomErr');
-  const before=LS.g('cloudCfg');await cloudCreateRoom();
-  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
+  const ok=await cloudCreateRoom();
+  if(ok)hideLogin();
   else _lgErr('Gagal membuat room — coba lagi','', 'lgRoomErr');
+}
+async function lgPickRoom(roomId){
+  _lgErr('','', 'lgRoomErr');
+  const ok=await cloudPickRoom(roomId);
+  if(ok)hideLogin();
+  else _lgErr('Gagal masuk ke room '+roomId,'', 'lgRoomErr');
 }
 async function lgJoinRoom(){
   _lgErr('','', 'lgRoomErr');
-  const before=LS.g('cloudCfg');await cloudJoinRoom('lgCode');
-  const after=LS.g('cloudCfg');if(after&&after.roomId&&(!before||before.roomId!==after.roomId))hideLogin();
-  else _lgErr('Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
+  const btn=_lgEl('lgJoinBtn');
+  if(btn){btn.disabled=true;btn.textContent='Menghubungkan…';}
+  try{
+    const res=await cloudJoinRoom('lgCode');
+    if(res&&res.ok)hideLogin();
+    else _lgErr((res&&res.error)||'Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='Gabung / Masuk Room';}
+  }
 }
 function lgSkipRoom(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();toast('Kamu sudah masuk. Hubungkan room kapan saja di Sinkronisasi.');}
 async function lgSwitchAccount(){try{await _auth.signOut();}catch(e){}showLogin('auth',_lgCb);}
@@ -4043,10 +4248,19 @@ async function _loginGate(cont){
   let done=false;const go=()=>{if(done)return;done=true;cont();};
   try{
     if(!_cfgOk()||localStorage.getItem(_LG_LOCAL)==='1')return go();
-    const cfg=LS.g('cloudCfg')||{};
+    let cfg=LS.g('cloudCfg')||{};
     let user=null;
     if(!await _waitFirebaseReady(3500))return go();            // offline / SDK gagal → jangan blokir
     try{user=await initFirebase();}catch(e){return go();}
+    if(user&&cfg.uid&&cfg.uid!==user.uid){_origLSs('cloudCfg',null);cfg={};}
+    if(user&&!cfg.roomId){
+      const rooms=await _discoverUserRooms(user);
+      if(rooms.length===1){
+        _saveRoomCfg(rooms[0].id,true);
+        return go();
+      }
+      if(rooms.length>1){showLogin('room',go,rooms);return;}
+    }
     const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId});
     if(d==='none')return go();
     showLogin(d,go);
@@ -4059,7 +4273,7 @@ function accountRowTap(){
 }
 
 // ── UI ────────────────────────────────────────────────
-function showCloudSetup(){
+function showCloudSetup(discoveredRooms){
   if(_cfgOk()&&!_auth&&typeof firebase!=='undefined'&&firebase.auth){initFirebase().then(()=>showCloudSetup()).catch(()=>{});}
   const sh=document.getElementById('genSheet'),cfg=LS.g('cloudCfg')||{},u=_auth&&_auth.currentUser;
   const IS='width:100%;padding:11px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;margin-top:8px;box-sizing:border-box';
@@ -4071,12 +4285,13 @@ function showCloudSetup(){
     '<input id="cPass" type="password" autocomplete="current-password" placeholder="Password (min. 6 karakter)" style="'+IS+'">'+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px"><button class="btn btn-g" onclick="cloudLogin(true)">Daftar</button><button class="btn btn-p" onclick="cloudLogin(false)">Masuk</button></div>';
   else if(!cfg.roomId)body=box('#EEF2FF','#C7D2FE','👤 '+esc(u.email))+
+    '<div id="cSavedRooms" style="margin-bottom:10px">'+(Array.isArray(discoveredRooms)&&discoveredRooms.length?_renderSavedRoomButtons(discoveredRooms,'cloudPickRoom'):'')+'</div>'+
     '<button class="btn btn-p" style="width:100%" onclick="cloudCreateRoom()">➕ Buat Room Baru</button>'+
-    '<div style="text-align:center;font-size:12px;color:var(--txt3);margin:14px 0 2px">atau gabung ke room yang sudah ada</div>'+
-    '<input id="cCode" placeholder="KODE UNDANGAN" style="'+IS+';text-transform:uppercase;letter-spacing:2px;text-align:center">'+
-    '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="cloudJoinRoom()">Gabung Room</button>'+
+    '<div style="text-align:center;font-size:12px;color:var(--txt3);margin:14px 0 2px">atau masuk ke room yang sudah ada</div>'+
+    '<input id="cCode" placeholder="Kode Undangan atau ID Room (R...)" autocapitalize="none" autocomplete="off" spellcheck="false" style="'+IS+';letter-spacing:1px;text-align:center">'+
+    '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="cloudJoinRoom()">Gabung / Masuk Room</button>'+
     '<button class="btn" style="width:100%;margin-top:10px;background:#FFF0EB;color:var(--exp)" onclick="cloudSignOut()">Keluar Akun</button>';
-  else body=box('#E0FFF4','var(--inc)','✅ <strong>Sinkronisasi Aktif</strong><br>'+esc(cfg.email||'')+' · Room '+esc(cfg.roomId.slice(0,6))+'…')+
+  else body=box('#E0FFF4','var(--inc)','✅ <strong>Sinkronisasi Aktif</strong><br>'+esc(cfg.email||'')+' · ID Room: <code style="font-weight:700;user-select:all">'+esc(cfg.roomId)+'</code>')+
     '<button class="btn btn-p" style="width:100%" onclick="cloudMakeInvite()">🔗 Buat Kode Undangan</button><div id="inviteOut"></div>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px">'+
     '<button class="btn" onclick="refreshSync()" style="background:#E0F2FE;color:#0369A1">↺ Refresh</button>'+
@@ -4085,6 +4300,12 @@ function showCloudSetup(){
     '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="closeSheet(\'ovGen\');showFirebaseDataChecker()">🔍 Cek Data Cloud</button>';
   sh.innerHTML='<div class="sheet-handle"></div><div class="cloud-setup-card"><div class="csc-title">☁️ Sinkronisasi Multi-HP</div><div class="csc-sub">Firestore · data tersinkron real-time & tetap bisa dipakai offline.</div></div>'+body;
   openSheet('ovGen');
+  if(u&&!cfg.roomId&&!Array.isArray(discoveredRooms)&&_fs){
+    _discoverUserRooms(u).then(rooms=>{
+      const el=document.getElementById('cSavedRooms');
+      if(el&&rooms.length)el.innerHTML=_renderSavedRoomButtons(rooms,'cloudPickRoom');
+    }).catch(()=>{});
+  }
 }
 async function showFirebaseDataChecker(){
   const sh=document.getElementById('genSheet');

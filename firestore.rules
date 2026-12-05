@@ -17,7 +17,8 @@ service cloud.firestore {
 
     // Room
     match /rooms/{rid} {
-      allow read: if isMember(rid);
+      allow read: if isMember(rid)
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow create: if signedIn() && isValidId(rid)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.keys().hasAll(['ownerUid', 'v'])
@@ -43,7 +44,17 @@ service cloud.firestore {
         );
         allow delete: if (isOwner(rid) && uid != request.auth.uid)
           || (signedIn() && request.auth.uid == uid && !isOwner(rid));
-        allow update: if false;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && (
+            resource.data.role == 'owner'
+            || (
+              request.resource.data.joinCode is string
+              && request.resource.data.joinCode.matches('^[A-Z0-9]{6,16}$')
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.roomId == rid
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.exp > request.time
+            )
+          );
       }
 
       // Perangkat push notification: hanya pemilik device uid (atau owner untuk bersih-bersih)
@@ -105,6 +116,19 @@ service cloud.firestore {
         && request.resource.data.exp > request.time;
       allow update: if false;
       allow delete: if isOwner(resource.data.roomId);
+    }
+
+    // Profil user untuk mengingat room yang sudah dibuat/diikuti saat login ulang
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Pencarian room milik member saat login ulang di perangkat baru
+    match /{path=**}/members/{uid} {
+      allow read: if signedIn() && (
+        (resource.data.uid is string && resource.data.uid == request.auth.uid)
+        || (request.auth.token.email is string && resource.data.email == request.auth.token.email)
+      );
     }
 
     // Default deny
