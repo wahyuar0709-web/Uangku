@@ -111,6 +111,7 @@
   }
 
   const AKUN_STOP = new Set(['bank', 'kas', 'akun', 'dompet', 'rekening', 'saldo', 'wallet', 'e']);
+  const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function pickAkun(low, akuns) {
     const list = akuns || [];
     let used = null;
@@ -118,7 +119,7 @@
       const n = String(a.nama || '').toLowerCase();
       if (!n) continue;
       const toks = n.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !AKUN_STOP.has(w));
-      const hitTok = toks.find((w) => new RegExp('\\b' + w + '\\b').test(low));
+      const hitTok = toks.find((w) => new RegExp('\\b' + escRe(w) + '\\b').test(low));
       if (low.includes(n) || hitTok) return { id: a.id, token: hitTok || n };
     }
     if (/\b(tunai|cash|kontan)\b/.test(low)) {
@@ -155,9 +156,9 @@
     // keterangan: buang barisan angka, mata uang, kata pengisi, dan frasa akun
     let rest = toks.filter((_, idx) => !(best && idx >= best.i && idx < best.j));
     if (ak && ak.token) {
-      const t = ak.token;
-      const s = rest.join(' ').replace(new RegExp('\\b(pakai|pake|dengan|dari|lewat|via|menggunakan|ke)\\s+(bank\\s+)?' + t + '\\b', 'g'), ' ')
-        .replace(new RegExp('\\b' + t + '\\b', 'g'), ' ');
+      const tEsc = escRe(ak.token);
+      const s = rest.join(' ').replace(new RegExp('\\b(pakai|pake|dengan|dari|lewat|via|menggunakan|ke)\\s+(bank\\s+)?' + tEsc + '(?:\\b|(?=\\s|$))', 'g'), ' ')
+        .replace(new RegExp('(?:^|\\s)' + tEsc + '(?:\\b|(?=\\s|$))', 'g'), ' ');
       rest = s.split(/\s+/).filter(Boolean);
     }
     rest = rest.filter((w) => !FILLER.has(w) && !['pakai', 'pake', 'dengan', 'dari', 'lewat', 'via', 'untuk'].includes(w) || false);
