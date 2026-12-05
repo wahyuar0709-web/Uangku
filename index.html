@@ -138,28 +138,61 @@ function _loadLib(name){
 }
 // window.firebase akan di-set oleh SDK saat load
 
-// FIX v65: EMERGENCY TIMEOUT dipercepat 8s→4s + trigger dari window.load
-function _forceHideLoading(){
+// FIX v99: Jangan tutup #loading saat _loginGate / bootCloud masih aktif memeriksa sesi;
+// pastikan fallback darurat selalu menampilkan UI (bukan layar kosong gelap).
+function _isAnyPrimaryScreenVisible(){
+  var ob=document.getElementById('onboard');
+  var sp=document.getElementById('splash');
+  var lg=document.getElementById('loginScreen');
+  var hb=document.getElementById('homeBody');
+  return !!(
+    (ob && ob.style.display==='flex') ||
+    (sp && sp.style.display==='flex') ||
+    (lg && lg.classList.contains('on')) ||
+    (hb && hb.innerHTML.trim().length>0)
+  );
+}
+function _forceHideLoading(isEmergency){
   try{
     var el = document.getElementById('loading');
+    var pending = !!(window.__loginGatePending || window.__cloudBootPending);
+    if(!isEmergency && pending && !_isAnyPrimaryScreenVisible()){
+      return; // Tunggu _loginGate / bootCloud selesai atau emergency timeout
+    }
     if(el && el.style.display !== 'none'){
       el.style.display = 'none';
-      console.warn('[UangKuPro] Loading dipaksa tutup');
-      if(typeof _showSplashOrApp === 'function') _showSplashOrApp();
-      else if(typeof showMain === 'function') showMain();
+      console.warn('[UangKuPro] Loading dipaksa tutup' + (isEmergency ? ' (darurat)' : ''));
+    }
+    if(isEmergency){
+      window.__loginGatePending = false;
+      window.__cloudBootPending = false;
+      document.documentElement.classList.remove('dk-pre');
+    }
+    if(!_isAnyPrimaryScreenVisible()){
+      if(!window.__splashShownRef && typeof _showSplashOrApp === 'function'){
+        _showSplashOrApp();
+      } else if(typeof startSplash === 'function'){
+        startSplash();
+      } else if(typeof showMain === 'function'){
+        showMain();
+      }
+      if(!_isAnyPrimaryScreenVisible() && typeof showMain === 'function'){
+        showMain();
+      }
     }
   }catch(e){ console.error('[UangKuPro] Force hide error:', e); }
 }
 window.__emergencyTimeout = setTimeout(function(){
-  _forceHideLoading();
-}, 4000); // FIX: dipercepat dari 8000 → 4000ms
+  _forceHideLoading(true);
+}, 5000);
 
-// FIX v65: Trigger dari window load event — jangan tunggu timeout jika semua sudah siap
 window.addEventListener('load', function(){
-  clearTimeout(window.__emergencyTimeout);
-  // Beri jeda 300ms agar boot() sempat berjalan dulu
+  // Beri jeda 300ms agar boot() sempat berjalan dulu; jangan batalkan __emergencyTimeout bila gerbang masih berjalan
   setTimeout(function(){
-    _forceHideLoading();
+    if(!window.__loginGatePending && !window.__cloudBootPending){
+      clearTimeout(window.__emergencyTimeout);
+      _forceHideLoading(false);
+    }
   }, 300);
 });
 </script>
@@ -3770,10 +3803,18 @@ async function initFirebase(){
   if(!_fs){
     if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);
     _auth=firebase.auth();_fs=firebase.firestore();
-    if(!_persistTried){_persistTried=true;try{await _fs.enablePersistence({synchronizeTabs:true});}catch(e){console.warn('[Sync] persistence nonaktif:',e.code);}}
+    if(!_persistTried){
+      _persistTried=true;
+      try{
+        await Promise.race([
+          _fs.enablePersistence({synchronizeTabs:true}),
+          new Promise(r=>setTimeout(r,1500))
+        ]);
+      }catch(e){console.warn('[Sync] persistence nonaktif:',e.code);}
+    }
   }
   DB=_fs;
-  await new Promise(res=>{const t=setTimeout(res,8000);const u=_auth.onAuthStateChanged(()=>{clearTimeout(t);u();res();});});
+  await new Promise(res=>{const t=setTimeout(res,3000);const u=_auth.onAuthStateChanged(()=>{clearTimeout(t);u();res();});});
   return _auth.currentUser;
 }
 
@@ -4308,25 +4349,32 @@ function lgSkipRoom(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLog
 async function lgSwitchAccount(){try{await _auth.signOut();}catch(e){}showLogin('auth',_lgCb);}
 // Gerbang saat aplikasi dibuka: tunda splash/onboarding sampai keputusan login selesai.
 async function _loginGate(cont){
-  let done=false;const go=()=>{if(done)return;done=true;cont();};
+  let done=false;
+  let gateWatchdog=null;
+  const go=()=>{if(done)return;done=true;if(gateWatchdog)clearTimeout(gateWatchdog);cont();};
   try{
     if(!_cfgOk()||localStorage.getItem(_LG_LOCAL)==='1')return go();
+    gateWatchdog=setTimeout(()=>{console.warn('[Login] gate timeout, lanjut lokal');go();},4200);
     let cfg=LS.g('cloudCfg')||{};
     let user=null;
-    if(!await _waitFirebaseReady(3500))return go();            // offline / SDK gagal → jangan blokir
+    if(!await _waitFirebaseReady(2500))return go();            // offline / SDK gagal → jangan blokir
     try{user=await initFirebase();}catch(e){return go();}
+    if(done)return;
     if(user&&cfg.uid&&cfg.uid!==user.uid){_origLSs('cloudCfg',null);cfg={};}
     if(user&&!cfg.roomId){
       const rooms=await _discoverUserRooms(user);
+      if(done)return;
       if(rooms.length===1){
         _saveRoomCfg(rooms[0].id,true);
         return go();
       }
-      if(rooms.length>1){showLogin('room',go,rooms);return;}
+      if(rooms.length>1){if(gateWatchdog)clearTimeout(gateWatchdog);done=true;showLogin('room',cont,rooms);return;}
     }
     const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId});
     if(d==='none')return go();
-    showLogin(d,go);
+    if(gateWatchdog)clearTimeout(gateWatchdog);
+    done=true;
+    showLogin(d,cont);
   }catch(e){console.warn('[Login] gate:',e);go();}
 }
 // Baris "Akun" di menu Lainnya
@@ -4592,7 +4640,8 @@ function lsInit(){
   {id:39,nama:'Investasi Rutin',      tipe:'tabungan',   ico:'📈'},
   {id:40,nama:'Lainnya',              tipe:'tabungan',   ico:'💰'}
 ]);
-  LS.d('budget',[]);LS.d('budgetHistory',{});LS.d('tabungan',[]);LS.d('cfg',{pin:'',password:'',dark:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'true':'false',nama:'Pengguna'}); // v86: pengguna baru mengikuti tema sistemLS.d('nid',60);
+  LS.d('budget',[]);LS.d('budgetHistory',{});LS.d('tabungan',[]);LS.d('cfg',{pin:'',password:'',dark:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'true':'false',nama:'Pengguna'}); // v86: pengguna baru mengikuti tema sistem
+  LS.d('nid',60);
   LS.d('anggota',[{id:1,nama:'Ayah',emoji:'👨',warna:'#5B4FE8'},{id:2,nama:'Ibu',emoji:'👩',warna:'#E91E8C'},{id:3,nama:'Anak',emoji:'🧒',warna:'#00B87A'}]);
   LS.d('hutang',[]);
   LS.d('belanja',[]);
@@ -4698,16 +4747,19 @@ function boot(){
     // Max tunggu 3 detik, setelah itu tetap lanjut
     const hasCfg=!!(LS.g('cloudCfg')?.apiKey);
     if(hasCfg){
+      window.__cloudBootPending=true;
       bootCloud()
         .catch(e=>console.warn('[Cloud] Boot error:',e))
-        .finally(()=>_showSplashOrApp());
+        .finally(()=>{window.__cloudBootPending=false;_showSplashOrApp();});
       // Fallback: jika boot cloud >3 detik, tetap tampilkan app
-      setTimeout(()=>_showSplashOrApp(), 3000);
+      setTimeout(()=>{window.__cloudBootPending=false;_showSplashOrApp();}, 3000);
     } else {
       _showSplashOrApp();
     }
   }catch(e){
     console.error('Boot error:',e);
+    window.__cloudBootPending=false;
+    document.documentElement.classList.remove('dk-pre');
     _showSplashOrApp();
   }
 }
@@ -4716,17 +4768,28 @@ let _splashShown=false;
 function _showSplashOrApp(){
   if(_splashShown)return; // hanya jalankan sekali
   _splashShown=true;
-  // Batalkan emergency timeout karena app sudah berhasil load
-  if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
+  window.__splashShownRef=true;
+  document.documentElement.classList.remove('dk-pre');
   const loadEl=document.getElementById('loading');
-  if(loadEl)loadEl.style.display='none';
   const _cont=()=>{
+    window.__loginGatePending=false;
+    if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
+    if(loadEl)loadEl.style.display='none';
     const seen=LS.g('onb_seen');
     if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
     else startSplash();
   };
-  if(loadEl)loadEl.style.display='';   // tampilkan lagi selama gerbang login memeriksa sesi
-  _loginGate(()=>{if(loadEl)loadEl.style.display='none';_cont();});
+  const needsGate=_cfgOk()&&localStorage.getItem(_LG_LOCAL)!=='1';
+  if(needsGate){
+    window.__loginGatePending=true;
+    if(loadEl)loadEl.style.display=''; // tetap tampilkan #loading selama gerbang login memeriksa sesi
+    _loginGate(_cont);
+  }else{
+    window.__loginGatePending=false;
+    if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
+    if(loadEl)loadEl.style.display='none';
+    _cont();
+  }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -6036,8 +6099,10 @@ async function tryPw(){
 }
 function togglePwEye(){const i=document.getElementById('pwIn');i.type=i.type==='password'?'text':'password';}
 function showMain(){
+  document.documentElement.classList.remove('dk-pre');
   const sp=document.getElementById('splash');if(sp)sp.style.display='none';
   const ld=document.getElementById('loading');if(ld)ld.style.display='none';
+  const ob=document.getElementById('onboard');if(ob)ob.style.display='none';
   // FIX #9: Dukung tab awal dari shortcut PWA (?tab=...)
   if(window._initTab){const t=window._initTab;window._initTab=null;curTab=t;renderAll();}
   else renderAll();
