@@ -3379,9 +3379,20 @@ window.onunhandledrejection=function(e){
       <button class="tt-btn" id="btnM" onclick="setType('pindah')">⇄ Pindah Akun</button>
     </div>
 
-    <!-- Ke akun tujuan (pindah saja) -->
+    <!-- Mode nabung (tabung saja) -->
+    <div id="tabungModeRow" style="display:none" class="fld">
+      <label>Simpan Tabungan Di Mana?</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+        <button type="button" class="tt-btn tt-t" id="tmDalam" onclick="setTabungMode('dalam')" style="padding:9px 6px;font-size:11px;line-height:1.25">🏦 Di Dalam Akun</button>
+        <button type="button" class="tt-btn" id="tmPindah" onclick="setTabungMode('pindah')" style="padding:9px 6px;font-size:11px;line-height:1.25">🔁 Pindah ke ATM</button>
+        <button type="button" class="tt-btn" id="tmKeluar" onclick="setTabungMode('keluar')" style="padding:9px 6px;font-size:11px;line-height:1.25">🐷 Ke Luar App</button>
+      </div>
+      <div id="tabungModeHint" style="font-size:11px;color:var(--txt3);margin-top:5px;line-height:1.4">💡 Uang tetap tersimpan di dalam rekening/ATM ini (saldo akun tidak berkurang).</div>
+    </div>
+
+    <!-- Ke akun tujuan (pindah / nabung pindah) -->
     <div id="mutasiToRow" style="display:none" class="fld">
-      <label>Ke Akun Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Misal: tarik tunai BCA → pilih Kas Tunai</span></label>
+      <label id="mutasiToLbl">Ke Akun Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Misal: tarik tunai BCA → pilih Kas Tunai</span></label>
       <select id="fAkunTo"></select>
     </div>
 
@@ -6456,11 +6467,21 @@ function hitungSaldoEfektif(akunId){
   const akun=S.akun.find(a=>_sameId(a.id,akunId));
   if(!akun){ _saldoCache[key]=0; return 0; }
   const saldoAwal=+akun.saldo||0;
-  const txAkun=S.txs.filter(t=>_sameId(t.akun,akunId));
   let masukA=0,keluarA=0;
-  txAkun.forEach(t=>{
-    if(t.tipe==='pemasukan')masukA+=+t.jumlah||0;
-    else if(t.tipe==='pengeluaran')keluarA+=+t.jumlah||0;
+  S.txs.forEach(t=>{
+    const amt=+t.jumlah||0;
+    if(_sameId(t.akun,akunId)){
+      if(t.tipe==='pemasukan')masukA+=amt;
+      else if(t.tipe==='pengeluaran'){
+        // Nabung 'dalam' tetap tersimpan di dalam akun/ATM ini, tidak mengurangi saldo rekening
+        if(t.subTipe==='tabungan'&&t.tabungMode==='dalam')return;
+        keluarA+=amt;
+      }
+    }
+    // Nabung 'pindah' memindahkan dana ke akun tabungan tujuan (t.akunTo)
+    if(t.subTipe==='tabungan'&&t.tabungMode==='pindah'&&t.akunTo&&_sameId(t.akunTo,akunId)){
+      masukA+=amt;
+    }
   });
   const result=saldoAwal+masukA-keluarA;
   _saldoCache[key]=result;
@@ -6468,6 +6489,54 @@ function hitungSaldoEfektif(akunId){
 }
 function totalSaldoEfektif(){
   return S.akun.reduce((s,a)=>s+hitungSaldoEfektif(a.id),0);
+}
+function hitungTabunganDiAkun(akunId){
+  return S.txs.reduce((s,t)=>{
+    if(t.subTipe!=='tabungan')return s;
+    const amt=+t.jumlah||0;
+    if(t.tabungMode==='dalam'&&_sameId(t.akun,akunId))return s+amt;
+    if(t.tabungMode==='pindah'&&t.akunTo&&_sameId(t.akunTo,akunId))return s+amt;
+    return s;
+  },0);
+}
+function hitungLegacyTabunganAkun(akunId){
+  return S.txs.reduce((s,t)=>{
+    if(t.subTipe==='tabungan'&&!t.tabungMode&&_sameId(t.akun,akunId))return s+(+t.jumlah||0);
+    return s;
+  },0);
+}
+function totalTabunganAkumulasi(){
+  const txByGoal={};
+  let txTabAll=0;
+  S.txs.forEach(t=>{
+    if(t.subTipe!=='tabungan')return;
+    const amt=+t.jumlah||0;
+    txTabAll+=amt;
+    if(t.goalId){const gk=String(t.goalId);txByGoal[gk]=(txByGoal[gk]||0)+amt;}
+  });
+  const manualGoalBase=(S.tabungan||[]).reduce((s,g)=>{
+    const linked=txByGoal[String(g.id)]||0;
+    return s+Math.max(0,(+g.saldo||0)-linked);
+  },0);
+  return txTabAll+manualGoalBase;
+}
+function _convertLegacyTabungToDalam(akunId,returnView){
+  let n=0,tot=0;
+  const nowIso=new Date().toISOString();
+  S.txs.forEach(t=>{
+    if(t.subTipe==='tabungan'&&!t.tabungMode&&_sameId(t.akun,akunId)){
+      t.tabungMode='dalam';
+      t.updatedAt=nowIso;
+      n++;tot+=(+t.jumlah||0);
+    }
+  });
+  if(!n){toast('Tidak ada transaksi tabungan lama di akun ini');return;}
+  LS.s('txs',S.txs);
+  _clearSaldoCache();
+  renderAll();
+  if(returnView==='akun')showAkun();
+  if(syncEnabled&&DB&&ROOM_ID)cloudPushWithCallback('fixTabungAkun',()=>{});
+  toast('✅ '+n+' tabungan ('+rps(tot)+') dipulihkan ke dalam saldo '+an(akunId));
 }
 
 const KAT_ICO={1:'\uD83D\uDCB0',2:'\uD83D\uDCBB',3:'\uD83C\uDFAA',4:'\uD83D\uDCC8',5:'\uD83C\uDF81',6:'\uD83C\uDF5C',7:'\uD83D\uDE97',8:'\uD83D\uDECD',9:'\uD83D\uDCA1',10:'\uD83D\uDC8A',11:'\uD83C\uDFAE',12:'\uD83D\uDCDA',13:'\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67',14:'\uD83C\uDFE6',15:'\uD83C\uDFAF',16:'\uD83D\uDCE6'};
@@ -6545,10 +6614,14 @@ function updHdr(){
   const mn=txMonth(cur.m,cur.y);
   const ms=calcS(mn);
   const pLbl=getStartDay()>1?'siklus ini':'bulan ini';
+  const pLblCap=getStartDay()>1?'Siklus ini':'Bulan ini';
+  const totalTabAll=totalTabunganAkumulasi();
   const hS=document.getElementById('hSaldo');if(hS)hS.textContent=rp(totalSaldo);
   const hI=document.getElementById('hInc');if(hI)hI.textContent=rps(ms.inc);
   const hE=document.getElementById('hExp');if(hE)hE.textContent=rps(ms.exp);
   const hT=document.getElementById('hTab');if(hT)hT.textContent=rps(ms.tab||0);
+  const hTS=document.getElementById('hTabSub');
+  if(hTS)hTS.textContent=totalTabAll>(ms.tab||0)?(pLblCap+' · Total '+rps(totalTabAll)):pLblCap;
   const hSS=document.getElementById('hSaldoSub');if(hSS)hSS.textContent='Saldo bersih '+pLbl+': '+rp(ms.net);
 }
 
@@ -6860,7 +6933,7 @@ function renderHome(){
       <div class="bal-row" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px">
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="10" x2="6" y2="2"/><polyline points="2,5 6,1 10,5"/></svg></span>Masuk</div><div class="bsv bsi" id="hInc">${rps(ms.inc)}</div><div class="bal-s-sublbl">${pLblCap}</div></div>
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="2" x2="6" y2="10"/><polyline points="10,7 6,11 2,7"/></svg></span>Keluar</div><div class="bsv bse" id="hExp">${rps(ms.exp)}</div><div class="bal-s-sublbl">${pLblCap}</div></div>
-        <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><circle cx="6" cy="6" r="4"/><line x1="6" y1="4" x2="6" y2="6"/><line x1="6" y1="6" x2="8" y2="7"/></svg></span>Nabung</div><div class="bsv" style="color:#D4BFFF" id="hTab">${rps(ms.tab||0)}</div><div class="bal-s-sublbl">${pLblCap}</div></div>
+        <div class="bal-s" onclick="goTab('tab')" style="cursor:pointer"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><circle cx="6" cy="6" r="4"/><line x1="6" y1="4" x2="6" y2="6"/><line x1="6" y1="6" x2="8" y2="7"/></svg></span>Nabung</div><div class="bsv" style="color:#D4BFFF" id="hTab">${rps(ms.tab||0)}</div><div class="bal-s-sublbl" id="hTabSub">${(()=>{const _tt=totalTabunganAkumulasi();return _tt>(ms.tab||0)?`${pLblCap} · Total ${rps(_tt)}`:pLblCap;})()}</div></div>
       </div>
     </div>
   </div>`;
@@ -6923,9 +6996,11 @@ function renderHome(){
   // ── AKUN KEUANGAN ──
   if(S.akun.length){
     h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bank"/></svg>Akun Keuangan</span></div><button class="sec-see-all" onclick="showAkun()">Lihat semua</button></div>`;
-    S.akun.slice(0,3).forEach(a=>{
+    S.akun.slice(0,5).forEach(a=>{
       const rs=hitungSaldoEfektif(a.id);
-      h+=`<div class="akun-card" onclick="showAkun(${_jsArg(a.id)})" style="cursor:pointer;-webkit-tap-highlight-color:transparent">${ai(a.tipe,a.id)}<div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div><div style="font-size:16px;color:var(--txt3)">›</div></div></div>`;
+      const tabDalam=hitungTabunganDiAkun(a.id);
+      const tabLegacy=hitungLegacyTabunganAkun(a.id);
+      h+=`<div class="akun-card" onclick="showAkun(${_jsArg(a.id)})" style="cursor:pointer;-webkit-tap-highlight-color:transparent;flex-wrap:wrap">${ai(a.tipe,a.id)}<div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe}${tabDalam>0?` · 🎯 Tabungan ${rps(tabDalam)}`:''}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div><div style="font-size:16px;color:var(--txt3)">›</div></div>${tabLegacy>0?`<div style="flex-basis:100%;margin-top:4px;padding:7px 10px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:11px;font-weight:700;color:var(--gold2)">⚠️ ${rps(tabLegacy)} tabungan lama memotong saldo</span><button type="button" onclick="event.stopPropagation();_convertLegacyTabungToDalam(${_jsArg(a.id)})" style="background:var(--p);color:#fff;border:none;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit">Pulihkan ke ATM</button></div>`:''}</div>`;
     });
   }
 
@@ -7196,16 +7271,19 @@ function getBankLogo(namaAkun){
 function txRow(t,grp){
   const inc=t.tipe==='pemasukan';
   const isTab=t.subTipe==='tabungan';
+  const isTabDalam=isTab&&t.tabungMode==='dalam';
+  const isTabPindah=isTab&&t.tabungMode==='pindah'&&t.akunTo;
   const isPindah=t.subTipe==='pindah'||t.subTipe==='mutasi';
   const tileClr=isTab?'tic-tab':isPindah?'tic-mut':(inc?'tic-i':'tic-e');
   const bdgClr=isTab?'bt':isPindah?'bm':(inc?'bi':'be');
-  const bdgLabel=isTab?'Nabung':isPindah?(inc?'Masuk':'Pindah'):(inc?'Masuk':'Keluar');
+  const bdgLabel=isTabDalam?'Nabung (Akun)':isTabPindah?'Nabung → ATM':isTab?'Nabung':isPindah?(inc?'Masuk':'Pindah'):(inc?'Masuk':'Keluar');
   const amtClr=isTab?'at':isPindah?'am':(inc?'ai':'ae');
-  const amtPfx=inc?'+':'-';
+  const amtPfx=isTabDalam?'':isTabPindah?'⇄ ':inc?'+':'-';
+  const akunLbl=isTabPindah?(an(t.akun)+' → '+an(t.akunTo)):an(t.akun);
   const goalTag=t.goalId?'<div class="tx-dot"></div><span style="color:var(--p);font-weight:700">Goal</span>':'';
   const fotoTag=t.fotoUrl?('<img class="fthu" src="'+esc(t.fotoUrl)+'" onclick="openLb(\''+esc(t.fotoUrl)+'\');event.stopPropagation()" alt="">'):'';
   // Bank logo or category emoji
-  const akunObj=S.akun.find(x=>_sameId(x.id,t.akun));
+  const akunObj=S.akun.find(x=>_sameId(x.id,isTabPindah?t.akunTo:t.akun));
   const bankLogo=getBankLogo(akunObj?.nama||'');
   const icoHtml=bankLogo
     ?`<div class="tico" style="overflow:hidden;padding:0">${bankLogo}</div>`
@@ -7216,12 +7294,12 @@ function txRow(t,grp){
     +'<div class="tx-inf"><div class="tx-n">'+esc(t.desk||'(tanpa deskripsi)')+recBadge+'</div>'
     +'<div class="tx-sub"><span class="bdg '+bdgClr+'">'+bdgLabel+'</span>'
     +'<div class="tx-dot"></div><span>'+esc(kn(t.kat))+'</span>'
-    +(grp?'':'<div class="tx-dot"></div><span>'+esc(an(t.akun))+'</span>')+goalTag
+    +(grp?'':'<div class="tx-dot"></div><span>'+esc(akunLbl)+'</span>')+goalTag
     +'</div>'
     +(t.tags&&t.tags.length?'<div class="tx-tag-row">'+t.tags.map(tg=>`<span class="tx-tag">#${esc(tg)}</span>`).join('')+'</div>':'')
     +'</div>'
     +fotoTag
-    +'<div><div class="tx-amt '+amtClr+'">'+amtPfx+rp(t.jumlah)+'</div>'+(grp?'<div class="tx-d tx-acc">'+esc(an(t.akun))+'</div>':'<div class="tx-d">'+fmtTgl(t.tgl)+'</div>')+'</div>'
+    +'<div><div class="tx-amt '+amtClr+'">'+amtPfx+rp(t.jumlah)+'</div>'+(grp?'<div class="tx-d tx-acc">'+esc(akunLbl)+'</div>':'<div class="tx-d">'+fmtTgl(t.tgl)+'</div>')+'</div>'
     +'</div>';
 }
 function openTxDetail(id){
@@ -7229,16 +7307,20 @@ function openTxDetail(id){
   const sh=document.getElementById('genSheet');
   const inc=t.tipe==='pemasukan';
   const isTab=t.subTipe==='tabungan';
+  const isTabDalam=isTab&&t.tabungMode==='dalam';
+  const isTabPindah=isTab&&t.tabungMode==='pindah'&&t.akunTo;
   const isPindah=t.subTipe==='pindah'||t.subTipe==='mutasi';
-  const jenis=isTab?'Nabung':isPindah?'Pindah Akun':(inc?'Uang Masuk':'Uang Keluar');
+  const jenis=isTabDalam?'Nabung di Akun':isTabPindah?'Nabung Pindah ATM':isTab?'Nabung (Keluar App)':isPindah?'Pindah Akun':(inc?'Uang Masuk':'Uang Keluar');
   const warna=isTab?'var(--p)':isPindah?'var(--gold)':(inc?'var(--inc)':'var(--exp)');
   const linked=isPindah&&t.linkedId?S.txs.find(x=>_sameId(x.id,t.linkedId)):null;
   const goalObj=t.goalId?S.tabungan.find(g=>_sameId(g.id,t.goalId)):null;
   let rows='';
   rows+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
   rows+='<div style="background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Kategori</div><div style="font-size:13px;font-weight:600;margin-top:3px">'+ki(t.kat)+' '+esc(kn(t.kat))+'</div></div>';
-  rows+='<div style="background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Akun</div><div style="font-size:13px;font-weight:600;margin-top:3px">'+esc(an(t.akun))+'</div></div>';
+  rows+='<div style="background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">'+(isTabPindah?'Dari Akun':'Akun')+'</div><div style="font-size:13px;font-weight:600;margin-top:3px">'+esc(an(t.akun))+'</div></div>';
   if(linked)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Ke Akun</div><div style="font-size:13px;font-weight:600;margin-top:3px">&#x2192; '+esc(an(linked.akun))+'</div></div>';
+  if(isTabPindah)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Simpan di Akun Tujuan</div><div style="font-size:13px;font-weight:600;margin-top:3px">&#x2192; '+esc(an(t.akunTo))+'</div></div>';
+  if(isTab)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Lokasi Tabungan</div><div style="font-size:13px;font-weight:600;margin-top:3px">'+(isTabDalam?'🏦 Tersimpan di dalam akun '+esc(an(t.akun))+' (saldo akun tetap)':isTabPindah?'🔁 Dipindahkan ke rekening '+esc(an(t.akunTo)):'🐷 Disimpan di luar akun (saldo '+esc(an(t.akun))+' dikurangi)')+'</div></div>';
   if(goalObj)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Goal Tabungan</div><div style="font-size:13px;font-weight:600;margin-top:3px">&#x1F3AF; '+esc(goalObj.nama)+'</div></div>';
   if(t.note)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase">Catatan</div><div style="font-size:13px;margin-top:3px">'+esc(t.note)+'</div></div>';
   if(t.tags&&t.tags.length)rows+='<div style="grid-column:1/-1;background:var(--surf);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--txt3);font-weight:700;text-transform:uppercase;margin-bottom:6px">🏷️ Tag</div><div style="display:flex;flex-wrap:wrap;gap:5px">'+t.tags.map(tg=>`<span style="padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;background:rgba(49,88,212,.12);color:var(--p);border:1px solid rgba(49,88,212,.2)">#${esc(tg)}</span>`).join('')+'</div></div>';
@@ -7253,11 +7335,11 @@ function openTxDetail(id){
     +'</div></div>'
     +'<div style="background:var(--surf2);border-radius:16px;padding:16px">'
     +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">'
-    +(()=>{const aD=S.akun.find(x=>_sameId(x.id,t.akun));const bL=getBankLogo(aD?.nama||'');return bL?`<div style="width:46px;height:46px;border-radius:14px;overflow:hidden;flex-shrink:0">${bL}</div>`:`<div style="width:46px;height:46px;border-radius:14px;background:${warna}22;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${ki(t.kat)}</div>`;})()
+    +(()=>{const aD=S.akun.find(x=>_sameId(x.id,isTabPindah?t.akunTo:t.akun));const bL=getBankLogo(aD?.nama||'');return bL?`<div style="width:46px;height:46px;border-radius:14px;overflow:hidden;flex-shrink:0">${bL}</div>`:`<div style="width:46px;height:46px;border-radius:14px;background:${warna}22;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${ki(t.kat)}</div>`;})()
     +'<div><div style="font-size:15px;font-weight:700;color:var(--txt)">'+esc(t.desk||'(tanpa deskripsi)')+'</div>'
     +'<div style="font-size:12px;color:'+warna+';font-weight:600;margin-top:2px">'+jenis+'</div></div>'
     +'<div style="margin-left:auto;text-align:right">'
-    +'<div style="font-size:18px;font-weight:800;color:'+warna+'">'+(inc&&!isPindah||isTab?'+':'-')+rp(t.jumlah)+'</div>'
+    +'<div style="font-size:18px;font-weight:800;color:'+warna+'">'+(inc&&!isPindah?'+':isTabDalam?'':isTabPindah?'⇄ ':isTab?'-':'-')+rp(t.jumlah)+'</div>'
     +'<div style="font-size:12px;color:var(--txt3)">'+t.tgl+'</div></div></div>'
     +rows
     +'</div>';
@@ -9050,30 +9132,59 @@ function renderChartMingguan(){
 // ── TABUNGAN / GOALS ──
 // FIX #5: Kategori tabungan bisa dipilih (SOS, Rumah, Liburan, dll)
 function renderTab(){
-  const total=S.tabungan.reduce((a,b)=>a+(+b.saldo||0),0);
+  const totalGoal=S.tabungan.reduce((a,b)=>a+(+b.saldo||0),0);
+  const totalAkum=totalTabunganAkumulasi();
+  const total=totalAkum;
   const target=S.tabungan.reduce((a,b)=>a+(+b.target||0),0);
-  const pctTotal=target>0?Math.min(100,Math.round((total/target)*100)):0;
+  const pctTotal=target>0?Math.min(100,Math.round((totalGoal/target)*100)):0;
+  const curCy=getCurrentCycleMY();
+  const curTabMonth=calcS(txMonth(curCy.m,curCy.y)).tab||0;
+  const prevTabAll=Math.max(0,totalAkum-curTabMonth);
   const TIPE_ICO={darurat:'&#x1F3E5;',rumah:'&#x1F3E0;',pendidikan:'&#x1F4DA;',pensiun:'&#x1F474;',liburan:'&#x2708;&#xFE0F;',kendaraan:'&#x1F697;',pernikahan:'&#x1F48D;',sos:'&#x1F198;',lainnya:'&#x1F3AF;'};
   const TIPE_CLR={darurat:'#F0455A',rumah:'#5B4FE8',pendidikan:'#00B87A',pensiun:'#9B59B6',liburan:'#3498DB',kendaraan:'#F5A623',pernikahan:'#E91E8C',sos:'#E74C3C',lainnya:'#6B6D88'};
 
   let h=`<div class="hdr" style="padding-bottom:32px">
     <div class="hdr-bubble1"></div><div class="hdr-bubble2"></div>
     <div class="htop">
-      <div class="htitle"><div class="hico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-goal"/></svg></div><div><span class="hname">Goals & Tabungan</span><div style="font-size:12px;opacity:.55;font-weight:600">Wujudkan impian keluarga</div></div></div>
+      <div class="htitle"><div class="hico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-goal"/></svg></div><div><span class="hname">Goals & Tabungan</span><div style="font-size:12px;opacity:.55;font-weight:600">Akumulasi lintas bulan</div></div></div>
       <div style="display:flex;gap:6px">
         <button class="hbtn" onclick="openAddGoal()" title="Tambah Goal">＋</button>
-        <button class="hbtn" onclick="openAddTabunganTx()" title="Setor Tabungan">💰</button>
+        <button class="hbtn" onclick="openAddWithType('tabung')" title="Setor Tabungan">💰</button>
       </div>
     </div>
     <div class="bal">
       <div class="bal-lbl">💰 Total Semua Tabungan</div>
       <div class="bal-num">${rp(total)}</div>
-      <div class="bal-sub">dari target ${rp(target)} · <strong style="color:${pctTotal>=80?'#86EFAC':pctTotal>=50?'#FCD34D':'#FCA5A5'}">${pctTotal}% tercapai</strong></div>
+      <div class="bal-sub">${target>0?`Goal: ${rps(totalGoal)} / ${rps(target)} (<strong style="color:${pctTotal>=80?'#86EFAC':pctTotal>=50?'#FCD34D':'#FCA5A5'}">${pctTotal}%</strong>)`:'Akumulasi semua bulan (termasuk tabungan di ATM)'}</div>
+      ${totalAkum>0?`<div style="font-size:12px;color:rgba(255,255,255,.78);margin-top:4px">Bulan ini: <strong>${rps(curTabMonth)}</strong> · Bulan sebelumnya: <strong>${rps(prevTabAll)}</strong></div>`:''}
       <div style="height:10px;background:rgba(255,255,255,.2);border-radius:10px;overflow:hidden;margin-top:12px">
-        <div style="height:100%;width:${pctTotal}%;background:linear-gradient(90deg,rgba(255,255,255,.6),#fff);border-radius:10px;transition:width 1s cubic-bezier(.4,0,.2,1)"></div>
+        <div style="height:100%;width:${target>0?pctTotal:(totalAkum>0?100:0)}%;background:linear-gradient(90deg,rgba(255,255,255,.6),#fff);border-radius:10px;transition:width 1s cubic-bezier(.4,0,.2,1)"></div>
       </div>
     </div>
   </div>`;
+
+  // ── TABUNGAN DI REKENING / ATM (akumulasi lintas bulan per akun) ──
+  const akunTabList=S.akun.map(a=>({
+    a,
+    saldo:hitungSaldoEfektif(a.id),
+    tabDalam:hitungTabunganDiAkun(a.id),
+    tabLegacy:hitungLegacyTabunganAkun(a.id)
+  })).filter(x=>x.tabDalam>0||x.tabLegacy>0);
+  if(akunTabList.length){
+    h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot p"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-bank"/></svg>Tabungan di Rekening / ATM</span></div><button class="sec-see-all" onclick="openAddWithType('tabung')">+ Nabung</button></div>`;
+    akunTabList.forEach(({a,saldo,tabDalam,tabLegacy})=>{
+      h+=`<div class="akun-card" style="flex-wrap:wrap">
+        ${ai(a.tipe,a.id)}
+        <div class="akun-inf">
+          <div class="akun-name">${esc(a.nama)}</div>
+          <div class="akun-tipe">${a.tipe} · Saldo akun: <strong style="color:${saldo>=0?'var(--inc)':'var(--exp)'}">${rps(saldo)}</strong></div>
+          ${tabDalam>0?`<div style="font-size:12px;color:var(--p);font-weight:700;margin-top:2px">🎯 Terkumpul di ATM ini: ${rps(tabDalam)}</div>`:''}
+        </div>
+        <button type="button" onclick="openAddWithType('tabung',${_jsArg(a.id)})" style="background:rgba(var(--prgb),.1);color:var(--p);border:1px solid var(--bdr2);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">+ Nabung</button>
+        ${tabLegacy>0?`<div style="flex-basis:100%;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:11px;font-weight:700;color:var(--gold2)">⚠️ ${rps(tabLegacy)} tabungan bulan lalu memotong saldo ${esc(a.nama)}</span><button type="button" onclick="_convertLegacyTabungToDalam(${_jsArg(a.id)})" style="background:var(--p);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit">Pulihkan ke ATM</button></div>`:''}
+      </div>`;
+    });
+  }
 
   const tipeList=['darurat','rumah','pendidikan','pensiun','liburan','kendaraan','pernikahan','sos'];
   const steps=tipeList.map(tipe=>{
@@ -9102,7 +9213,7 @@ function renderTab(){
   }
 
   if(!S.tabungan.length){
-    h+=`<div class="empty"><div class="empty-ico">🎯</div><div class="empty-txt">Belum ada goal tabungan</div><div class="empty-sub">Buat goal untuk rumah, liburan, atau pendidikan anak. Mulai dari sekarang!</div><button class="empty-cta" onclick="openAddGoal()">+ Buat Goal Pertama</button></div>`;
+    h+=`<div class="empty"><div class="empty-ico">🎯</div><div class="empty-txt">Belum ada goal tabungan</div><div class="empty-sub">Buat goal untuk rumah, liburan, atau pendidikan anak — atau catat tabungan langsung di rekening/ATM kamu.</div><button class="empty-cta" onclick="openAddGoal()">+ Buat Goal Pertama</button></div>`;
   }else{
     h+=`<div class="sec-hdr"><div class="sec-hdr-left"><div class="sec-hdr-dot gold"></div><span class="sec-title"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#sc-star"/></svg>Semua Goal</span></div><button class="sec-see-all" onclick="openAddGoal()">+ Tambah</button></div>`;
     S.tabungan.forEach(g=>{
@@ -9426,9 +9537,17 @@ function _editRefund(akunId){
   const old=S.txs.find(t=>_sameId(t.id,editId));if(!old)return 0;
   const lk=old.linkedId?S.txs.find(t=>_sameId(t.id,old.linkedId)):null;
   return [old,lk].filter(Boolean).reduce((s,t)=>{
-    if(!_sameId(t.akun,akunId))return s;
-    if(t.tipe==='pengeluaran')return s+(+t.jumlah||0);
-    if(t.tipe==='pemasukan')return s-(+t.jumlah||0);
+    const amt=+t.jumlah||0;
+    if(_sameId(t.akun,akunId)){
+      if(t.tipe==='pengeluaran'){
+        if(!(t.subTipe==='tabungan'&&t.tabungMode==='dalam')) s+=amt;
+      } else if(t.tipe==='pemasukan'){
+        s-=amt;
+      }
+    }
+    if(t.subTipe==='tabungan'&&t.tabungMode==='pindah'&&t.akunTo&&_sameId(t.akunTo,akunId)){
+      s-=amt;
+    }
     return s;
   },0);
 }
@@ -9500,9 +9619,9 @@ function saveTx(){
         }
         const outId=S.txs[outIdx].id;
         let inId=inIdx>=0?S.txs[inIdx].id:luid();
-        S.txs[outIdx]={...S.txs[outIdx],tgl,jumlah,desk:desk||'Pindah ke '+an(akunTo),kat,akun,note,tipe:'pengeluaran',subTipe:'pindah',linkedId:inId,goalId:null,updatedAt:nowIso};
+        S.txs[outIdx]={...S.txs[outIdx],tgl,jumlah,desk:desk||'Pindah ke '+an(akunTo),kat,akun,note,tipe:'pengeluaran',subTipe:'pindah',tabungMode:'',akunTo:null,linkedId:inId,goalId:null,updatedAt:nowIso};
         if(inIdx>=0){
-          S.txs[inIdx]={...S.txs[inIdx],tgl,jumlah,desk:desk||'Pindah dari '+an(akun),kat,akun:akunTo,note,tipe:'pemasukan',subTipe:'pindah',linkedId:outId,goalId:null,updatedAt:nowIso};
+          S.txs[inIdx]={...S.txs[inIdx],tgl,jumlah,desk:desk||'Pindah dari '+an(akun),kat,akun:akunTo,note,tipe:'pemasukan',subTipe:'pindah',tabungMode:'',akunTo:null,linkedId:outId,goalId:null,updatedAt:nowIso};
         }else{
           S.txs.push({id:inId,tgl,jumlah,desk:desk||'Pindah dari '+an(akun),kat,akun:akunTo,note,tipe:'pemasukan',subTipe:'pindah',linkedId:outId,fotoUrl:'',fotoId:'',updatedAt:nowIso,createdAt:Date.now()});
         }
@@ -9513,10 +9632,10 @@ function saveTx(){
           if(og){og.saldo=Math.max(0,(+og.saldo||0)-(+oldTx.jumlah||0));LS.s('tabungan',S.tabungan);}
         }
         const idIn=luid();
-        S.txs[i1]={...oldTx,tgl,jumlah,desk:desk||'Pindah ke '+an(akunTo),kat,akun,note,tipe:'pengeluaran',subTipe:'pindah',linkedId:idIn,goalId:null,updatedAt:nowIso};
+        S.txs[i1]={...oldTx,tgl,jumlah,desk:desk||'Pindah ke '+an(akunTo),kat,akun,note,tipe:'pengeluaran',subTipe:'pindah',tabungMode:'',akunTo:null,linkedId:idIn,goalId:null,updatedAt:nowIso};
         S.txs.push({id:idIn,tgl,jumlah,desk:desk||'Pindah dari '+an(akun),kat,akun:akunTo,note,tipe:'pemasukan',subTipe:'pindah',linkedId:oldTx.id,fotoUrl:'',fotoId:'',updatedAt:nowIso,createdAt:Date.now()});
       }
-      LS.s('txs',S.txs);closeSheet('ovTx');renderAll();
+      LS.s('txs',S.txs);_clearSaldoCache();closeSheet('ovTx');renderAll();
       toast('✏️ Transfer diperbarui: '+an(akun)+' → '+an(akunTo));editId=null;
     }else{
       const sf=hitungSaldoEfektif(akun);
@@ -9524,7 +9643,7 @@ function saveTx(){
       const idOut=luid(),idIn=luid();
       S.txs.push({id:idOut,tgl,jumlah,desk:desk||'Pindah ke '+an(akunTo),kat,akun,note,tipe:'pengeluaran',subTipe:'pindah',linkedId:idIn,fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()});
       S.txs.push({id:idIn,tgl,jumlah,desk:desk||'Pindah dari '+an(akun),kat,akun:akunTo,note,tipe:'pemasukan',subTipe:'pindah',linkedId:idOut,fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()});
-      LS.s('txs',S.txs);closeSheet('ovTx');renderAll();
+      LS.s('txs',S.txs);_clearSaldoCache();closeSheet('ovTx');renderAll();
       toast('Pindah berhasil: '+an(akun)+' ke '+an(akunTo));editId=null;
     }
     _finishCloud('pindah',false);
@@ -9533,11 +9652,20 @@ function saveTx(){
 
   // ── NABUNG ──
   if(curType==='tabung'){
+    const tMode=window._tabungMode||'dalam';
+    const akunTo=tMode==='pindah'?_idVal(document.getElementById('fAkunTo')?.value):null;
+    if(tMode==='pindah'){
+      if(S.akun.length<2){toast('Tambah minimal 2 akun untuk pindah ke ATM tabungan');return;}
+      if(!akun||!akunTo||_sameId(akun,akunTo)){toast('Pilih akun sumber dan akun ATM tabungan tujuan yang berbeda');return;}
+    }
     const sf2=hitungSaldoEfektif(akun)+_editRefund(akun);
-    if(jumlah>sf2){toast('Saldo '+an(akun)+' tidak cukup! Saldo: '+rp(sf2));return;}
+    if(jumlah>sf2){
+      toast(tMode==='dalam'?'Saldo '+an(akun)+' kurang dari '+rp(jumlah)+'! Saldo saat ini: '+rp(sf2):'Saldo '+an(akun)+' tidak cukup! Saldo: '+rp(sf2));
+      return;
+    }
     const goalSel=document.getElementById('fGoal');
     const goalId=goalSel&&goalSel.value?_idVal(goalSel.value):null;
-    const txTab={tgl,jumlah,desk:desk||'Tabungan',kat,akun,note,tipe:'pengeluaran',subTipe:'tabungan',tags:getTagsFromForm(),goalId,fotoUrl,fotoId,updatedAt:new Date().toISOString(),createdAt:Date.now()};
+    const txTab={tgl,jumlah,desk:desk||'Tabungan',kat,akun,akunTo:tMode==='pindah'?akunTo:null,tabungMode:tMode,note,tipe:'pengeluaran',subTipe:'tabungan',tags:getTagsFromForm(),goalId,fotoUrl,fotoId,updatedAt:new Date().toISOString(),createdAt:Date.now()};
     if(editId){
       const i=S.txs.findIndex(t=>_sameId(t.id,editId));
       if(i>=0){
@@ -9558,8 +9686,10 @@ function saveTx(){
       txTab.id=luid();S.txs.push(txTab);
       if(goalId){const g=S.tabungan.find(x=>_sameId(x.id,goalId));if(g){g.saldo=(+g.saldo||0)+jumlah;LS.s('tabungan',S.tabungan);}}
     }
-    LS.s('txs',S.txs);closeSheet('ovTx');
-    renderAll();if(window.NativeBridge&&typeof window.NativeBridge.vibrate==='function')window.NativeBridge.vibrate('success');toast(editId?'Tabungan diperbarui':'Tabungan dicatat '+rp(jumlah));editId=null;
+    LS.s('txs',S.txs);_clearSaldoCache();closeSheet('ovTx');
+    renderAll();if(window.NativeBridge&&typeof window.NativeBridge.vibrate==='function')window.NativeBridge.vibrate('success');
+    const tabToast=editId?'Tabungan diperbarui':(tMode==='pindah'?'Tabungan dipindahkan ke '+an(akunTo)+' ('+rp(jumlah)+')':tMode==='dalam'?'Tabungan dicatat di '+an(akun)+' ('+rp(jumlah)+')':'Tabungan dicatat '+rp(jumlah));
+    toast(tabToast);editId=null;
     _finishCloud('tabung',false);
     return;
   }
@@ -9582,7 +9712,7 @@ function saveTx(){
     const extra={};
     if(old.subTipe==='tabungan'&&tx.subTipe!=='tabungan'){
       if(old.goalId){const og=S.tabungan.find(x=>_sameId(x.id,old.goalId));if(og){og.saldo=Math.max(0,(+og.saldo||0)-(+old.jumlah||0));LS.s('tabungan',S.tabungan);}}
-      extra.subTipe='';extra.goalId=null;
+      extra.subTipe='';extra.goalId=null;extra.tabungMode='';extra.akunTo=null;
     }
     let orphanId=null;
     if(old.subTipe==='pindah'||old.subTipe==='mutasi'){
@@ -9684,7 +9814,7 @@ function showTxAkunFilter(chipEl){
     const txCount=S.txs.filter(t=>_sameId(t.akun,a.id)||_sameId(t.akunTo,a.id)).length;
     if(!txCount)return;
     const ico=a.ico||'🏦';
-    const saldo=+a.saldo||0;
+    const saldo=hitungSaldoEfektif(a.id);
     h+=`<div onclick="applyTxAkunFilter(${_jsArg(a.id)})" style="padding:11px 14px;border-radius:12px;border:2px solid ${isActive?'var(--p)':'var(--bdr)'};background:${isActive?'rgba(49,88,212,.08)':'var(--surf2)'};cursor:pointer">
       <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:${isActive?'var(--p)':'var(--txt)'}">
         <span>${ico}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.nama)}</span>${isActive?'<span style="color:var(--p)">✓</span>':''}
@@ -9805,6 +9935,36 @@ function renderHariIniReminder(mn){
   </div>`;
 }
 
+function setTabungMode(mode){
+  const m=(mode==='pindah'||mode==='keluar')?mode:'dalam';
+  window._tabungMode=m;
+  const d=document.getElementById('tmDalam'),p=document.getElementById('tmPindah'),k=document.getElementById('tmKeluar');
+  if(d)d.className='tt-btn'+(m==='dalam'?' tt-t':'');
+  if(p)p.className='tt-btn'+(m==='pindah'?' tt-t':'');
+  if(k)k.className='tt-btn'+(m==='keluar'?' tt-t':'');
+  const hint=document.getElementById('tabungModeHint');
+  if(hint){
+    hint.textContent=m==='dalam'
+      ?'💡 Uang tetap tersimpan di dalam rekening/ATM ini (saldo akun tidak berkurang).'
+      :m==='pindah'
+      ?'💡 Pindahkan dana dari akun sumber ke rekening/ATM tabungan lain.'
+      :'💡 Catat uang keluar ke celengan/tabungan di luar aplikasi (saldo akun berkurang).';
+  }
+  if(curType==='tabung'){
+    const mutRow=document.getElementById('mutasiToRow');
+    if(mutRow)mutRow.style.display=m==='pindah'?'block':'none';
+    const mutLbl=document.getElementById('mutasiToLbl');
+    if(mutLbl)mutLbl.innerHTML=m==='pindah'
+      ?'Ke Akun Tabungan Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Contoh: Neo Bank / SeaBank / Rekening Tabungan</span>'
+      :'Ke Akun Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Misal: tarik tunai BCA → pilih Kas Tunai</span>';
+    const akunLabel=document.querySelector('#fAkun')?.closest('.fld')?.querySelector('label');
+    if(akunLabel)akunLabel.textContent=m==='pindah'?'Dari Akun (Sumber)':m==='dalam'?'Simpan di Akun / ATM':'Ambil dari Akun';
+    if(m==='pindah'){
+      const curSrc=_idVal(document.getElementById('fAkun')?.value);
+      populateTxAkunTo(null,curSrc);
+    }
+  }
+}
 function setType(t){
   curType=t;
   const bi=document.getElementById('btnI'),be=document.getElementById('btnE'),bt=document.getElementById('btnT'),bm=document.getElementById('btnM');
@@ -9812,10 +9972,23 @@ function setType(t){
   if(be)be.className='tt-btn'+(t==='keluar'?' tt-e':'');
   if(bt)bt.className='tt-btn'+(t==='tabung'?' tt-t':'');
   if(bm)bm.className='tt-btn'+(t==='pindah'?' tt-m':'');
-  const mutRow=document.getElementById('mutasiToRow');if(mutRow)mutRow.style.display=t==='pindah'?'block':'none';
+  const tmRow=document.getElementById('tabungModeRow');
+  if(tmRow)tmRow.style.display=t==='tabung'?'block':'none';
+  const curTMode=t==='tabung'?(window._tabungMode||'dalam'):'';
+  const showToRow=(t==='pindah')||(t==='tabung'&&curTMode==='pindah');
+  const mutRow=document.getElementById('mutasiToRow');if(mutRow)mutRow.style.display=showToRow?'block':'none';
+  const mutLbl=document.getElementById('mutasiToLbl');
+  if(mutLbl){
+    mutLbl.innerHTML=(t==='tabung'&&curTMode==='pindah')
+      ?'Ke Akun Tabungan Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Contoh: Neo Bank / SeaBank / Rekening Tabungan</span>'
+      :'Ke Akun Tujuan <span style="font-size:12px;color:var(--txt3);font-weight:500">💡 Misal: tarik tunai BCA → pilih Kas Tunai</span>';
+  }
   // v30: ubah label "Akun" menjadi "Dari Akun" saat mode pindah
   const akunLabel=document.querySelector('#fAkun')?.closest('.fld')?.querySelector('label');
-  if(akunLabel)akunLabel.textContent=t==='pindah'?'Dari Akun (Sumber)':'Akun';
+  if(akunLabel){
+    akunLabel.textContent=t==='pindah'?'Dari Akun (Sumber)':t==='tabung'?(curTMode==='pindah'?'Dari Akun (Sumber)':curTMode==='dalam'?'Simpan di Akun / ATM':'Ambil dari Akun'):'Akun';
+  }
+  if(t==='tabung')setTabungMode(curTMode);
   populateTxSelects(t);
   // Refresh anggotaRow: hanya tampil saat tipe keluar
   const ar=document.getElementById('anggotaRow');
@@ -9827,12 +10000,17 @@ function setType(t){
 function populateTxAkunTo(selTo,exId){
   const s=document.getElementById('fAkunTo');if(!s)return;
   const availableAkun=S.akun.filter(a=>!_sameId(a.id,exId));
-  // v30: Default ke Kas Tunai jika tidak ada selTo yang dipilih
+  // v30: Default ke Kas Tunai saat pindah biasa, atau bank/rekening saat nabung pindah
   let defaultId=selTo;
   if(!defaultId){
-    const kasAkun=availableAkun.find(a=>a.tipe==='kas'||a.nama.toLowerCase().includes('kas')||a.nama.toLowerCase().includes('tunai'));
-    if(kasAkun)defaultId=kasAkun.id;
-    else defaultId=availableAkun[0]?.id;
+    if(curType==='tabung'){
+      const tabAkun=availableAkun.find(a=>a.tipe==='bank'||a.nama.toLowerCase().includes('tabung')||a.nama.toLowerCase().includes('neo')||a.nama.toLowerCase().includes('bank'));
+      defaultId=(tabAkun||availableAkun[0])?.id;
+    }else{
+      const kasAkun=availableAkun.find(a=>a.tipe==='kas'||a.nama.toLowerCase().includes('kas')||a.nama.toLowerCase().includes('tunai'));
+      if(kasAkun)defaultId=kasAkun.id;
+      else defaultId=availableAkun[0]?.id;
+    }
   }
   s.innerHTML=availableAkun.map(a=>{
     const isKas=a.tipe==='kas'||a.nama.toLowerCase().includes('kas')||a.nama.toLowerCase().includes('tunai');
@@ -9881,18 +10059,32 @@ function populateTxSelects(tipe,selKat,selAkun,selAkunTo){
   // v30: Saat mode pindah, default akun ASAL ke bank/e-wallet (bukan kas tunai)
   // supaya Kas Tunai otomatis tersedia di dropdown TUJUAN
   let defaultAkunAsal=selAkun;
-  if(tipe==='pindah'&&!selAkun){
+  if((tipe==='pindah'||(tipe==='tabung'&&window._tabungMode==='pindah'))&&!selAkun){
     const bankAkun=S.akun.find(a=>a.tipe==='bank'||a.tipe==='e-wallet'||a.tipe==='kredit');
     if(bankAkun)defaultAkunAsal=bankAkun.id;
     else defaultAkunAsal=S.akun[0]?.id;
   }
   akunSel.innerHTML=S.akun.map(a=>{const rs=hitungSaldoEfektif(a.id);return`<option value="${esc(String(a.id))}" ${_sameId(a.id,defaultAkunAsal||selAkun)?'selected':''}>${esc(a.nama)} (${rps(rs)})</option>`;}).join('');
-  akunSel.onchange=()=>{if(curType==='pindah')populateTxAkunTo(null,_idVal(akunSel.value));};
-  if(tipe==='pindah')populateTxAkunTo(selAkunTo,defaultAkunAsal||selAkun||S.akun[0]?.id);
+  akunSel.onchange=()=>{if(curType==='pindah'||(curType==='tabung'&&window._tabungMode==='pindah'))populateTxAkunTo(null,_idVal(akunSel.value));};
+  if(tipe==='pindah'||(tipe==='tabung'&&window._tabungMode==='pindah'))populateTxAkunTo(selAkunTo,defaultAkunAsal||selAkun||S.akun[0]?.id);
   // v31: tampilkan sisa budget sesuai kat terpilih
   setTimeout(showBudgetHint,50);
 }
-function openAddWithType(type){openAdd();setTimeout(()=>setType(type),50);}
+function openAddWithType(type,prefillAkunId){
+  openAdd();
+  setTimeout(()=>{
+    setType(type);
+    if(prefillAkunId!==undefined&&prefillAkunId!==null){
+      const akEl=document.getElementById('fAkun');
+      if(akEl){
+        akEl.value=String(prefillAkunId);
+        if(curType==='pindah'||(curType==='tabung'&&window._tabungMode==='pindah')){
+          populateTxAkunTo(null,_idVal(akEl.value));
+        }
+      }
+    }
+  },50);
+}
 
 function _collapseAdvFields(){
   const af=document.getElementById('advFields');
@@ -9922,6 +10114,7 @@ function toggleAdvancedFields(){
 }
 function openAdd(prefillTgl){
   editId=null;
+  window._tabungMode='dalam';
   document.getElementById('txShTitle').textContent='Catat Transaksi';
   const jmlLbl=document.getElementById('fJmlLbl');if(jmlLbl)jmlLbl.textContent='Jumlah ('+getCurrencyCfg().sym+')';
   const bh=document.getElementById('budgetHint');if(bh)bh.style.display='none';
@@ -9966,10 +10159,11 @@ function openEdit(id){
   if(t.fotoUrl)showFotoPreview(t.fotoUrl);else resetFotoZone();
   const ar=document.getElementById('anggotaRow');if(ar)ar.innerHTML=getAnggotaOptions(t.anggotaId||null);
   const etype=t.subTipe==='tabungan'?'tabung':(t.subTipe==='pindah'||t.subTipe==='mutasi')?'pindah':t.tipe==='pemasukan'?'masuk':'keluar';
+  window._tabungMode=etype==='tabung'?(t.tabungMode||'keluar'):'dalam';
   setType(etype);
   const linkedTx=t.linkedId?S.txs.find(x=>_sameId(x.id,t.linkedId)):null;
   const selAkunSrc=(etype==='pindah'&&t.tipe==='pemasukan'&&linkedTx)?linkedTx.akun:t.akun;
-  const selAkunTo=(etype==='pindah'&&t.tipe==='pemasukan'&&linkedTx)?t.akun:(linkedTx?linkedTx.akun:null);
+  const selAkunTo=(etype==='pindah'&&t.tipe==='pemasukan'&&linkedTx)?t.akun:(etype==='tabung'?t.akunTo:(linkedTx?linkedTx.akun:null));
   populateTxSelects(etype,t.kat,selAkunSrc,selAkunTo);
   // BUG1 FIX: goal row hanya ditampilkan jika tipe tabung (berdasarkan subTipe, bukan nama kat)
   if(t.subTipe==='tabungan'){
@@ -10023,9 +10217,11 @@ function showAkun(focusId){
   h+=`<div class="sh"><span class="st">Total Saldo: ${rp(total)}</span><button class="slink" onclick="openAddAkun()">+ Tambah</button></div>`;
   S.akun.forEach(a=>{
     const rs=hitungSaldoEfektif(a.id);
-    const txA=S.txs.filter(t=>_sameId(t.akun,a.id));
-    h+=`<div class="akun-card">${ai(a.tipe,a.id)}
-      <div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe} &middot; ${txA.length} transaksi</div></div>
+    const txA=S.txs.filter(t=>_sameId(t.akun,a.id)||(_sameId(t.akunTo,a.id)&&t.subTipe==='tabungan'));
+    const tabDalam=hitungTabunganDiAkun(a.id);
+    const tabLegacy=hitungLegacyTabunganAkun(a.id);
+    h+=`<div class="akun-card" style="flex-wrap:wrap">${ai(a.tipe,a.id)}
+      <div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe} &middot; ${txA.length} transaksi</div>${tabDalam>0?`<div style="font-size:12px;color:var(--p);font-weight:700;margin-top:2px">🎯 Termasuk tabungan ${rps(tabDalam)}</div>`:''}</div>
       <div style="text-align:right">
         <div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div>
         <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;align-items:center">
@@ -10033,7 +10229,7 @@ function showAkun(focusId){
           <button onclick="editAkun(${_jsArg(a.id)})" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;color:var(--txt2);cursor:pointer;font-size:12px;font-weight:700;padding:3px 8px;font-family:inherit" aria-label="Edit akun">✏️</button>
           <button onclick="delAkun(${_jsArg(a.id)})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:13px">Hapus</button>
         </div>
-      </div></div>`;
+      </div>${tabLegacy>0?`<div style="flex-basis:100%;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12px;font-weight:700;color:var(--gold2)">⚠️ ${rps(tabLegacy)} transaksi Nabung lama mengurangi saldo akun ini</span><button type="button" onclick="_convertLegacyTabungToDalam(${_jsArg(a.id)},'akun')" style="background:var(--p);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit">Pulihkan ke ATM</button></div>`:''}</div>`;
   });
   h+=`</div>`;
   document.getElementById('moreBody').innerHTML=h;
@@ -16185,17 +16381,19 @@ function renderChartWaterfall(canvasId){
   const _sal=(lt)=>S.akun.reduce((s0,a)=>s0+(+a.saldo||0),0)+S.txs.reduce((s0,t)=>{
     if(!(String(t.tgl)<lt))return s0;
     const j=+t.jumlah||0;
+    if(t.subTipe==='tabungan'&&(t.tabungMode==='dalam'||(t.tabungMode==='pindah'&&t.akunTo)))return s0;
     return s0+(t.tipe==='pemasukan'?j:t.tipe==='pengeluaran'?-j:0);
   },0);
   const saldoAwal=_sal(_mulai);
   const totalSaldo=_sal(_batas);
+  const tabOut=curTxs.filter(t=>t.subTipe==='tabungan'&&t.tabungMode!=='dalam'&&!(t.tabungMode==='pindah'&&t.akunTo)).reduce((s,t)=>s+(+t.jumlah||0),0);
   const isDark=document.body.classList.contains('dk')||document.body.classList.contains('th-neondark');
 
   const bars=[
     {label:'Saldo\nAwal',  val:saldoAwal, color:'#818CF8', type:'base'},
     {label:'Pemasukan',    val:cs.inc,    color:'#10B981', type:'up'},
     {label:'Pengeluaran',  val:cs.exp,    color:'#EF4444', type:'down'},
-    ...(cs.tab>0?[{label:'Ditabung', val:cs.tab, color:'#F59E0B', type:'down'}]:[]),
+    ...(tabOut>0?[{label:'Ditabung\nKeluar', val:tabOut, color:'#F59E0B', type:'down'}]:[]),
     {label:'Saldo\nAkhir', val:totalSaldo,color:'#6366F1', type:'base'},
   ];
 
