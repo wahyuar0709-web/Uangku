@@ -1,5 +1,24 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
+
+function copyFirebaseConfigPlugin() {
+  return {
+    name: 'copy-firebase-config',
+    apply: 'build' as const,
+    generateBundle(this: { emitFile: (asset: { type: 'asset'; fileName: string; source: string }) => void }) {
+      const cfgPath = path.resolve(process.cwd(), 'firebase-config.js');
+      if (fs.existsSync(cfgPath)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'firebase-config.js',
+          source: fs.readFileSync(cfgPath, 'utf8'),
+        });
+      }
+    },
+  };
+}
 
 function disableDisabledHmrClientPlugin() {
   let hmrDisabled = false;
@@ -53,11 +72,13 @@ function disableDisabledHmrClientPlugin() {
 }
 
 export default defineConfig({
+  base: './',
   server: {
     hmr: false,
     ws: false,
   },
   plugins: [
+    copyFirebaseConfigPlugin(),
     disableDisabledHmrClientPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -69,13 +90,13 @@ export default defineConfig({
         'icons/maskable-512.png',
       ],
       manifest: {
-        id: '/',
+        id: './',
         name: 'UangKu Pro',
         short_name: 'UangKu',
         description: 'Aplikasi Keuangan Keluarga - Catat, Analisa, Kelola Keuangan',
         lang: 'id',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#3158D4',
@@ -83,25 +104,25 @@ export default defineConfig({
         categories: ['finance', 'productivity'],
         icons: [
           {
-            src: '/icons/icon-192.png',
+            src: 'icons/icon-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/icon-512.png',
+            src: 'icons/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/maskable-192.png',
+            src: 'icons/maskable-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'maskable',
           },
           {
-            src: '/icons/maskable-512.png',
+            src: 'icons/maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -112,27 +133,27 @@ export default defineConfig({
             name: 'Catat Cepat',
             short_name: 'Catat Cepat',
             description: 'Catat transaksi dengan 2 tap',
-            url: '/?tab=quick',
+            url: './?tab=quick',
           },
           {
             name: 'Catat Transaksi',
             short_name: 'Catat',
             description: 'Catat pengeluaran baru',
-            url: '/?tab=tx',
+            url: './?tab=tx',
           },
           {
             name: 'Lihat Laporan',
             short_name: 'Laporan',
             description: 'Lihat laporan keuangan',
-            url: '/?tab=lap',
+            url: './?tab=lap',
           },
         ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/firebase-config\.js$/],
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/api\//, /firebase-config\.js$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
