@@ -22,7 +22,7 @@ export function initBundledVendors(): void {
   w.ChartAnnotation = ChartAnnotation;
   w.firebase = firebase;
 
-  const libPromises: Record<string, Promise<boolean>> = {};
+  const libPromises: Record<string, Promise<boolean> | undefined> = {};
 
   w._loadLib = function loadLib(name: string): Promise<boolean> {
     if (name === 'xlsx') {

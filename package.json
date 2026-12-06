@@ -4,13 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.js",
-    "start": "node server.js",
-    "build": "node --check server.js",
-    "lint": "node --check server.js && node --check sw.js && node --check push-client.js && node --check voice-tx.js"
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
+    "build": "vite build",
+    "lint": "tsc --noEmit && node --check voice-tx.js && node --check src/legacy/legacyApp.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
-    "express": "^4.21.2"
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "chart.js": "^4.6.2",
+    "chartjs-plugin-annotation": "^3.1.0",
+    "express": "^4.21.2",
+    "firebase": "^13.4.0",
+    "happy-dom": "^21.0.4",
+    "jspdf": "^4.2.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "xlsx": "^0.18.5"
   }
 }
