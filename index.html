@@ -7042,7 +7042,7 @@ function renderHome(){
       <div class="bal-lbl"><svg class="sec-ico" aria-hidden="true" viewBox="0 0 24 24" style="color:currentColor;opacity:.85"><use href="#sc-coin"/></svg>Total Saldo Keluarga</div>
       <div class="bal-num" id="hSaldo">${rp(_shouldAnimSaldo?_fromSaldo:totalSaldo)}</div>
       <div class="bal-sub" id="hSaldoSub">Bersih ${pLbl}: <strong style="color:${ms.net>=0?'#86EFAC':'#FCA5A5'}">${ms.net>=0?'+':''}${rp(ms.net)}</strong></div>
-      ${heroSparkHtml()}
+      ${typeof heroSparkHtml==='function'?heroSparkHtml():''}
       <div class="bal-row" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px">
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="10" x2="6" y2="2"/><polyline points="2,5 6,1 10,5"/></svg></span>Masuk</div><div class="bsv bsi" id="hInc">${rps(ms.inc)}</div><div class="bal-s-sublbl">${pLblCap}</div></div>
         <div class="bal-s"><div class="bsl"><span class="bal-s-ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="10" height="10"><line x1="6" y1="2" x2="6" y2="10"/><polyline points="10,7 6,11 2,7"/></svg></span>Keluar</div><div class="bsv bse" id="hExp">${rps(ms.exp)}</div><div class="bal-s-sublbl">${pLblCap}</div></div>
@@ -17236,7 +17236,7 @@ function _upgradeHeatmap(){
   });
 }
 
-boot();
+// boot() dipanggil setelah semua skrip di bawah selesai dimuat (lihat akhir <body>)
 
 // Tampilkan changelog setelah boot pertama kali
 (function(){
@@ -17520,6 +17520,7 @@ function heroSparkHtml(){
     if(t==='home')['hInc','hExp','hTab'].forEach(function(i){count(document.getElementById(i))});
   };
 })();
+boot();
 </script>
 </body>
 </html>
