@@ -62,7 +62,7 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 .dk .fld input,.dk .fld select,.dk .fld textarea{background:var(--surf2)!important;color:var(--txt)!important;border-color:var(--bdr2)!important}
 .dk .fld input::placeholder,.dk .fld textarea::placeholder{color:var(--txt3)!important}
 .dk .srch{background:var(--surf2)!important;color:var(--txt)!important;border-color:var(--bdr2)!important}
-.dk .more-card{border-color:var(--bdr2)!important}
+.dk .more-grp{border-color:var(--bdr2)!important}
 
 /* ── Aksesibilitas: Kontras Tinggi ── */
 .high-contrast{--txt:#000000;--txt2:#1a1a1a;--txt3:#333333;--bdr:rgba(0,0,0,.3);--bdr2:rgba(0,0,0,.5)}
@@ -152,7 +152,7 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 .th-aesthetic .fab-btn{background:linear-gradient(145deg,#C17C5A,#D4956F)!important;box-shadow:0 8px 24px rgba(193,124,90,.45),0 2px 8px rgba(193,124,90,.25)!important;border-radius:18px}
 .th-aesthetic .fab-lbl{color:rgba(176,154,144,.8)}
 /* Cards */
-.th-aesthetic .card,.th-aesthetic .sc,.th-aesthetic .more-card,.th-aesthetic .akun-card,.th-aesthetic .hutang-card,.th-aesthetic .goal-card{border-radius:20px;border:1px solid rgba(193,124,90,.12);box-shadow:0 2px 12px rgba(193,124,90,.08)}
+.th-aesthetic .card,.th-aesthetic .sc,.th-aesthetic .more-grp,.th-aesthetic .akun-card,.th-aesthetic .hutang-card,.th-aesthetic .goal-card{border-radius:20px;border:1px solid rgba(193,124,90,.12);box-shadow:0 2px 12px rgba(193,124,90,.08)}
 /* Summary cards */
 .th-aesthetic .sc-i .sc-ico{background:rgba(107,143,113,.15)}
 .th-aesthetic .sc-e .sc-ico{background:rgba(192,82,82,.12)}
@@ -220,7 +220,7 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 .th-neondark .fab-btn svg{color:#080808!important}
 .th-neondark .fab-lbl{color:#9AA3A0}
 /* Cards */
-.th-neondark .card,.th-neondark .sc,.th-neondark .more-card,.th-neondark .akun-card,.th-neondark .hutang-card,.th-neondark .goal-card{border-radius:10px;border:1px solid rgba(0,245,212,.08);background:#111111}
+.th-neondark .card,.th-neondark .sc,.th-neondark .more-grp,.th-neondark .akun-card,.th-neondark .hutang-card,.th-neondark .goal-card{border-radius:10px;border:1px solid rgba(0,245,212,.08);background:#111111}
 .th-neondark .card:hover,.th-neondark .sc:hover{border-color:rgba(0,245,212,.18)}
 /* Summary cards */
 .th-neondark .sc-i .sc-ico{background:rgba(57,255,20,.1)}
@@ -291,7 +291,7 @@ html.dk-pre body,html.dk-pre #app{background:#0F0E1A!important;color:#EDE9FE!imp
 .th-nature .fab-btn{background:linear-gradient(145deg,#5C7A5F,#7A9E7E)!important;box-shadow:0 8px 24px rgba(92,122,95,.4),0 2px 8px rgba(92,122,95,.2)!important;border-radius:18px}
 .th-nature .fab-lbl{color:rgba(168,181,169,.85)}
 /* Cards */
-.th-nature .card,.th-nature .sc,.th-nature .more-card,.th-nature .akun-card,.th-nature .hutang-card,.th-nature .goal-card{border-radius:18px;border:1px solid #EDE8E0;box-shadow:0 1px 4px rgba(92,122,95,.06),0 4px 16px rgba(92,122,95,.04)}
+.th-nature .card,.th-nature .sc,.th-nature .more-grp,.th-nature .akun-card,.th-nature .hutang-card,.th-nature .goal-card{border-radius:18px;border:1px solid #EDE8E0;box-shadow:0 1px 4px rgba(92,122,95,.06),0 4px 16px rgba(92,122,95,.04)}
 /* Summary cards */
 .th-nature .sc-i .sc-ico{background:rgba(92,122,95,.12)}
 .th-nature .sc-e .sc-ico{background:rgba(160,132,92,.12)}
@@ -1016,15 +1016,39 @@ canvas{width:100%!important}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .22s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .sw.on::after{transform:translateX(20px)}
 
-/* ── More grid — family card redesign ── */
-.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 14px 16px}
-.more-card{background:var(--surf);border:1.5px solid var(--bdr);border-radius:22px;padding:18px 16px 16px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:10px;transition:all .18s;box-shadow:var(--sh);position:relative;overflow:hidden}
-.more-card::after{content:'';position:absolute;bottom:-20px;right:-20px;width:70px;height:70px;border-radius:50%;background:var(--surf2);transition:all .2s}
-.more-card:active{transform:scale(.94);box-shadow:var(--sh2)}
-.more-card:active::after{transform:scale(1.5)}
-.more-ico{width:50px;height:50px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:24px;position:relative;z-index:1}
-.more-name{font-size:13px;font-weight:800;color:var(--txt);position:relative;z-index:1}
-.more-desc{font-size:12px;color:var(--txt3);line-height:1.5;font-weight:500;position:relative;z-index:1}
+/* ── Menu Lainnya — clean accessible list & 2-col desktop grid ── */
+.more-hdr{padding:calc(18px + env(safe-area-inset-top,0px)) 16px 14px;background:var(--hdr-grad,linear-gradient(135deg,var(--p) 0%,var(--p2) 100%));position:relative;overflow:hidden}
+.more-hdr-top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;z-index:1}
+.more-hdr-tit{font-size:18px;font-weight:800;color:#fff;letter-spacing:-.3px;line-height:1.2}
+.more-hdr-meta{font-size:12px;color:rgba(255,255,255,.88);margin-top:4px;line-height:1.4;position:relative;z-index:1}
+.more-notif-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#FEF3C7;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s,transform .15s}
+.more-notif-btn:active{transform:scale(.97);background:rgba(255,255,255,.22)}
+.more-notif-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.more-cards-grid{display:flex;flex-direction:column;gap:12px;padding:14px 14px 4px}
+.more-grp{background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)}
+.more-sec{padding:14px 16px 6px;font-size:12px;font-weight:700;color:var(--txt3);letter-spacing:.1px}
+.more-row{width:100%;border:0;background:transparent;text-align:left;font-family:inherit;display:flex;align-items:center;gap:13px;padding:12px 16px;min-height:60px;cursor:pointer;border-bottom:1px solid var(--bdr);transition:background .12s;-webkit-tap-highlight-color:transparent}
+.more-row:last-child{border-bottom:0}
+.more-row:active{background:var(--surf2)}
+.more-row:focus-visible{outline:2px solid var(--p);outline-offset:-2px;background:var(--surf2)}
+.more-row-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.more-row-ico svg{display:block}
+.more-row-body{flex:1;min-width:0}
+.more-row-title{font-size:13px;font-weight:800;color:var(--txt);line-height:1.25}
+.more-row-sub{font-size:12px;color:var(--txt3);margin-top:2px;line-height:1.38;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.more-row-end{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.more-status{font-size:12px;font-weight:700;color:var(--txt3);white-space:nowrap}
+.more-status.ok{color:var(--inc)}
+.more-status.warn{color:var(--gold2,var(--gold))}
+.more-status.err{color:var(--exp)}
+.more-status.info{color:var(--p)}
+.more-alert-pill{background:var(--exp);color:#fff;font-size:12px;font-weight:800;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.more-alert-pill.warn{background:var(--gold);color:#fff}
+.more-chev{color:var(--txt3);font-size:17px;line-height:1;flex-shrink:0}
+.more-footer{padding:16px;text-align:center;font-size:12px;color:var(--txt3);font-weight:600}
+@media(min-width:1024px){
+  .more-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+}
 
 /* ── Toast — lebih modern ── */
 /* toast — see canonical definition below */
@@ -1125,9 +1149,14 @@ canvas{width:100%!important}
 
 /* ── Detail view ── */
 .inner{background:var(--bg);min-height:200px}
-.inner-hdr{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--bdr);background:var(--surf)}
-.inner-back{background:none;border:none;color:var(--p);font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:4px;padding:5px 0;font-family:inherit}
-.inner-tit{font-size:16px;font-weight:800;color:var(--txt)}
+.inner-hdr{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--bdr);background:var(--surf);position:sticky;top:0;z-index:20}
+.inner-back{background:none;border:none;color:var(--p);font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;padding:6px 10px 6px 2px;border-radius:10px;font-family:inherit}
+.inner-back:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.inner-tit{font-size:16px;font-weight:800;color:var(--txt);display:flex;align-items:center;gap:7px;min-width:0}
+.sheet-back-btn{background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;min-width:44px;min-height:44px;width:44px;height:44px;font-size:18px;cursor:pointer;color:var(--txt2);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.sheet-back-btn:active{background:var(--surf3)}
+.sheet-back-btn:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.tgt-act{min-height:38px;min-width:38px;padding:6px 11px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 
 /* ── Tx date groups ── */
 .date-group{padding:10px 16px 5px;font-size:12px;font-weight:800;color:var(--txt3);text-transform:uppercase;letter-spacing:.7px;background:var(--bg);position:sticky;top:56px;z-index:8}
@@ -1369,7 +1398,7 @@ canvas{width:100%!important}
 .divider{height:1px;background:var(--bdr);margin:4px 0}
 
 /* ── Animasi masuk ── */
-.card,.sc,.more-card,.goal-card,.akun-card,.hutang-card{animation:slideUp .25s ease both}
+.card,.sc,.more-grp,.goal-card,.akun-card,.hutang-card{animation:slideUp .25s ease both}
 
 /* ── CLOUD SYNC ── */
 .sync-bar{position:fixed;top:0;left:0;right:0;z-index:9999;height:3px;background:transparent;pointer-events:none}
@@ -1973,9 +2002,7 @@ canvas{width:100%!important}
 
 /* fld upgrade → handled in base CSS */
 
-/* 9. MORE MENU SECTION */
-.more-section-title{font-size:12px;font-weight:800;color:var(--txt3);text-transform:uppercase;letter-spacing:1px;padding:16px 14px 8px;display:flex;align-items:center;gap:8px}
-.more-section-title::after{content:'';flex:1;height:1px;background:var(--bdr)}
+/* 9. MORE MENU SECTION (handled by .more-sec) */
 
 /* 10. SHEET TITLE UPGRADE */
 .sheet-title{font-size:19px!important;font-weight:800!important;letter-spacing:-.5px!important}
@@ -2031,7 +2058,7 @@ canvas{width:100%!important}
 /* 19. RESPONSIVE */
 @media(max-width:360px){
   .bal-num{font-size:24px!important}
-  .more-name{font-size:12px!important}
+  .more-row-title{font-size:12.5px!important}
   .qa-ico-wrap{width:46px!important;height:46px!important}
 }
 
@@ -2258,8 +2285,7 @@ canvas{width:100%!important}
 }
 .dk .nav-notif-badge{border-color:rgba(9,9,11,.94)}
 
-/* ── SVG Icon overrides untuk more-ico ── */
-.more-ico svg{display:block}
+/* ── SVG Icon overrides untuk set-ico ── */
 .set-ico svg{display:block}
 
 
@@ -2403,7 +2429,7 @@ body:has(#pwaBanner) .toast,body:has(#autoBackupBanner) .toast{bottom:calc(max(e
 
 /* ══ v89 patch langkah 13: konten dan keterbacaan ══ */
 /* Label HURUF KAPITAL jadi huruf biasa, bobot 700 */
-.bal-lbl,.matcat-lbl,.brut-summary-title,.brut-row-lbl,.bento-lbl,.st,.sc-lbl,.dcl-lbl,.ai-histori-title,.cmp-lbl,.gn-lbl,.set-tit,.date-group,.t-name,.qfam-lbl,.cal-day-hdr,.aset-n-lbl,.as-lbl,.as-it-lbl,.tx-date-lbl,.gb-balance-lbl,.gb-stat-lbl,.wsc-lbl,.more-section-title,.sum-strip-lbl,.spark-stat-card .ss-lbl,.chart-wf-title,.fld label{text-transform:none!important;letter-spacing:.1px!important;font-weight:700!important}
+.bal-lbl,.matcat-lbl,.brut-summary-title,.brut-row-lbl,.bento-lbl,.st,.sc-lbl,.dcl-lbl,.ai-histori-title,.cmp-lbl,.gn-lbl,.set-tit,.date-group,.t-name,.qfam-lbl,.cal-day-hdr,.aset-n-lbl,.as-lbl,.as-it-lbl,.tx-date-lbl,.gb-balance-lbl,.gb-stat-lbl,.wsc-lbl,.sum-strip-lbl,.spark-stat-card .ss-lbl,.chart-wf-title,.fld label{text-transform:none!important;letter-spacing:.1px!important;font-weight:700!important}
 [style*="text-transform:uppercase"]:not(input){text-transform:none!important;letter-spacing:.1px!important;font-weight:700!important}
 .tx-acc{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx-range{padding:2px 16px 8px;font-size:12px;font-weight:600;color:var(--txt3)}

@@ -8123,34 +8123,38 @@ function delTx(id){
   },{},{ icon:'🗑️', okLabel:'Hapus', danger:true });
 }
 
+function _resetMoreScroll(){
+  const pm=document.getElementById('pMore');
+  if(pm)pm.scrollTop=0;
+}
+
 // ── AKUN ──
 function showAkun(focusId){
-  goTab('more');
-  setTimeout(()=>{
-  let h=`<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">&lsaquo; Kembali</button><div class="inner-tit">Akun Keuangan</div></div>`;
+  if(curTab!=='more')goTab('more');
+  _resetMoreScroll();
+  let h=`<div class="inner"><div class="inner-hdr"><button type="button" class="inner-back" onclick="renderMore()">&lsaquo; Kembali</button><div class="inner-tit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-akun"/></svg>Akun Keuangan</div></div>`;
   // FIX #1: Total saldo semua akun dari hitungSaldoEfektif
   const total=totalSaldoEfektif();
-  h+=`<div class="sh"><span class="st">Total Saldo: ${rp(total)}</span><button class="slink" onclick="openAddAkun()">+ Tambah</button></div>`;
+  h+=`<div class="sh"><span class="st">Total Saldo: ${rp(total)}</span><button type="button" class="slink tgt-act" onclick="openAddAkun()">+ Tambah</button></div>`;
   S.akun.forEach(a=>{
     const rs=hitungSaldoEfektif(a.id);
     const txA=S.txs.filter(t=>_sameId(t.akun,a.id)||(_sameId(t.akunTo,a.id)&&t.subTipe==='tabungan'));
     const tabDalam=hitungTabunganDiAkun(a.id);
     const tabLegacy=hitungLegacyTabunganAkun(a.id);
     h+=`<div class="akun-card" style="flex-wrap:wrap">${ai(a.tipe,a.id)}
-      <div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe} &middot; ${txA.length} transaksi</div>${tabDalam>0?`<div style="font-size:12px;color:var(--p);font-weight:700;margin-top:2px">🎯 Termasuk tabungan ${rps(tabDalam)}</div>`:''}</div>
+      <div class="akun-inf"><div class="akun-name">${esc(a.nama)}</div><div class="akun-tipe">${a.tipe} &middot; ${txA.length} transaksi</div>${tabDalam>0?`<div style="font-size:12px;color:var(--p);font-weight:700;margin-top:2px">Termasuk tabungan ${rps(tabDalam)}</div>`:''}</div>
       <div style="text-align:right">
         <div class="akun-saldo ${rs>=0?'ai':'ae'}">${rps(rs)}</div>
         <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;align-items:center">
-          <button class="tgt44" onclick="showRekonSaldo(${_jsArg(a.id)})" style="background:linear-gradient(135deg,rgba(49,88,212,.12),rgba(124,58,237,.12));border:1px solid rgba(49,88,212,.25);border-radius:8px;color:var(--p);cursor:pointer;font-size:12px;font-weight:800;padding:3px 8px;font-family:inherit">⚖️ Sesuaikan</button>
-          <button onclick="editAkun(${_jsArg(a.id)})" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;color:var(--txt2);cursor:pointer;font-size:12px;font-weight:700;padding:3px 8px;font-family:inherit" aria-label="Edit akun">✏️</button>
-          <button onclick="delAkun(${_jsArg(a.id)})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:13px">Hapus</button>
+          <button type="button" class="tgt44" onclick="showRekonSaldo(${_jsArg(a.id)})" style="background:linear-gradient(135deg,rgba(49,88,212,.12),rgba(124,58,237,.12));border:1px solid rgba(49,88,212,.25);border-radius:8px;color:var(--p);cursor:pointer;font-size:12px;font-weight:800;padding:3px 10px;font-family:inherit">Sesuaikan</button>
+          <button type="button" class="tgt-act" onclick="editAkun(${_jsArg(a.id)})" style="background:var(--surf2);border:1px solid var(--bdr);color:var(--txt2);font-size:12px;font-weight:700;font-family:inherit" aria-label="Edit akun ${esc(a.nama)}">Edit</button>
+          <button type="button" class="tgt-act" onclick="delAkun(${_jsArg(a.id)})" style="background:none;border:none;color:var(--txt3);font-size:12px;font-weight:600;font-family:inherit" aria-label="Hapus akun ${esc(a.nama)}">Hapus</button>
         </div>
       </div>${tabLegacy>0?`<div style="flex-basis:100%;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12px;font-weight:700;color:var(--gold2)">⚠️ ${rps(tabLegacy)} transaksi Nabung lama mengurangi saldo akun ini</span><button type="button" onclick="_convertLegacyTabungToDalam(${_jsArg(a.id)},'akun')" style="background:var(--p);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit">Pulihkan ke ATM</button></div>`:''}</div>`;
   });
   h+=`</div>`;
   document.getElementById('moreBody').innerHTML=h;
-  if(focusId) setTimeout(()=>showRekonSaldo(focusId),150);
-  },50);
+  if(focusId) setTimeout(()=>showRekonSaldo(focusId),100);
 }
 function editAkun(id){
   const akun=S.akun.find(a=>_sameId(a.id,id));
@@ -8527,11 +8531,12 @@ function showTxAdvFilter(){
 }
 
 function showKat(){
+  _resetMoreScroll();
   const autoOn=!S.config||S.config.autoKat!==false;
   const rules=(S.config&&Array.isArray(S.config.katRules))?S.config.katRules:[];
-  const katRow=(k,lbl,col='var(--txt3)')=>`<div class="rank-item"><div style="font-size:18px">${ki(k.id)}</div><div class="rk-inf"><div class="rk-name">${esc(k.nama)}</div><div style="font-size:12px;color:${col}">${lbl}</div></div><button onclick="editKat(${_jsArg(k.id)})" style="background:none;border:none;color:var(--txt2);cursor:pointer;font-size:12px;margin-right:8px" aria-label="Edit kategori">✏️</button><button onclick="delKat(${_jsArg(k.id)})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:12px">Hapus</button></div>`;
-  let h=`<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit">Kategori</div></div>`;
-  h+=`<div class="sh"><span class="st">✨ Pemetaan Kata Kunci</span><button class="slink" onclick="openAddKatRule()">+ Tambah Aturan</button></div>`;
+  const katRow=(k,lbl,col='var(--txt3)')=>`<div class="rank-item"><div style="font-size:18px">${ki(k.id)}</div><div class="rk-inf"><div class="rk-name">${esc(k.nama)}</div><div style="font-size:12px;color:${col}">${lbl}</div></div><button type="button" class="tgt-act" onclick="editKat(${_jsArg(k.id)})" style="background:var(--surf2);border:1px solid var(--bdr);color:var(--txt2);font-size:12px;font-weight:700;margin-right:6px" aria-label="Edit kategori ${esc(k.nama)}">Edit</button><button type="button" class="tgt-act" onclick="delKat(${_jsArg(k.id)})" style="background:none;border:none;color:var(--txt3);font-size:12px;font-weight:600" aria-label="Hapus kategori ${esc(k.nama)}">Hapus</button></div>`;
+  let h=`<div class="inner"><div class="inner-hdr"><button type="button" class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-kategori"/></svg>Kategori</div></div>`;
+  h+=`<div class="sh"><span class="st">Pemetaan Kata Kunci</span><button type="button" class="slink tgt-act" onclick="openAddKatRule()">+ Tambah Aturan</button></div>`;
   h+=`<div class="card" style="margin-bottom:14px">
     <div class="rank-item" style="justify-content:space-between;gap:10px">
       <div class="rk-inf">
@@ -8551,8 +8556,8 @@ function showKat(){
           <div class="rk-name" style="font-size:13px">${esc(r.keywords)}</div>
           <div style="font-size:12px;color:var(--p);font-weight:700;margin-top:2px">→ ${katLbl}</div>
         </div>
-        <button onclick="openAddKatRule(${_jsArg(r.id)})" style="background:none;border:none;color:var(--txt2);cursor:pointer;font-size:12px;margin-right:8px" aria-label="Edit aturan">✏️</button>
-        <button onclick="delKatRule(${_jsArg(r.id)})" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:12px">Hapus</button>
+        <button type="button" class="tgt-act" onclick="openAddKatRule(${_jsArg(r.id)})" style="background:var(--surf2);border:1px solid var(--bdr);color:var(--txt2);font-size:12px;font-weight:700;margin-right:6px" aria-label="Edit aturan">Edit</button>
+        <button type="button" class="tgt-act" onclick="delKatRule(${_jsArg(r.id)})" style="background:none;border:none;color:var(--txt3);font-size:12px;font-weight:600" aria-label="Hapus aturan">Hapus</button>
       </div>`;
     });
   }
@@ -9115,6 +9120,7 @@ function openBudgetTemplates(){
 }
 
 function showBudget(){
+  _resetMoreScroll();
   const mn=txMonth(budgetM,budgetY);
   const curCy=getCurrentCycleMY();
   const rng=getCycleRange(budgetM,budgetY);
@@ -9168,11 +9174,11 @@ function showBudget(){
 
   let h=`<div class="inner">
   <div class="inner-hdr">
-    <button class="inner-back" onclick="_backFromBudget()">&lsaquo; Kembali</button>
-    <div class="inner-tit">🎯 Budget</div>
-    <div style="display:flex;gap:6px">
-      <button onclick="openBudgetTemplates()" style="background:var(--surf2);color:var(--p);border:1px solid var(--bdr);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer">⚡ Template</button>
-      <button onclick="openAddBudget()" style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer">+ Tambah</button>
+    <button type="button" class="inner-back" onclick="_backFromBudget()">&lsaquo; Kembali</button>
+    <div class="inner-tit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-budget"/></svg>Budget</div>
+    <div style="display:flex;gap:6px;margin-left:auto">
+      <button type="button" class="tgt-act" onclick="openBudgetTemplates()" style="background:var(--surf2);color:var(--p);border:1px solid var(--bdr);font-size:12px;font-weight:700">Template</button>
+      <button type="button" class="tgt-act" onclick="openAddBudget()" style="background:var(--p);color:#fff;border:none;font-size:12px;font-weight:700">+ Tambah</button>
     </div>
   </div>
 
@@ -9635,6 +9641,7 @@ function showNotifSetupSheet(){
   openSheet('ovGen');
 }
 function showSetting(){
+  _resetMoreScroll();
   const cfg=S.config;
   const thms=[
     {id:'',        label:'Deep Indigo',  clr:'#4F46E5', grad:'linear-gradient(135deg,#4F46E5,#173B7A)',  tag:'Default'},
@@ -9667,7 +9674,7 @@ function showSetting(){
   const autoLockTxt=S.config.autoLock==='off'?'Nonaktif':S.config.autoLock?(S.config.autoLock+' menit'):'5 menit';
   // SVG helper untuk set-ico
   const sico=(id,clr)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" style="color:${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
-  let h=`<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit" style="display:flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><use href="#ico-settings"/></svg>Pengaturan</div></div>
+  let h=`<div class="inner"><div class="inner-hdr"><button type="button" class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><use href="#ico-settings"/></svg>Pengaturan</div></div>
 
   <div class="set-sec"><div class="set-tit">Profil</div>
     <div class="set-item" onclick="editNama()"><div class="set-ico ic-p">${sico('user','#4338CA')}</div><div class="set-inf"><div class="set-name">Nama Pengguna</div><div class="set-sub">${esc(cfg.nama)}</div></div><span class="set-arrow">›</span></div>
@@ -9772,9 +9779,8 @@ function showSetting(){
 
   <div class="set-sec"><div class="set-tit">Export & Backup</div>
     <div class="set-item" onclick="showExportOptions()"><div class="set-ico ic-g">${sico('laporan','#059669')}</div><div class="set-inf"><div class="set-name">Export Excel</div><div class="set-sub">Export dengan filter rentang tanggal</div></div><span class="set-arrow">›</span></div>
-    <div class="set-item" onclick="exportJSON();toast('✅ Backup tersimpan!')"><div class="set-ico ic-p">${sico('backup','#4338CA')}</div><div class="set-inf"><div class="set-name">Backup Sekarang</div><div class="set-sub">${(()=>{const lb=localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Simpan data ke Spreadsheet Backup';})()}</div></div><span class="set-arrow">›</span></div>
+    <div class="set-item" onclick="exportJSON();toast('✅ Backup tersimpan!')"><div class="set-ico ic-p">${sico('backup','#4338CA')}</div><div class="set-inf"><div class="set-name">Backup Sekarang (.json)</div><div class="set-sub">${(()=>{const lb=localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Simpan salinan file cadangan lokal';})()}</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="toggleAutoBackup();showSetting()"><div class="set-ico ic-o">${sico('bell','#D97706')}</div><div class="set-inf"><div class="set-name">Backup Otomatis Harian</div><div class="set-sub">${cfg.autoBackup!==false?'Aktif · Pengingat backup harian':'Nonaktif'}</div></div><div class="sw ${cfg.autoBackup!==false?'on':''}"></div></div>
-    <div class="set-item" onclick="showBackupCenter()"><div class="set-ico ic-y">${sico('backup','#B45309')}</div><div class="set-inf"><div class="set-name">Backup & Restore Data</div><div class="set-sub">Simpan & pulihkan salinan data lengkap</div></div><span class="set-arrow">›</span></div>
     ${!_isStandaloneMode()?'<div class="set-item" onclick="triggerInstall()"><div class="set-ico ic-p">'+sico('install','#4338CA')+'</div><div class="set-inf"><div class="set-name">Pasang Aplikasi (PWA)</div><div class="set-sub">Pasang di layar utama untuk akses offline penuh</div></div><span class="set-arrow">›</span></div>':''}
   </div>
 
@@ -10003,32 +10009,32 @@ function disPw(){_confirm('Nonaktifkan kata sandi?', ()=>{S.config.password='';L
 // ── EXPORT / IMPORT ──
 function openExportMenu(){
   const sh=document.getElementById('genSheet');
-  sh.innerHTML=`<div class="sheet-handle"></div><div class="sheet-title">📤 Export & Backup Data</div>
-    <div style="font-size:12px;color:var(--txt3);margin:-4px 0 14px;font-weight:600">Pilih format sesuai kebutuhanmu</div>
+  sh.innerHTML=`<div class="sheet-handle"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+      <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-export"/></svg>Export Excel</div>
+    </div>
+    <div style="font-size:12px;color:var(--txt3);margin:0 0 14px;font-weight:600">Unduh laporan transaksi dalam format spreadsheet (.xlsx)</div>
 
-    <div style="font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--txt3);text-transform:uppercase;margin-bottom:8px">📊 Export ke Excel</div>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-      <button onclick="exportExcel('semua');closeSheet('ovGen')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(135deg,#217346,#1a5c38);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
-        <span style="font-size:20px">📊</span>
-        <div><div style="font-size:13px;font-weight:800">Semua Transaksi</div><div style="font-size:12px;opacity:.75;margin-top:1px">Seluruh data + ringkasan bulanan & per kategori</div></div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
+      <button type="button" onclick="exportExcel('semua');closeSheet('ovGen')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:58px;background:linear-gradient(135deg,#217346,#1a5c38);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#ico-laporan"/></svg>
+        <div><div style="font-size:13px;font-weight:800">Semua Transaksi</div><div style="font-size:12px;opacity:.82;margin-top:1px">Seluruh data + ringkasan bulanan &amp; per kategori</div></div>
       </button>
-      <button onclick="exportExcel('bulan');closeSheet('ovGen')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(135deg,#388e3c,#2e7d32);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
-        <span style="font-size:20px">📅</span>
-        <div><div style="font-size:13px;font-weight:800">Bulan Ini Saja</div><div style="font-size:12px;opacity:.75;margin-top:1px">Hanya transaksi bulan berjalan</div></div>
+      <button type="button" onclick="exportExcel('bulan');closeSheet('ovGen')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:58px;background:linear-gradient(135deg,#388e3c,#2e7d32);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#ico-kalender"/></svg>
+        <div><div style="font-size:13px;font-weight:800">Bulan Ini Saja</div><div style="font-size:12px;opacity:.82;margin-top:1px">Hanya transaksi bulan berjalan</div></div>
       </button>
-      <button onclick="exportExcel('pilih')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
-        <span style="font-size:20px">🗓️</span>
-        <div><div style="font-size:13px;font-weight:800">Pilih Periode</div><div style="font-size:12px;opacity:.75;margin-top:1px">Tentukan rentang tanggal sendiri</div></div>
+      <button type="button" onclick="exportExcel('pilih')" style="display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:58px;background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff;border:none;border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#ico-tx"/></svg>
+        <div><div style="font-size:13px;font-weight:800">Pilih Periode</div><div style="font-size:12px;opacity:.82;margin-top:1px">Tentukan rentang tanggal sendiri</div></div>
       </button>
     </div>
 
-    <div style="font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--txt3);text-transform:uppercase;margin-bottom:8px">💾 Backup Data</div>
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <button onclick="closeSheet('ovGen');setTimeout(showBackupCenter,100)" style="display:flex;align-items:center;gap:12px;padding:13px 16px;background:var(--surf2);border:1.5px solid var(--bdr2);border-radius:14px;font-family:inherit;cursor:pointer;text-align:left;width:100%">
-        <span style="font-size:20px">🔄</span>
-        <div><div style="font-size:13px;font-weight:800;color:var(--txt)">Backup & Restore</div><div style="font-size:12px;color:var(--txt3);margin-top:1px">Simpan semua data — bisa dipulihkan kapan saja</div></div>
-      </button>
-    </div>`;
+    <button type="button" onclick="closeSheet('ovGen');setTimeout(showBackupCenter,100)" style="width:100%;min-height:44px;padding:10px 14px;background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;font-family:inherit;font-size:12px;font-weight:700;color:var(--txt2);cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+      <span>Butuh salinan cadangan penuh (.json / Google Sheets)?</span>
+      <span style="color:var(--p)">Backup &amp; Restore ›</span>
+    </button>`;
   openSheet('ovGen');
 }
 function _xlsxStyleHeader(ws, ncols){
@@ -11005,8 +11011,8 @@ function showBackupSpreadsheet(){
 
   sh.innerHTML=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center">✕</button>
-    <div class="sheet-title" style="margin-bottom:0">💾 Backup &amp; Export</div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-backup"/></svg>Backup &amp; Restore</div>
   </div>
 
   <!-- Status Info -->
@@ -12027,8 +12033,8 @@ function showAnggota(){
 
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
-    <div class="sheet-title" style="margin-bottom:0">👨‍👩‍👧 Pelacak Pengeluaran Keluarga</div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-family"/></svg>Pelacak Pengeluaran Keluarga</div>
   </div>
   <div style="background:var(--surf3);border-radius:13px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--bdr)">
     <div style="font-size:12px;font-weight:700;color:var(--txt3);margin-bottom:4px">💡 Cara Pakai</div>
@@ -12170,12 +12176,13 @@ function delAnggota(id){
 // ── HUTANG PIUTANG ──
 function showHutang(){
   const sh=document.getElementById('genSheet');
-  const totalHutang=S.hutang.filter(h=>h.tipe==='hutang'&&h.sisa>0).reduce((s,h)=>s+h.sisa,0);
-  const totalPiutang=S.hutang.filter(h=>h.tipe==='piutang'&&h.sisa>0).reduce((s,h)=>s+h.sisa,0);
+  const hutangList=S.hutang.filter(h=>h.tipeDetail!=='cicilan');
+  const totalHutang=hutangList.filter(h=>h.tipe==='hutang'&&h.sisa>0).reduce((s,h)=>s+h.sisa,0);
+  const totalPiutang=hutangList.filter(h=>h.tipe==='piutang'&&h.sisa>0).reduce((s,h)=>s+h.sisa,0);
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
-    <div class="sheet-title" style="margin-bottom:0">💸 Hutang & Piutang</div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-hutang"/></svg>Hutang &amp; Piutang</div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px">
     <div class="hut-sum-exp" style="border-radius:13px;padding:12px">
@@ -12188,8 +12195,8 @@ function showHutang(){
     </div>
   </div>`;
 
-  if(S.hutang.length){
-    S.hutang.filter(h=>h.sisa>0).forEach(hut=>{
+  if(hutangList.length){
+    hutangList.filter(h=>h.sisa>0).forEach(hut=>{
       const pct=hut.jumlah>0?Math.min(100,Math.round(((hut.jumlah-hut.sisa)/hut.jumlah)*100)):0;
       const isHutang=hut.tipe==='hutang';
       const clr=isHutang?'var(--exp)':'var(--inc)';
@@ -12212,21 +12219,21 @@ function showHutang(){
         <div style="height:5px;background:var(--bdr);border-radius:5px;overflow:hidden;margin-bottom:9px">
           <div style="height:100%;width:${pct}%;background:${clr};border-radius:5px;transition:width .6s"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <span style="font-size:12px;color:var(--txt3)">${pct}% lunas dari ${rps(hut.jumlah)}</span>
           <div style="display:flex;gap:6px">
-            <button onclick="bayarHutang(${_jsArg(hut.id)})" style="background:var(--inc);color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">💰 Bayar</button>
-            <button onclick="delHutang(${_jsArg(hut.id)})" style="background:var(--surf2);color:var(--txt2);border:1px solid var(--bdr);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer">🗑</button>
+            <button type="button" class="tgt-act" onclick="bayarHutang(${_jsArg(hut.id)})" style="background:var(--inc);color:#fff;border:none;font-size:12px;font-weight:700">Bayar</button>
+            <button type="button" class="tgt-act" onclick="delHutang(${_jsArg(hut.id)})" style="background:var(--surf2);color:var(--txt2);border:1px solid var(--bdr);font-size:12px" aria-label="Hapus ${esc(hut.nama)}">Hapus</button>
           </div>
         </div>
       </div>`;
     });
     // Lunas
-    const lunas=S.hutang.filter(h=>h.sisa<=0);
+    const lunas=hutangList.filter(h=>h.sisa<=0);
     if(lunas.length){
-      h+=`<div style="font-size:12px;font-weight:700;color:var(--txt3);text-transform:uppercase;margin:8px 0 6px">✓ Lunas (${lunas.length})</div>`;
+      h+=`<div style="font-size:12px;font-weight:700;color:var(--txt3);margin:8px 0 6px">Lunas (${lunas.length})</div>`;
       lunas.forEach(hut=>{
-        h+=`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bdr);opacity:.6">
+        h+=`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bdr);opacity:.65">
           <span style="font-size:16px">${hut.tipe==='hutang'?'💸':'🤝'}</span>
           <div style="flex:1;font-size:13px;font-weight:600;color:var(--txt);text-decoration:line-through">${esc(hut.nama)}</div>
           <span style="font-size:12px;font-weight:700;color:var(--inc)">✓ ${rps(hut.jumlah)}</span>
@@ -12234,9 +12241,9 @@ function showHutang(){
       });
     }
   } else {
-    h+=`<div style="text-align:center;padding:24px;color:var(--txt3)"><div style="font-size:36px;margin-bottom:8px">🤝</div><div style="font-size:14px;font-weight:600">Belum ada hutang/piutang</div></div>`;
+    h+=`<div style="text-align:center;padding:24px;color:var(--txt3)"><div style="font-size:36px;margin-bottom:8px">🤝</div><div style="font-size:14px;font-weight:600">Belum ada hutang/piutang</div><div style="font-size:12px;margin-top:4px">Untuk angsuran rutin/KPR, gunakan menu Cicilan &amp; KPR</div></div>`;
   }
-  h+=`<button onclick="openAddHutang()" style="width:100%;padding:13px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border:none;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px">+ Catat Hutang / Piutang</button>`;
+  h+=`<button type="button" onclick="openAddHutang()" style="width:100%;min-height:46px;padding:13px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border:none;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px">+ Catat Hutang / Piutang</button>`;
   sh.innerHTML=h;
   openSheet('ovGen');
 }
@@ -12364,8 +12371,8 @@ function showBelanja(){
   const sh=document.getElementById('genSheet');
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
-    <div class="sheet-title" style="margin-bottom:0">🛒 Daftar Belanja</div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-cart"/></svg>Daftar Belanja</div>
   </div>`;
   if(!S.belanja.length){
     h+=`<div style="text-align:center;padding:32px 20px;color:var(--txt3)">
@@ -12534,9 +12541,9 @@ function showTagihan(){
   const _nBtnClr=_nPerm==='granted'?'var(--inc)':_nPerm==='denied'?'var(--exp)':'var(--txt2)';
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
-    <div class="sheet-title" style="margin-bottom:0;flex:1">📅 Tagihan Rutin</div>
-    ${_nPerm==='unsupported'?'':`<button onclick="${_nBtnAct}" style="background:${_nBtnBg};border:1px solid var(--bdr);border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;color:${_nBtnClr};cursor:pointer">${_nBtnLbl}</button>`}
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;flex:1;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-tagihan"/></svg>Tagihan Rutin</div>
+    ${_nPerm==='unsupported'?'':`<button type="button" class="tgt-act" onclick="${_nBtnAct}" style="background:${_nBtnBg};border:1px solid var(--bdr);font-size:12px;font-weight:700;color:${_nBtnClr}">${_nBtnLbl}</button>`}
   </div>
   <input id="tagihanSrch" placeholder="🔍 Cari tagihan..." oninput="filterTagihanList()" style="width:100%;padding:10px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit;margin-bottom:12px">`;
   const now=new Date();
@@ -12736,8 +12743,8 @@ function showLapAnggota(){
   const bulanStr=cycleMonthLabel(cm,cy,{month:'long',year:'numeric'});
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
-    <div style="flex:1"><div class="sheet-title" style="margin-bottom:0">📊 Pengeluaran Per Anggota</div><div style="font-size:12px;color:var(--txt3);margin-top:2px">${bulanStr}</div></div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div style="flex:1"><div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-lapanggota"/></svg>Pengeluaran Per Anggota</div><div style="font-size:12px;color:var(--txt3);margin-top:2px">${bulanStr}</div></div>
   </div>`;
   if(!S.anggota.length){
     h+=`<div style="text-align:center;padding:24px;color:var(--txt3)">Belum ada anggota. Tambah dulu di halaman utama.</div>`;
@@ -12949,110 +12956,169 @@ function selAnggotaForm(id,el){
   });
 }
 
-// ── UPDATE MORE MENU dengan fitur baru ──
+// ── MENU LAINNYA (terstruktur, aksesibel, sinkron antar-modul) ──
 function renderMore(){
+  _resetMoreScroll();
   const _nowMid3=new Date();_nowMid3.setHours(0,0,0,0);
+  const hutangOnly=S.hutang.filter(h=>h.tipeDetail!=='cicilan');
+  const activeHutang=hutangOnly.filter(h=>h.sisa>0);
+  const overdueH=hutangOnly.filter(h=>{if(h.tipe!=='hutang'||!h.jatuhTempo||!(h.sisa>0))return false;const jt=_parseLocalDate(h.jatuhTempo);return !isNaN(jt.getTime())&&new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())<_nowMid3;}).length;
+  const cicilanActive=S.hutang.filter(h=>h.tipeDetail==='cicilan'&&h.sisa>0);
+  const cicilanMonthly=cicilanActive.reduce((s,c)=>s+(+c.cicilan||0),0);
+  const unpaidTagihan=S.tagihan.filter(t=>!t.lunas).length;
   const soon=S.tagihan.filter(t=>{if(t.lunas||!t.tgl)return false;const jt=_parseLocalDate(t.tgl);if(isNaN(jt.getTime()))return false;const diff=Math.round((new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())-_nowMid3)/86400000);return diff<=7&&diff>=-2;}).length;
-  const overdueH=S.hutang.filter(h=>{if(h.tipe!=='hutang'||!h.jatuhTempo||!(h.sisa>0))return false;const jt=_parseLocalDate(h.jatuhTempo);return !isNaN(jt.getTime())&&new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())<_nowMid3;}).length;
   const notif=getActiveNotifications().length;
   const _cc=LS.g('cloudCfg');
   const asetTotal=hitungTotalAset();
-  // helpers
-  const mRow=(ico,icoBg,icoStroke,label,sub,fn,badge='',isLast=false)=>`
-    <div onclick="${fn}" class="more-row" style="display:flex;align-items:center;gap:14px;padding:13px 16px;cursor:pointer;${isLast?'':'border-bottom:1px solid var(--bdr);'}" ontouchstart="this.style.background='var(--surf2)'" ontouchend="this.style.background=''">
-      <div style="width:40px;height:40px;border-radius:12px;background:rgba(49,88,212,.09);color:var(--p);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-        ${ico.startsWith('<')?ico.replace(/stroke="#[0-9A-Fa-f]{3,8}"/g,'stroke="currentColor"').replace(/fill="#[0-9A-Fa-f]{3,8}"/g,'fill="currentColor"'):`<span style="font-size:19px;filter:grayscale(1)">${ico}</span>`}
-      </div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:800;color:var(--txt);line-height:1.2">${label}</div>
-        ${sub?`<div style="font-size:12px;color:var(--txt3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div>`:''}
-      </div>
-      ${badge?`<div style="flex-shrink:0">${badge}</div>`:''}
-      <div style="color:var(--txt3);font-size:16px;flex-shrink:0">›</div>
-    </div>`;
+  const totalTabAll=totalTabunganAkumulasi();
+  const totalSaldo=totalSaldoEfektif();
+  const activeBelanja=(S.belanja||[]).filter(b=>b.items&&b.items.some(i=>!i.done)).length;
+  const autoKatOn=!S.config||S.config.autoKat!==false;
 
-  const mSec=(label)=>(label=String(label).replace(/^[^\w]+\s*/u,''),`<div style="padding:18px 16px 6px;font-size:12px;font-weight:800;letter-spacing:.8px;color:var(--txt3);text-transform:none">${label}</div>`);
-
-  const mBadge=(txt,col)=>`<span style="background:${col};color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:20px">${txt}</span>`;
-  const mTag=(txt,col='var(--p)')=>`<span style="background:var(--surf2);color:${col};font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px;border:1px solid var(--bdr2)">${txt}</span>`;
-
-  // Budget pct
-  let budgetPct='';
-  if(S.budget.length){
-    const {m:cm2,y:cy2}=getCurrentCycleMY();const mn2=txMonth(cm2,cy2);
-    const spent=S.budget.reduce((s,b)=>{const exp=mn2.filter(t=>isRealExpense(t)&&_sameId(t.kat,b.katId)).reduce((ss,t)=>ss+(+t.jumlah),0);return s+exp;},0);
-    const tot=S.budget.reduce((s,b)=>s+b.amount,0);
-    const pct=tot>0?Math.round((spent/tot)*100):0;
-    const col=pct>=100?'var(--exp)':pct>=80?'var(--gold)':'var(--inc)';
-    budgetPct=`<span style="font-size:12px;font-weight:800;color:${col}">${pct}%</span>`;
-  }
-
-  const backupSub=(()=>{const lb=localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'⚠️ Belum pernah backup';})();
-  const cloudSub=_cc&&_cc.roomId?(_syncPermDenied?'⚠️ Akses ditolak · '+esc(_cc.roomId||''):'✅ Aktif · '+esc(_cc.roomId||'')):'Belum terhubung';
-  const pushConfigured=typeof ukpPushConfigured==='function'&&ukpPushConfigured();
-  const pushActive=typeof ukpPushIsActive==='function'&&ukpPushIsActive();
-  const pushBadge=pushActive?mTag('✅ AKTIF','var(--inc)'):(!pushConfigured?mTag('INFO'):'');
-  const icoSvg=(id,clr,bg)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" style="color:${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
-
-  // Icon bg yang adaptif: di Neon Dark pakai alpha dari warna asli, tema lain pakai warna terang
   const _body=document.body;
   const _isNeon=_body.classList.contains('th-neondark');
   const _isDark=_body.classList.contains('dk');
   const _mkBg=(lightBg,accentRgb)=>_isNeon?`rgba(${accentRgb},.15)`:_isDark?`rgba(${accentRgb},.18)`:lightBg;
+  const icoSvg=(id,clr)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" style="color:${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
 
-  document.getElementById('moreBody').innerHTML=`
-  <!-- ── HEADER TIPIS ── -->
-  <div style="padding:18px 16px 14px;padding-top:calc(18px + env(safe-area-inset-top,0));background:var(--hdr-grad,linear-gradient(135deg,var(--p) 0%,var(--p2) 100%));position:relative;overflow:hidden">
-    <div style="font-size:18px;font-weight:800;color:#fff;letter-spacing:-.3px;position:relative;z-index:1">Menu</div>
-    <div style="font-size:12px;color:rgba(255,255,255,.88);margin-top:3px;position:relative;z-index:1">${S.txs.length} transaksi · ${S.akun.length} akun · ${S.anggota.length} anggota
-      ${notif>0?`· <span style="color:#FFD9A8;font-weight:700">${notif} perlu perhatian</span>`:''}
+  const mRow=(icoId,clr,icoBg,label,sub,fn,rightHtml='')=>`
+    <button type="button" onclick="${fn}" class="more-row">
+      <span class="more-row-ico" style="background:${icoBg};color:${clr}">${icoSvg(icoId,clr)}</span>
+      <span class="more-row-body">
+        <span class="more-row-title" style="display:block">${label}</span>
+        ${sub?`<span class="more-row-sub">${sub}</span>`:''}
+      </span>
+      <span class="more-row-end">
+        ${rightHtml}
+        <span class="more-chev" aria-hidden="true">›</span>
+      </span>
+    </button>`;
+
+  const mSec=(label)=>`<div class="more-sec">${label}</div>`;
+  const mAlert=(txt,warn=false)=>`<span class="more-alert-pill${warn?' warn':''}">${txt}</span>`;
+  const mStatus=(txt,tone='')=>`<span class="more-status${tone?' '+tone:''}">${txt}</span>`;
+
+  // Budget status
+  let budgetSub='Atur batas pengeluaran bulanan';
+  let budgetRight=mStatus('Atur','info');
+  if(S.budget.length){
+    const {m:cm2,y:cy2}=getCurrentCycleMY();
+    const mn2=txMonth(cm2,cy2);
+    let overCnt=0;
+    const spent=S.budget.reduce((s,b)=>{
+      const exp=mn2.filter(t=>isRealExpense(t)&&_sameId(t.kat,b.katId)).reduce((ss,t)=>ss+(+t.jumlah),0);
+      if(exp>b.amount)overCnt++;
+      return s+exp;
+    },0);
+    const tot=S.budget.reduce((s,b)=>s+b.amount,0);
+    const pct=tot>0?Math.round((spent/tot)*100):0;
+    budgetSub=`${S.budget.length} kategori aktif`+(overCnt>0?` · ${overCnt} melewati batas`:'');
+    budgetRight=overCnt>0?mAlert(pct+'%'):mStatus(pct+'%',pct>=80?'warn':'ok');
+  }
+
+  const hutangSub=activeHutang.length
+    ?`${activeHutang.length} catatan aktif${overdueH>0?' · '+overdueH+' lewat tempo':''}`
+    :'Pantau hutang & piutang personal';
+  const hutangRight=overdueH>0?mAlert(overdueH+' lewat'):(activeHutang.length?mStatus(activeHutang.length+' aktif'):'');
+
+  const tagihanSub=unpaidTagihan
+    ?`${unpaidTagihan} belum dibayar${soon>0?' · '+soon+' segera jatuh tempo':''}`
+    :'Listrik, air, internet & langganan';
+  const tagihanRight=soon>0?mAlert(soon+' segera',true):(unpaidTagihan?mStatus(unpaidTagihan+' tagihan'):'');
+
+  const cicilanSub=cicilanActive.length
+    ?`${cicilanActive.length} aktif${cicilanMonthly>0?' · '+rps(cicilanMonthly)+'/bln':''}`
+    :'Tracker angsuran & KPR';
+  const cicilanRight=cicilanActive.length?mStatus(cicilanActive.length+' aktif'):'';
+
+  const user=_auth&&_auth.currentUser;
+  const roleLbl=_cc&&_cc.role==='member'?'Anggota Room':'Pemilik Room';
+  const accSub=user
+    ?(esc(user.email||'')+(_cc&&_cc.roomId?' · '+roleLbl:' · belum pilih room'))
+    :(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Masuk atau daftar untuk sync cloud');
+  const accRight=user
+    ?((_cc&&_cc.roomId)?mStatus('Masuk','ok'):mAlert('Pilih room',true))
+    :mStatus('Lokal');
+
+  const cloudSub=_cc&&_cc.roomId
+    ?(_syncPermDenied?'Akses ditolak · gabung ulang room '+esc(_cc.roomId):'Tersinkron · Room '+esc(_cc.roomId))
+    :(user?'Siap dihubungkan ke room keluarga':'Masuk akun dulu untuk sync multi-HP');
+  const cloudRight=_cc&&_cc.roomId
+    ?(_syncPermDenied?mAlert('Ditolak'):mStatus('Aktif','ok'))
+    :mStatus('Nonaktif');
+
+  const pushConfigured=typeof ukpPushConfigured==='function'&&ukpPushConfigured();
+  const pushActive=typeof ukpPushIsActive==='function'&&ukpPushIsActive();
+  const notifPerm='Notification' in window?Notification.permission:'unsupported';
+  const pushSub=pushActive
+    ?'Aktif di perangkat ini · ketuk untuk atur'
+    :(!pushConfigured
+      ?'Server push belum aktif · notif lokal tetap berjalan'
+      :(notifPerm==='denied'?'Izin notifikasi diblokir di browser':'Dapat notif saat pasangan catat transaksi'));
+  const pushRight=pushActive
+    ?mStatus('Aktif','ok')
+    :(notifPerm==='denied'&&pushConfigured?mAlert('Diblokir'):(!pushConfigured?mStatus('Lokal','info'):''));
+
+  const backupSub=(()=>{
+    const lb=localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup');
+    return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'Belum pernah backup — simpan salinan data';
+  })();
+  const hasBackup=!!(localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup'));
+  const backupRight=hasBackup?mStatus('Aman','ok'):mStatus('Belum','warn');
+
+  const bodyEl=document.getElementById('moreBody');
+  if(!bodyEl)return;
+  bodyEl.innerHTML=`
+  <div class="more-hdr">
+    <div class="more-hdr-top">
+      <div>
+        <div class="more-hdr-tit">Menu</div>
+        <div class="more-hdr-meta">${S.txs.length} transaksi · ${S.akun.length} akun · ${S.anggota.length} anggota</div>
+      </div>
+      ${notif>0?`<button type="button" class="more-notif-btn" onclick="showNotifCenter()" aria-label="Buka ${notif} notifikasi penting">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-bell"/></svg>
+        <span>${notif} perlu perhatian ›</span>
+      </button>`:''}
     </div>
   </div>
 
+  <div class="more-cards-grid">
+    <div class="more-grp">
+      ${mSec('Keuangan &amp; Perencanaan')}
+      ${mRow('budget','#7C3AED',_mkBg('#EDE9FE','124,58,237'),'Budget Bulanan',budgetSub,'showBudget()',budgetRight)}
+      ${mRow('goal','#0369A1',_mkBg('#E0F2FE','3,105,161'),'Tabungan &amp; Goals',S.tabungan.length?`${S.tabungan.length} goal · total ${rps(totalTabAll)}`:(totalTabAll>0?`Terkumpul ${rps(totalTabAll)}`:'Buat target &amp; pantau progress'),"goTab('tab')",S.tabungan.length?mStatus(S.tabungan.length+' goal','info'):'')}
+      ${mRow('hutang','#DC2626',_mkBg('#FEE2E2','220,38,38'),'Hutang &amp; Piutang',hutangSub,'showHutang()',hutangRight)}
+      ${mRow('tagihan','#D97706',_mkBg('#FEF3C7','217,119,6'),'Tagihan Rutin',tagihanSub,'showTagihan()',tagihanRight)}
+      ${mRow('cicilan','#B45309',_mkBg('#FFEDD5','180,83,9'),'Cicilan &amp; KPR',cicilanSub,'showCicilan()',cicilanRight)}
+      ${mRow('aset','#92400E',_mkBg('#FEF3C7','146,64,14'),'Aset &amp; Kekayaan',S.aset.length?rps(asetTotal)+' · '+S.aset.length+' item':'Catat emas, properti &amp; investasi','showAsetPage()')}
+    </div>
 
+    <div class="more-grp">
+      ${mSec('Keluarga &amp; Master Data')}
+      ${mRow('lapanggota','#1565C0',_mkBg('#DBEAFE','21,101,192'),'Laporan per Anggota','Pantau pengeluaran tiap anggota keluarga','showLapAnggota()')}
+      ${mRow('cart','#065F46',_mkBg('#D1FAE5','6,95,70'),'Daftar Belanja',activeBelanja?`${activeBelanja} daftar belum selesai`:'Buat &amp; kelola checklist belanja','showBelanja()',activeBelanja?mStatus(activeBelanja+' aktif','info'):'')}
+      ${mRow('family','#2563EB',_mkBg('#EFF6FF','37,99,235'),'Kelola Anggota',S.anggota.length+' anggota keluarga terdaftar','showAnggota()')}
+      ${mRow('akun','#173B7A',_mkBg('#E0E7FF','55,48,163'),'Akun Keuangan',`${S.akun.length} akun · saldo ${rps(totalSaldo)}`,'showAkun()')}
+      ${mRow('kategori','#5B21B6',_mkBg('#EDE9FE','91,33,182'),'Kategori',`${S.kat.length} kategori · auto-deteksi ${autoKatOn?'aktif':'off'}`,'showKat()')}
+    </div>
 
-  <!-- ── KEUANGAN ── -->
-  <div style="margin:16px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('Keuangan')}
-    ${mRow(icoSvg('budget','#7C3AED','')       ,_mkBg('#EDE9FE','124,58,237')  ,'','Budget Bulanan',S.budget.length?`${S.budget.length} kategori aktif`:'Atur batas pengeluaran','showBudget()',budgetPct||mTag('Mulai'))}
-    ${mRow(icoSvg('hutang','#DC2626','')        ,_mkBg('#FFCDD2','220,38,38')   ,'','Hutang & Piutang','Pantau & kelola jatuh tempo','showHutang()',overdueH>0?mBadge(overdueH+' !!','var(--exp)'):'')}
-    ${mRow(icoSvg('tagihan','#D97706','')       ,_mkBg('#FFE8CC','217,119,6')   ,'','Tagihan Rutin','Listrik, air, internet & lainnya','showTagihan()',soon>0?mBadge(soon,'var(--gold)'):'')}
-    ${mRow(icoSvg('cicilan','#D97706','')       ,_mkBg('#FFF0D6','217,119,6')   ,'','Cicilan & KPR','Tracker angsuran & pinjaman','showCicilan()','')}
-    ${mRow(icoSvg('aset','#92400E',''),_mkBg('#FEF3C7','146,64,14'),'','Aset & Kekayaan',S.aset.length?rps(asetTotal)+' · '+S.aset.length+' item':'Catat properti & investasi','showAsetPage()','',true)}
+    <div class="more-grp">
+      ${mSec('Cloud &amp; Notifikasi')}
+      ${mRow('user','#4338CA',_mkBg('#E0E7FF','67,56,202'),'Akun &amp; Room Keluarga',accSub,'accountRowTap()',accRight)}
+      ${mRow('cloud','#5B21B6',_mkBg('#EDE9FE','91,33,182'),'Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',cloudRight)}
+      ${mRow('bell','#D97706',_mkBg('#FEF3C7','217,119,6'),'Notifikasi Transaksi',pushSub,'ukpPushToggle()',pushRight)}
+    </div>
+
+    <div class="more-grp">
+      ${mSec('Sistem &amp; Pencadangan')}
+      ${mRow('backup','#065F46',_mkBg('#D1FAE5','6,95,70'),'Backup &amp; Restore',backupSub,'showBackupCenter()',backupRight)}
+      ${mRow('export','#1565C0',_mkBg('#DBEAFE','21,101,192'),'Export Excel','Unduh laporan transaksi (.xlsx)','openExportMenu()')}
+      ${!_isStandaloneMode()?mRow('install','#2563EB',_mkBg('#DBEAFE','37,99,235'),'Pasang Aplikasi (PWA)','Akses offline cepat dari layar utama','triggerInstall()',mStatus('Offline','info')):''}
+      ${mRow('settings','#B45309',_mkBg('#FEF3C7','180,83,9'),'Pengaturan Lengkap','PIN, tema, mata uang &amp; keamanan','showSetting()')}
+    </div>
   </div>
 
-  <!-- ── PERENCANAAN ── -->
-  <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('Perencanaan')}
-    ${mRow(icoSvg('goal','#0369A1','')         ,_mkBg('#E0F2FE','3,105,161')    ,'','Tabungan & Goals',S.tabungan.length?S.tabungan.length+' goal aktif':'Buat target & pantau progress',"goTab('tab')",'',true)}
-  </div>
-
-  <!-- ── KELUARGA ── -->
-  <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('Keluarga')}
-    ${mRow(icoSvg('lapanggota','#1565C0','')    ,_mkBg('#CCE5FF','21,101,192')   ,'','Laporan per Anggota','Pantau pengeluaran tiap orang','showLapAnggota()','')}
-    ${mRow(icoSvg('cart','#065F46','')          ,_mkBg('#D1FAE5','6,95,70')      ,'','Daftar Belanja','Buat & kelola list belanja','showBelanja()','')}
-    ${mRow(icoSvg('family','#2563EB',''),_mkBg('#EFF6FF','59,130,246'),'','Kelola Anggota',S.anggota.length+' anggota keluarga','showAnggota()','',true)}
-  </div>
-
-  <!-- ── PENGATURAN & DATA ── -->
-  <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('Pengaturan & Data')}
-    ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
-    ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
-    ${mRow(icoSvg('user','#4338CA',''),_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?(esc(_auth.currentUser.email||'')+(_cc&&_cc.roomId?'':' · belum pilih room')):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
-    ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('SYNC'))}
-    ${mRow(icoSvg('bell','#D97706',''),_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',pushBadge)}
-    ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
-    ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
-    ${!_isStandaloneMode()?mRow(icoSvg('install','#2563EB',''),_mkBg('#DBEAFE','49,88,212'),'','Pasang Aplikasi (PWA)','Akses offline cepat dari layar utama','triggerInstall()',mTag('OFFLINE')):''}
-    ${mRow(icoSvg('settings','#B45309',''),_mkBg('#FEF3C7','234,179,8'),'','Pengaturan Lengkap','PIN, tema, notifikasi & keamanan','showSetting()','',true)}
-  </div>
-
-  <!-- ── FOOTER ── -->
-  <div style="padding:16px;text-align:center">
-    <div style="font-size:12px;color:var(--txt3);font-weight:600">UangKu Pro ${APP_VERSION} · Family Finance App</div>
-  </div>`;
+  <div class="more-footer">UangKu Pro ${APP_VERSION} · Family Finance App</div>`;
 }
 
 // ── CICILAN / KPR TRACKER ──
@@ -13061,8 +13127,8 @@ function showCicilan(){
   const cicilans=S.hutang.filter(h=>h.tipeDetail==='cicilan');
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
-    <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center">‹</button>
-    <div class="sheet-title" style="margin-bottom:0">🏦 Tracker Cicilan & KPR</div>
+    <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
+    <div class="sheet-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-cicilan"/></svg>Tracker Cicilan &amp; KPR</div>
   </div>`;
   if(!cicilans.length){
     h+=`<div style="text-align:center;padding:28px 20px;color:var(--txt3)">
@@ -13357,13 +13423,14 @@ const ASET_TYPES=[
 ];
 
 function showAsetPage(){
+  _resetMoreScroll();
   const totalAset=hitungTotalAset();
   const totalSaldo=S.akun.reduce((s,a)=>s+hitungSaldoEfektif(a.id),0);
   const totalHutang=S.hutang.filter(h=>h.tipe==='hutang').reduce((s,h)=>s+h.sisa,0);
   const netWorth=totalAset+totalSaldo-totalHutang;
   const asetPerTipe={};
   S.aset.forEach(a=>{const v=hitungNilaiAset(a);asetPerTipe[a.tipe]=(asetPerTipe[a.tipe]||0)+v;});
-  let h='<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">&#x2039; Kembali</button><div class="inner-tit">&#x1F4B0; Aset & Kekayaan</div></div>';
+  let h='<div class="inner"><div class="inner-hdr"><button type="button" class="inner-back" onclick="renderMore()">&#x2039; Kembali</button><div class="inner-tit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-aset"/></svg>Aset &amp; Kekayaan</div></div>';
 
   // T3-16: Net Worth banner (dipindah dari beranda)
   h+=renderNetWorthBanner();
@@ -13398,7 +13465,7 @@ function showAsetPage(){
           +'<div class="aset-ico" style="background:'+asetDef.bg+'">'+asetDef.ico+'</div>'
           +'<div style="flex:1"><div class="aset-tit">'+esc(a.nama)+'</div>'
           +'<div class="aset-sub">'+esc(a.tempat||'Dipegang sendiri')+'</div></div>'
-          +'<button onclick="delAset('+_jsArg(a.id)+')" style="background:none;border:none;color:var(--txt3);cursor:pointer;font-size:16px;padding:4px">&#x2715;</button>'
+          +'<button type="button" class="tgt-act" onclick="delAset('+_jsArg(a.id)+')" aria-label="Hapus aset '+esc(a.nama)+'" style="background:none;border:none;color:var(--txt3);font-size:16px">&#x2715;</button>'
           +'</div>'
           +'<div class="aset-body">'
           +'<div class="aset-row">';
