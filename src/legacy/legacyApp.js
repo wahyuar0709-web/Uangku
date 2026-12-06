@@ -3027,18 +3027,18 @@ function renderBudgetAlerts(){
   let h='';
   urgent.forEach(a=>{
     h+=`<div class="budget-alert budget-alert-urgent" onclick="goToBudget()" style="cursor:pointer">
-      <div style="font-size:20px">${ki(a.katId)}</div>
-      <div style="flex:1"><div style="font-size:12px;font-weight:800;color:var(--exp)">Budget ${esc(kn(a.katId))} Terlampaui!</div>
+      <div style="font-size:20px;flex-shrink:0">${ki(a.katId)}</div>
+      <div style="flex:1;min-width:0;overflow-wrap:anywhere"><div style="font-size:12px;font-weight:800;color:var(--exp)">Budget ${esc(kn(a.katId))} Terlampaui!</div>
       <div style="font-size:12px;color:var(--txt2);margin-top:1px">Sudah ${rps(a.exp)} dari ${rps(a.limit)} (${Math.round(a.pct)}%)</div></div>
-      <div style="font-size:12px;font-weight:800;color:var(--exp)">+${rps(a.exp-a.limit)} ›</div>
+      <div style="font-size:12px;font-weight:800;color:var(--exp);flex-shrink:0;white-space:nowrap">+${rps(a.exp-a.limit)} ›</div>
     </div>`;
   });
   warn.forEach(a=>{
     h+=`<div class="budget-alert" onclick="goToBudget()" style="cursor:pointer">
-      <div style="font-size:20px">${ki(a.katId)}</div>
-      <div style="flex:1"><div style="font-size:12px;font-weight:800;color:var(--gold2)">⚠️ Budget ${esc(kn(a.katId))} Hampir Habis</div>
+      <div style="font-size:20px;flex-shrink:0">${ki(a.katId)}</div>
+      <div style="flex:1;min-width:0;overflow-wrap:anywhere"><div style="font-size:12px;font-weight:800;color:var(--gold2)">⚠️ Budget ${esc(kn(a.katId))} Hampir Habis</div>
       <div style="font-size:12px;color:var(--txt2);margin-top:1px">${rps(a.exp)} dari ${rps(a.limit)} (${Math.round(a.pct)}%)</div></div>
-      <div style="font-size:12px;font-weight:800;color:var(--gold2)">${rps(a.limit-a.exp)} sisa ›</div>
+      <div style="font-size:12px;font-weight:800;color:var(--gold2);flex-shrink:0;white-space:nowrap">${rps(a.limit-a.exp)} sisa ›</div>
     </div>`;
   });
   return h;
@@ -7132,13 +7132,15 @@ function _showGuardToast(msg, type){
     el.style.cssText = [
       'position:fixed','top:env(safe-area-inset-top,0px)','left:50%',
       'transform:translateX(-50%) translateY(-120px)',
-      'z-index:9999','padding:11px 18px','border-radius:14px',
+      'z-index:9999','padding:11px 16px','border-radius:14px',
       'font-size:13px','font-weight:700','color:#fff',
-      'display:flex','align-items:center','gap:9px',
+      'display:flex','align-items:center','gap:10px',
       'box-shadow:0 8px 28px rgba(0,0,0,.22)',
       'transition:transform .32s cubic-bezier(.34,1.4,.64,1)',
-      'min-width:220px','max-width:88vw','pointer-events:none',
-      'margin-top:12px','white-space:nowrap'
+      'width:max-content','min-width:220px','max-width:calc(100vw - 24px)',
+      'box-sizing:border-box','pointer-events:none',
+      'margin-top:12px','white-space:normal','line-height:1.35',
+      'overflow-wrap:anywhere'
     ].join(';');
     document.body.appendChild(el);
   }
@@ -7146,10 +7148,10 @@ function _showGuardToast(msg, type){
   clearTimeout(el._hideTimer);
   if(type === 'wait'){
     el.style.background = 'linear-gradient(135deg,#F59E0B,#D97706)';
-    el.innerHTML = `<span style="font-size:18px">⏳</span><div><div>${msg}</div><div style="font-size:12px;font-weight:500;opacity:.85;margin-top:2px">Sync sedang berjalan...</div></div>`;
+    el.innerHTML = `<span style="font-size:18px;flex-shrink:0">⏳</span><div style="flex:1;min-width:0;overflow-wrap:anywhere"><div>${msg}</div><div style="font-size:12px;font-weight:500;opacity:.85;margin-top:2px">Sync sedang berjalan...</div></div>`;
   } else {
     el.style.background = 'linear-gradient(135deg,#059669,#047857)';
-    el.innerHTML = `<span style="font-size:18px">✅</span><div><div>${msg}</div><div style="font-size:12px;font-weight:500;opacity:.85;margin-top:2px">Tap Simpan untuk input berikutnya</div></div>`;
+    el.innerHTML = `<span style="font-size:18px;flex-shrink:0">✅</span><div style="flex:1;min-width:0;overflow-wrap:anywhere"><div>${msg}</div><div style="font-size:12px;font-weight:500;opacity:.85;margin-top:2px">Tap Simpan untuk input berikutnya</div></div>`;
   }
   el.style.top = document.getElementById('offlineIndicatorBanner')
     ? 'calc(env(safe-area-inset-top,0px) + 52px)'
@@ -7811,11 +7813,11 @@ function renderSaldoMinusWarning(){
   const minus=S.akun.filter(a=>a.tipe!=='kredit'&&hitungSaldoEfektif(a.id)<0);
   if(!minus.length)return'';
   const firstId=minus[0].id;
-  return`<div class="saldo-minus-warn" style="margin:12px 14px 10px;background:linear-gradient(135deg,#FFF0F0,#FFE0E3);border:1.5px solid #F0455A;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px">
-    <div style="font-size:24px">🚨</div>
-    <div style="flex:1">
+  return`<div class="saldo-minus-warn" style="margin:12px 14px 10px;background:linear-gradient(135deg,#FFF0F0,#FFE0E3);border:1.5px solid #F0455A;border-radius:14px;padding:12px 14px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;box-sizing:border-box;overflow:hidden">
+    <div style="font-size:24px;flex-shrink:0">🚨</div>
+    <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">
       <div style="font-size:12px;font-weight:800;color:#C0203A">Saldo Minus!</div>
-      <div style="font-size:12px;color:#C0203A;margin-top:2px">${minus.map(a=>`<span style="white-space:nowrap">${esc(a.nama)}: ${rps(hitungSaldoEfektif(a.id))}</span>`).join(' · ')}</div>
+      <div style="font-size:12px;color:#C0203A;margin-top:2px;line-height:1.4">${minus.map(a=>`<span>${esc(a.nama)}: ${rps(hitungSaldoEfektif(a.id))}</span>`).join(' · ')}</div>
     </div>
     <button class="tgt44" onclick="event.stopPropagation();showAkun();setTimeout(()=>showRekonSaldo(${_jsArg(firstId)}),300)" style="background:#F0455A;border:none;border-radius:10px;color:#fff;font-size:12px;font-weight:800;padding:7px 10px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0">⚖️ Sesuaikan</button>
   </div>`;
@@ -7827,13 +7829,13 @@ function renderHariIniReminder(mn){
   if(todayTxs.length>0)return'';
   const hour=new Date().getHours();
   if(hour<8)return''; // Pagi buta tidak perlu reminder
-  return`<div class="dk-warn-box" style="margin:0 14px 10px;border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="openAdd()">
-    <div style="font-size:22px">📝</div>
-    <div style="flex:1">
+  return`<div class="dk-warn-box" style="margin:0 14px 10px;border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;box-sizing:border-box;overflow:hidden" onclick="openAdd()">
+    <div style="font-size:22px;flex-shrink:0">📝</div>
+    <div style="flex:1;min-width:0;overflow-wrap:anywhere">
       <div style="font-size:12px;font-weight:800">Belum ada catatan hari ini</div>
       <div class="dk-warn-box-sub" style="font-size:12px;margin-top:1px">Tap untuk catat transaksi sekarang</div>
     </div>
-    <div style="background:#F59E0B;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800">+ Catat</div>
+    <div style="background:#F59E0B;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;white-space:nowrap;flex-shrink:0">+ Catat</div>
   </div>`;
 }
 
@@ -9343,24 +9345,24 @@ function showBudget(){
     const nextM=budgetM===11?0:budgetM+1;
     const nextY=budgetM===11?budgetY+1:budgetY;
     const nextLabel=cycleMonthLabel(nextM,nextY,'long');
-    h+=`<div style="margin:4px 14px 12px;padding:13px 14px;background:var(--surf2);border:1px solid var(--bdr);border-radius:14px;display:flex;align-items:center;gap:10px">
-      <div style="font-size:22px">📋</div>
-      <div style="flex:1">
+    h+=`<div style="margin:4px 14px 12px;padding:13px 14px;background:var(--surf2);border:1px solid var(--bdr);border-radius:14px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;box-sizing:border-box;overflow:hidden">
+      <div style="font-size:22px;flex-shrink:0">📋</div>
+      <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">
         <div style="font-size:13px;font-weight:700;color:var(--txt)">Salin ke Periode Berikutnya</div>
         <div style="font-size:12px;color:var(--txt3);margin-top:1px">Copy semua budget ke ${nextLabel}</div>
       </div>
-      <button onclick="copyBudgetToNextMonth()" style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">Salin →</button>
+      <button onclick="copyBudgetToNextMonth()" style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0">Salin →</button>
     </div>`;
 
     // ── TOMBOL NOTIF ──
     const notifOk='Notification' in window && Notification.permission==='granted';
-    h+=`<div class="${notifOk?'ukp-box-inc':''}" style="margin:0 14px 16px;${notifOk?'':'background:var(--surf2);border:1.5px solid var(--bdr);'}border-radius:13px;padding:13px 14px;display:flex;align-items:center;gap:10px">
-      <span style="font-size:20px">${notifOk?'🔔':'🔕'}</span>
-      <div style="flex:1">
+    h+=`<div class="${notifOk?'ukp-box-inc':''}" style="margin:0 14px 16px;${notifOk?'':'background:var(--surf2);border:1.5px solid var(--bdr);'}border-radius:13px;padding:13px 14px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;box-sizing:border-box;overflow:hidden">
+      <span style="font-size:20px;flex-shrink:0">${notifOk?'🔔':'🔕'}</span>
+      <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">
         <div style="font-size:13px;font-weight:700;color:var(--txt)">${notifOk?'Notifikasi Budget Aktif':'Aktifkan Notifikasi Budget'}</div>
         <div style="font-size:12px;color:var(--txt2);margin-top:2px">${notifOk?'Kamu dapat notif saat budget hampir habis':'Dapat peringatan otomatis saat mendekati atau melewati budget'}</div>
       </div>
-      ${notifOk?'':`<button onclick="setupBudgetNotif()" style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">Aktifkan</button>`}
+      ${notifOk?'':`<button onclick="setupBudgetNotif()" style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0">Aktifkan</button>`}
     </div>`;
   }
   h+=`</div>`;
@@ -11143,11 +11145,11 @@ function showAutoBackupBanner(){
 
   const banner=document.createElement('div');
   banner.id='autoBackupBanner';
-  banner.style.cssText='position:fixed;bottom:calc(var(--nav,76px) + env(safe-area-inset-bottom,0px) + 12px);left:12px;right:12px;z-index:9997;background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 8px 32px rgba(79,70,229,.4);animation:slideUp .35s cubic-bezier(.34,1.56,.64,1) both';
+  banner.style.cssText='position:fixed;bottom:calc(var(--nav,76px) + env(safe-area-inset-bottom,0px) + 12px);left:12px;right:12px;max-width:456px;margin:0 auto;box-sizing:border-box;overflow:hidden;z-index:9997;background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 8px 32px rgba(79,70,229,.4);animation:slideUp .35s cubic-bezier(.34,1.56,.64,1) both';
   banner.innerHTML=`
     <div style="display:flex;align-items:flex-start;gap:12px">
       <div style="font-size:26px;flex-shrink:0">💾</div>
-      <div style="flex:1;min-width:0">
+      <div style="flex:1;min-width:0;overflow-wrap:anywhere">
         <div style="font-size:14px;font-weight:800;margin-bottom:2px">Backup Harian${hasGSheet?' ke Google Sheets':''}</div>
         <div style="font-size:12px;opacity:.88;line-height:1.4">
           ${txBaru>0?`<strong>${txBaru} transaksi baru</strong> belum dibackup.`:`${S.txs.length} transaksi tersimpan.`}
@@ -12540,10 +12542,10 @@ function showTagihan(){
   const _nBtnBg=_nPerm==='granted'?'rgba(5,150,105,.12)':_nPerm==='denied'?'rgba(220,38,38,.1)':'var(--surf2)';
   const _nBtnClr=_nPerm==='granted'?'var(--inc)':_nPerm==='denied'?'var(--exp)':'var(--txt2)';
   let h=`<div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
     <button type="button" class="sheet-back-btn" aria-label="Tutup" onclick="closeSheet('ovGen')">‹</button>
-    <div class="sheet-title" style="margin-bottom:0;flex:1;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-tagihan"/></svg>Tagihan Rutin</div>
-    ${_nPerm==='unsupported'?'':`<button type="button" class="tgt-act" onclick="${_nBtnAct}" style="background:${_nBtnBg};border:1px solid var(--bdr);font-size:12px;font-weight:700;color:${_nBtnClr}">${_nBtnLbl}</button>`}
+    <div class="sheet-title" style="margin-bottom:0;flex:1 1 130px;min-width:0;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--p)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><use href="#ico-tagihan"/></svg><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Tagihan Rutin</span></div>
+    ${_nPerm==='unsupported'?'':`<button type="button" class="tgt-act" onclick="${_nBtnAct}" style="background:${_nBtnBg};border:1px solid var(--bdr);font-size:12px;font-weight:700;color:${_nBtnClr};white-space:nowrap;flex-shrink:0">${_nBtnLbl}</button>`}
   </div>
   <input id="tagihanSrch" placeholder="🔍 Cari tagihan..." oninput="filterTagihanList()" style="width:100%;padding:10px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit;margin-bottom:12px">`;
   const now=new Date();
@@ -12560,15 +12562,15 @@ function showTagihan(){
     const stsTxt=t.lunas?'✓ Lunas':diff<0?`Terlambat ${Math.abs(diff)}h`:diff===0?'Hari ini':`${diff} hari lagi`;
     h+=`<div class="tagihan-row" data-nama="${esc(t.nama.toLowerCase())}" style="display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--bdr)">
       <div style="width:40px;height:40px;border-radius:12px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">${t.emoji||'📋'}</div>
-      <div style="flex:1">
+      <div style="flex:1;min-width:0;overflow-wrap:anywhere">
         <div style="font-size:13px;font-weight:600;color:var(--txt)">${esc(t.nama)}</div>
         <div style="font-size:12px;color:var(--txt3)">${jt.toLocaleDateString('id-ID',{day:'numeric',month:'long'})} · ${t.ulang||'Sekali'}</div>
       </div>
-      <div style="text-align:right">
+      <div style="text-align:right;flex-shrink:0">
         <div style="font-size:13px;font-weight:800;color:var(--txt)">${rps(t.jumlah)}</div>
         <div class="tagihan-sts ${sts}" style="display:inline-block;margin-top:2px">${stsTxt}</div>
       </div>
-      <div style="display:flex;gap:5px">
+      <div style="display:flex;gap:5px;flex-shrink:0">
         ${!t.lunas?`<button onclick="tandaiLunas(${_jsArg(t.id)})" style="background:var(--inc);color:#fff;border:none;padding:5px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">✓</button>`:''}
         <button onclick="delTagihan(${_jsArg(t.id)})" style="background:var(--surf2);color:var(--txt3);border:1px solid var(--bdr);padding:5px 8px;border-radius:8px;font-size:12px;cursor:pointer">🗑</button>
       </div>
@@ -13071,7 +13073,7 @@ function renderMore(){
   bodyEl.innerHTML=`
   <div class="more-hdr">
     <div class="more-hdr-top">
-      <div>
+      <div class="more-hdr-main">
         <div class="more-hdr-tit">Menu</div>
         <div class="more-hdr-meta">${S.txs.length} transaksi · ${S.akun.length} akun · ${S.anggota.length} anggota</div>
       </div>
@@ -13737,24 +13739,24 @@ function showNotifCenter(){
 
   const sh = document.getElementById('genSheet');
   sh.innerHTML = '<div class="sheet-handle"></div>'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">'
-    + '<div class="sheet-title" style="margin-bottom:0">🔔 Notifikasi</div>'
-    + '<button type="button" onclick="closeSheet(\'ovGen\')" style="font-size:12px;font-weight:700;color:var(--txt3);background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;padding:5px 10px;cursor:pointer">✕ Tutup</button>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px">'
+    + '<div class="sheet-title" style="margin-bottom:0;min-width:0">🔔 Notifikasi</div>'
+    + '<button type="button" onclick="closeSheet(\'ovGen\')" style="font-size:12px;font-weight:700;color:var(--txt3);background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;padding:6px 10px;cursor:pointer;flex-shrink:0;white-space:nowrap">✕ Tutup</button>'
     + '</div>'
     + '<div style="font-size:12px;color:var(--txt3);margin-bottom:12px">'+items.length+' notifikasi aktif</div>'
     + (items.length === 0
       ? '<div style="text-align:center;padding:32px 0"><div style="font-size:40px;margin-bottom:10px">✅</div><div style="font-size:13px;font-weight:700;color:var(--txt)">Semua beres!</div><div style="font-size:12px;color:var(--txt3);margin-top:4px">Tidak ada hal yang perlu perhatian</div></div>'
-      : items.map(it=>'<button type="button" onclick="closeSheet(\'ovGen\');'+it.onclick+'" style="width:100%;text-align:left;font-family:inherit;display:flex;align-items:flex-start;gap:12px;background:var(--surf);border:1.5px solid '+(it.urgent?it.color:'var(--bdr2)')+';border-radius:13px;padding:13px;margin-bottom:8px;cursor:pointer">'
+      : items.map(it=>'<button type="button" onclick="closeSheet(\'ovGen\');'+it.onclick+'" style="width:100%;text-align:left;font-family:inherit;display:flex;align-items:flex-start;gap:12px;background:var(--surf);border:1.5px solid '+(it.urgent?it.color:'var(--bdr2)')+';border-radius:13px;padding:13px;margin-bottom:8px;cursor:pointer;box-sizing:border-box;overflow:hidden">'
           + '<div style="width:38px;height:38px;border-radius:11px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">'+it.ico+'</div>'
-          + '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;color:'+(it.urgent?it.color:'var(--txt)')+';margin-bottom:2px">'+it.title+'</div>'
+          + '<div style="flex:1;min-width:0;overflow-wrap:anywhere"><div style="font-size:13px;font-weight:700;color:'+(it.urgent?it.color:'var(--txt)')+';margin-bottom:2px">'+it.title+'</div>'
           + '<div style="font-size:12px;color:var(--txt2)">'+it.body+'</div></div>'
-          + '<span style="color:var(--txt3);font-size:16px">›</span></button>').join('')
+          + '<span style="color:var(--txt3);font-size:16px;flex-shrink:0">›</span></button>').join('')
     )
-    + '<button type="button" onclick="closeSheet(\'ovGen\');showNotifSetupSheet()" style="width:100%;text-align:left;font-family:inherit;margin-top:8px;padding:12px;background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer">'
-    + '<div style="font-size:22px">'+(np==='granted'?'🔔':'🔕')+'</div>'
-    + '<div style="flex:1"><div style="font-size:12px;font-weight:700;color:var(--txt)">Pengaturan Notifikasi Browser</div>'
+    + '<button type="button" onclick="closeSheet(\'ovGen\');showNotifSetupSheet()" style="width:100%;text-align:left;font-family:inherit;margin-top:8px;padding:12px;background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer;box-sizing:border-box;overflow:hidden">'
+    + '<div style="font-size:22px;flex-shrink:0">'+(np==='granted'?'🔔':'🔕')+'</div>'
+    + '<div style="flex:1;min-width:0;overflow-wrap:anywhere"><div style="font-size:12px;font-weight:700;color:var(--txt)">Pengaturan Notifikasi Browser</div>'
     + '<div style="font-size:12px;color:var(--txt3);margin-top:1px">'+npTxt+'</div></div>'
-    + '<span style="color:var(--txt3)">›</span></button>';
+    + '<span style="color:var(--txt3);flex-shrink:0">›</span></button>';
   openSheet('ovGen');
 }
 
