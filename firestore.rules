@@ -93,14 +93,14 @@ service cloud.firestore {
       // Data keuangan (koleksi yang dikenal; validasi ukuran & field metadata)
       match /{col}/{id} {
         allow read: if isMember(rid) && isValidId(id)
-          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset'];
+          && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset'];
         allow create, update: if isMember(rid) && isValidId(id)
-          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset']
+          && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset']
           && request.resource.data.keys().size() >= 1
           && request.resource.data.keys().size() <= 35
           && (!('_by' in request.resource.data) || (request.resource.data._by is string && request.resource.data._by.size() <= 100));
         allow delete: if isMember(rid) && isValidId(id)
-          && col in ['txs','akun','kat','budget','tabungan','anggota','hutang','belanja','tagihan','aset'];
+          && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset'];
       }
     }
 

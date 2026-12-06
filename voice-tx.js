@@ -6,45 +6,51 @@
 
   const SAT = { nol: 0, satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9 };
   const SLANG = { seceng: 1000, goceng: 5000, ceban: 10000, gocap: 50000, cepek: 100000 };
-  const SCALE = { ribu: 1e3, rb: 1e3, k: 1e3, juta: 1e6, jt: 1e6, miliar: 1e9 };
+  const SCALE = { ribu: 1e3, rb: 1e3, k: 1e3, juta: 1e6, jt: 1e6, m: 1e9, miliar: 1e9, milyar: 1e9 };
   const NUMW = new Set(['sepuluh', 'sebelas', 'belas', 'puluh', 'ratus', 'seratus', 'seribu', 'sejuta', 'setengah']);
   const FILLER = new Set(['rp', 'rupiah', 'catat', 'catatkan', 'tambah', 'tambahkan', 'transaksi', 'pengeluaran', 'pemasukan',
-    'tolong', 'dong', 'ya', 'seharga', 'sebesar', 'senilai', 'sebanyak', 'harga', 'total', 'sekitar', 'kemarin', 'lusa', 'hari', 'ini', 'tadi']);
+    'tolong', 'dong', 'ya', 'seharga', 'sebesar', 'senilai', 'sebanyak', 'harga', 'total', 'sekitar', 'kemarin', 'lusa', 'besok', 'hari', 'ini', 'tadi']);
 
   const isDigit = (t) => /^\d[\d.,]*$/.test(t);
-  const isNum = (t) => isDigit(t) || SAT[t] !== undefined || NUMW.has(t) || SCALE[t] !== undefined || SLANG[t] !== undefined;
+  const isNegDigit = (t) => /^-\d[\d.,]*$/.test(t);
+  const isScale = (t) => SCALE[t] !== undefined;
+  const isNumStart = (t) => isDigit(t) || SAT[t] !== undefined || NUMW.has(t) || SLANG[t] !== undefined;
+  const isNumContinue = (t) => isNumStart(t) || isScale(t);
 
-  function numTok(t, next) {
+  function numTok(t) {
     if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return parseFloat(t.replace(/[.,]/g, ''));
     if (/^\d+[.,]\d+$/.test(t)) return parseFloat(t.replace(',', '.'));
     return parseInt(t.replace(/[.,]/g, ''), 10) || 0;
   }
 
   function calc(run) {
-    let total = 0, cur = 0, unit = 0;
+    let total = 0, cur = 0, unit = 0, hasMultiplier = false;
     for (let i = 0; i < run.length; i++) {
       const t = run[i];
-      if (isDigit(t)) { cur += numTok(t, run[i + 1]); continue; }
-      if (SAT[t] !== undefined) { unit = SAT[t]; continue; }
-      if (SLANG[t] !== undefined) { total += SLANG[t]; continue; }
-      if (t === 'sepuluh') { cur += 10; continue; }
-      if (t === 'sebelas') { cur += 11; continue; }
-      if (t === 'belas') { cur += unit + 10; unit = 0; continue; }
-      if (t === 'puluh') { cur += (unit || 1) * 10; unit = 0; continue; }
-      if (t === 'seratus') { cur += 100; continue; }
-      if (t === 'ratus') { cur += (unit || 1) * 100; unit = 0; continue; }
-      if (t === 'seribu') { total += 1e3; continue; }
-      if (t === 'sejuta') { total += 1e6; continue; }
-      if (t === 'setengah') { cur += unit + 0.5; unit = 0; continue; }
-      if (SCALE[t] !== undefined) { cur += unit; unit = 0; total += (cur || 1) * SCALE[t]; cur = 0; continue; }
+      if (isDigit(t)) { cur += numTok(t); hasMultiplier = true; continue; }
+      if (SAT[t] !== undefined) { unit = SAT[t]; hasMultiplier = true; continue; }
+      if (SLANG[t] !== undefined) { total += SLANG[t]; hasMultiplier = true; continue; }
+      if (t === 'sepuluh') { cur += 10; hasMultiplier = true; continue; }
+      if (t === 'sebelas') { cur += 11; hasMultiplier = true; continue; }
+      if (t === 'belas') { cur += unit + 10; unit = 0; hasMultiplier = true; continue; }
+      if (t === 'puluh') { cur += (unit || 1) * 10; unit = 0; hasMultiplier = true; continue; }
+      if (t === 'seratus') { cur += 100; hasMultiplier = true; continue; }
+      if (t === 'ratus') { cur += (unit || 1) * 100; unit = 0; hasMultiplier = true; continue; }
+      if (t === 'seribu') { total += 1e3; hasMultiplier = true; continue; }
+      if (t === 'sejuta') { total += 1e6; hasMultiplier = true; continue; }
+      if (t === 'setengah') { cur += unit + 0.5; unit = 0; hasMultiplier = true; continue; }
+      if (SCALE[t] !== undefined) {
+        if (!hasMultiplier && cur === 0 && unit === 0) return 0;
+        cur += unit; unit = 0; total += (cur || 1) * SCALE[t]; cur = 0; hasMultiplier = false; continue;
+      }
     }
     return Math.round(total + cur + unit);
   }
 
   function tokenize(text) {
     let s = String(text || '').toLowerCase();
-    s = s.replace(/rp\.?\s*(?=\d)/g, ' ').replace(/(\d)\s*([a-z])/g, '$1 $2');
-    return s.split(/\s+/).map((t) => (isDigit(t) ? t.replace(/[.,]+$/, '') : t.replace(/[.,!?;:]+$/g, ''))).filter(Boolean);
+    s = s.replace(/-\s*(?:rp\.?\s*)?(?=\d)/g, '-').replace(/(^|\s)rp\.?\s*(?=\d)/g, '$1 ').replace(/(\d)\s*([a-z])/g, '$1 $2');
+    return s.split(/\s+/).map((t) => (isDigit(t) || isNegDigit(t) ? t.replace(/[.,]+$/, '') : t.replace(/[.,!?;:]+$/g, ''))).filter(Boolean);
   }
 
   function isoDate(d) {
@@ -125,7 +131,6 @@
   const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function pickAkun(low, akuns) {
     const list = akuns || [];
-    let used = null;
     for (const a of list) {
       const n = String(a.nama || '').toLowerCase();
       if (!n) continue;
@@ -135,7 +140,7 @@
     }
     if (/\b(tunai|cash|kontan)\b/.test(low)) {
       const c = list.find((a) => /tunai|cash|kas|dompet/i.test(a.nama || ''));
-      if (c) { used = c; return { id: c.id, token: (low.match(/\b(tunai|cash|kontan)\b/) || [])[1] }; }
+      if (c) { return { id: c.id, token: (low.match(/\b(tunai|cash|kontan)\b/) || [])[1] }; }
     }
     return null;
   }
@@ -145,14 +150,23 @@
     const heard = String(text || '').trim();
     const toks = tokenize(heard);
     const low = toks.join(' ');
-    // cari semua "barisan angka", pilih nilai terbesar
+    const runs = [];
     let best = null;
     for (let i = 0; i < toks.length;) {
-      if (!isNum(toks[i]) || (toks[i] === 'k' && !(i > 0 && isDigit(toks[i - 1])))) { i++; continue; }
-      let j = i;
-      while (j < toks.length && isNum(toks[j])) j++;
+      if (isNegDigit(toks[i])) {
+        let j = i + 1, hasScale = false;
+        while (j < toks.length && isNumContinue(toks[j])) { if (isScale(toks[j])) hasScale = true; j++; }
+        runs.push({ v: 0, i, j, hasScale, isNegative: true });
+        i = j;
+        continue;
+      }
+      if (!isNumStart(toks[i])) { i++; continue; }
+      let j = i, hasScale = false;
+      while (j < toks.length && isNumContinue(toks[j])) { if (isScale(toks[j])) hasScale = true; j++; }
       const run = toks.slice(i, j), v = calc(run);
-      if (v >= 100 && (!best || v > best.v)) best = { v, i, j };
+      const r = { v, i, j, hasScale, isNegative: false };
+      runs.push(r);
+      if (v >= 100 && (!best || v > best.v)) best = r;
       i = j;
     }
     const jumlah = best ? best.v : 0;
@@ -163,16 +177,24 @@
     const now = ctx.now ? new Date(ctx.now) : new Date();
     if (/\bkemarin lusa\b/.test(low)) { now.setDate(now.getDate() - 2); tgl = isoDate(now); }
     else if (/\bkemarin\b/.test(low)) { now.setDate(now.getDate() - 1); tgl = isoDate(now); }
+    else if (/\blusa\b/.test(low)) { now.setDate(now.getDate() + 2); tgl = isoDate(now); }
+    else if (/\bbesok\b/.test(low)) { now.setDate(now.getDate() + 1); tgl = isoDate(now); }
+    else if (/\bhari ini\b/.test(low)) { tgl = isoDate(now); }
 
-    // keterangan: buang barisan angka, mata uang, kata pengisi, dan frasa akun
-    let rest = toks.filter((_, idx) => !(best && idx >= best.i && idx < best.j));
+    const removeSet = new Set();
+    runs.forEach((r) => {
+      if (r === best || r.isNegative || r.hasScale || r.v >= 100) {
+        for (let idx = r.i; idx < r.j; idx++) removeSet.add(idx);
+      }
+    });
+    let rest = toks.filter((_, idx) => !removeSet.has(idx));
     if (ak && ak.token) {
       const tEsc = escRe(ak.token);
       const s = rest.join(' ').replace(new RegExp('\\b(pakai|pake|dengan|dari|lewat|via|menggunakan|ke)\\s+(bank\\s+)?' + tEsc + '(?:\\b|(?=\\s|$))', 'g'), ' ')
         .replace(new RegExp('(?:^|\\s)' + tEsc + '(?:\\b|(?=\\s|$))', 'g'), ' ');
       rest = s.split(/\s+/).filter(Boolean);
     }
-    rest = rest.filter((w) => !FILLER.has(w) && !['pakai', 'pake', 'dengan', 'dari', 'lewat', 'via', 'untuk'].includes(w) || false);
+    rest = rest.filter((w) => !FILLER.has(w) && !['pakai', 'pake', 'dengan', 'dari', 'lewat', 'via', 'untuk'].includes(w));
     let desk = rest.join(' ').replace(/\s+/g, ' ').trim();
     if (desk) desk = desk.charAt(0).toUpperCase() + desk.slice(1);
     return { heard, jumlah, tipe, desk, katId, akunId: ak ? ak.id : null, tgl };
