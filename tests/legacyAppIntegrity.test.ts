@@ -111,6 +111,52 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
 
     const errScreen = document.getElementById('errorScreen');
     expect(errScreen?.style.display).not.toBe('flex');
+
+    // Login decision & skip-room vs local-mode isolation
+    const loginDecision = w._loginDecision as (o: Record<string, unknown>) => string;
+    expect(loginDecision({ cfgOk: false, localMode: false, user: null, hasRoom: false })).toBe('none');
+    expect(loginDecision({ cfgOk: true, localMode: true, user: null, hasRoom: false })).toBe('none');
+    expect(loginDecision({ cfgOk: true, localMode: false, user: null, hasRoom: false })).toBe('auth');
+    expect(loginDecision({ cfgOk: true, localMode: false, user: { uid: 'u1' }, hasRoom: false, roomSkipped: true })).toBe('none');
+    expect(loginDecision({ cfgOk: true, localMode: false, user: { uid: 'u1' }, hasRoom: false, roomSkipped: false })).toBe('room');
+    expect(loginDecision({ cfgOk: true, localMode: false, user: { uid: 'u1' }, hasRoom: true })).toBe('none');
+
+    // Login tab ARIA & field clearing
+    const lgTab = w.lgTab as (m: string) => void;
+    const lgToggleEye = w.lgToggleEye as () => void;
+    lgTab('up');
+    expect(document.getElementById('lgTabUp')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('lgTabIn')?.getAttribute('aria-selected')).toBe('false');
+    (document.getElementById('lgPass2') as HTMLInputElement).value = 'secret123';
+    lgTab('in');
+    expect(document.getElementById('lgTabIn')?.getAttribute('aria-selected')).toBe('true');
+    expect((document.getElementById('lgPass2') as HTMLInputElement).value).toBe('');
+    lgToggleEye();
+    expect(document.getElementById('lgEye')?.getAttribute('aria-pressed')).toBe('true');
+    lgToggleEye();
+    expect(document.getElementById('lgEye')?.getAttribute('aria-pressed')).toBe('false');
+
+    // CSS layer order: .overlay must sit above .splash so showForgotPin() is visible
+    const cssText = fs.readFileSync(path.resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
+    const ovZMatch = cssText.match(/\.overlay\{[^}]*z-index:(\d+)/);
+    const spZMatch = cssText.match(/\.splash\{[^}]*z-index:(\d+)/);
+    expect(Number(ovZMatch?.[1] || 0)).toBeGreaterThan(Number(spZMatch?.[1] || 0));
+
+    // Firestore rules & sync safety: read rules must not apply isValidId(id) regex to list queries
+    const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+    expect(rulesText).not.toMatch(/allow read:\s*if[^\n]*isValidId\(id\)/);
+    expect(rulesText).toContain('allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;');
+    const legacyText = fs.readFileSync(path.resolve(process.cwd(), 'src/legacy/legacyApp.js'), 'utf8');
+    expect(legacyText).toContain('await _verifyRoomAccessDetailed(u,cfg.roomId)');
+
+    // 2-email 1-room guard: hide Buat Room Keluarga when account already has a room
+    const showLoginFn = w.showLogin as (step: string, cb?: unknown, rooms?: Array<{ id: string; role: string }>) => void;
+    showLoginFn('room', undefined, [{ id: 'Rfamily12345', role: 'owner' }]);
+    expect(document.getElementById('lgCreateWrap')?.style.display).toBe('none');
+    expect(document.getElementById('lgSavedRooms')?.style.display).toBe('block');
+    showLoginFn('room', undefined, []);
+    expect(document.getElementById('lgCreateWrap')?.style.display).toBe('block');
+
     if (w.__emergencyTimeout) clearTimeout(w.__emergencyTimeout);
   });
 });

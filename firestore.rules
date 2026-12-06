@@ -15,10 +15,15 @@ service cloud.firestore {
         && get(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == request.auth.uid;
     }
 
+    function isMemberOrOwner(rid) {
+      return isMember(rid) || isOwner(rid);
+    }
+
     // Room
     match /rooms/{rid} {
-      allow read: if isMember(rid)
+      allow get: if isMember(rid)
         || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn() && isValidId(rid)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.keys().hasAll(['ownerUid', 'v'])
@@ -28,7 +33,8 @@ service cloud.firestore {
 
       // Anggota: owner membuat dirinya sendiri (batch dengan room), anggota baru wajib kode undangan valid & role='member'
       match /members/{uid} {
-        allow read: if isMember(rid);
+        allow get: if isMember(rid) || isOwner(rid) || (signedIn() && request.auth.uid == uid);
+        allow list: if isMemberOrOwner(rid);
         allow create: if signedIn() && request.auth.uid == uid && (
           (
             request.resource.data.role == 'owner'
@@ -59,8 +65,8 @@ service cloud.firestore {
 
       // Perangkat push notification: hanya pemilik device uid (atau owner untuk bersih-bersih)
       match /devices/{id} {
-        allow read: if isMember(rid) && isValidId(id);
-        allow create, update: if isMember(rid) && isValidId(id)
+        allow read: if isMemberOrOwner(rid);
+        allow create, update: if isMemberOrOwner(rid) && isValidId(id)
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.keys().hasAll(['token', 'uid'])
           && request.resource.data.token is string
@@ -72,8 +78,8 @@ service cloud.firestore {
 
       // Pengaturan room (aksiCepat)
       match /settings/{id} {
-        allow read: if isMember(rid) && id in ['aksiCepat'];
-        allow create, update: if isMember(rid) && id in ['aksiCepat']
+        allow read: if isMemberOrOwner(rid) && id in ['aksiCepat'];
+        allow create, update: if isMemberOrOwner(rid) && id in ['aksiCepat']
           && request.resource.data.keys().hasAll(['list'])
           && request.resource.data.list is list
           && request.resource.data.list.size() <= 50;
@@ -82,24 +88,24 @@ service cloud.firestore {
 
       // Lampiran foto transaksi
       match /fotos/{id} {
-        allow read: if isMember(rid) && isValidId(id);
-        allow create, update: if isMember(rid) && isValidId(id)
+        allow read: if isMemberOrOwner(rid);
+        allow create, update: if isMemberOrOwner(rid) && isValidId(id)
           && request.resource.data.keys().hasAll(['data'])
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 900000;
-        allow delete: if isMember(rid) && isValidId(id);
+        allow delete: if isMemberOrOwner(rid) && isValidId(id);
       }
 
       // Data keuangan (koleksi yang dikenal; validasi ukuran & field metadata)
       match /{col}/{id} {
-        allow read: if isMember(rid) && isValidId(id)
+        allow read: if isMemberOrOwner(rid)
           && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset'];
-        allow create, update: if isMember(rid) && isValidId(id)
+        allow create, update: if isMemberOrOwner(rid) && isValidId(id)
           && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset']
           && request.resource.data.keys().size() >= 1
           && request.resource.data.keys().size() <= 35
           && (!('_by' in request.resource.data) || (request.resource.data._by is string && request.resource.data._by.size() <= 100));
-        allow delete: if isMember(rid) && isValidId(id)
+        allow delete: if isMemberOrOwner(rid) && isValidId(id)
           && col in ['txs','akun','kat','budget','budgetHistory','tabungan','anggota','hutang','belanja','tagihan','aset'];
       }
     }
@@ -127,7 +133,11 @@ service cloud.firestore {
     match /{path=**}/members/{uid} {
       allow read: if signedIn() && (
         (resource.data.uid is string && resource.data.uid == request.auth.uid)
-        || (request.auth.token.email is string && resource.data.email == request.auth.token.email)
+        || (
+          request.auth.token.email is string
+          && request.auth.token.email_verified == true
+          && resource.data.email == request.auth.token.email
+        )
       );
     }
 

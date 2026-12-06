@@ -60,6 +60,18 @@ export function mergeDocLWW<T extends SyncableRecord>(
   return { action: 'apply_remote', item: remoteItem };
 }
 
+export function shouldKeepDeletedTombstone(
+  deletedAtMs: unknown,
+  remoteUpdatedAt: unknown,
+  remoteServerTs?: unknown
+): boolean {
+  const delTs = toEpochMs(deletedAtMs);
+  if (delTs <= 0) return false;
+  const remoteTs = Math.max(toEpochMs(remoteUpdatedAt), toEpochMs(remoteServerTs));
+  if (remoteTs <= 0) return true;
+  return delTs > remoteTs;
+}
+
 export function shouldAllowInitialPush(state: {
   initialSnapshotsComplete: boolean;
   timedOut: boolean;

@@ -7,7 +7,7 @@
     "dev": "tsx server.ts",
     "start": "node server.ts",
     "build": "vite build",
-    "lint": "tsc --noEmit && node --check voice-tx.js && node --check src/legacy/legacyApp.js",
+    "lint": "tsc --noEmit && node --check src/legacy/legacyApp.js",
     "test": "vitest run"
   },
   "dependencies": {

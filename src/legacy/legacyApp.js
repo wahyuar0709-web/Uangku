@@ -15,6 +15,7 @@ import {
   toEpochMs as _toEpochMs,
   mergeDocLWW as _mergeDocLWW,
   shouldAllowInitialPush as _shouldAllowInitialPush,
+  shouldKeepDeletedTombstone as _shouldKeepDeletedTombstone,
 } from '../sync/syncEngine';
 import {
   isStandaloneMode as _isStandaloneMode,
@@ -103,6 +104,7 @@ const LS = {
   saveFoto(txId, b64){hybridStorage.saveFoto(txId, b64);},
   loadFoto(txId){return hybridStorage.loadFoto(txId);},
   delFoto(txId){hybridStorage.delFoto(txId);},
+  clearFotos(){return hybridStorage.clearAllFotos();},
   s(k,v){
     try{
       hybridStorage.s(k,v);
@@ -209,11 +211,15 @@ function setSyncStatus(status,txt,opts){
 //  Data: rooms/{roomId}/{txs|akun|kat|...|fotos}/{id}  · 1 dokumen per item
 //  Offline: Firestore persistence = antrean tulis. Konflik: per dokumen (server menang terakhir).
 // ════════════════════════════════════════════════════════
-let _fs=null,_auth=null,_fsReady=false,_fsUnsubs=[],_snapMap={},_fotoSync={},_fotoBusy={},_pushPending=false,_renderT=null,_persistTried=false;
+let _fs=null,_auth=null,_fsReady=false,_fsUnsubs=[],_snapMap={},_fotoSync={},_fotoBusy={},_delMap={},_bhMeta={},_pushPending=false,_renderT=null,_persistTried=false;
 try{_fotoSync=JSON.parse(localStorage.getItem('ukp_fotoSync')||'{}')||{};}catch(e){}
+try{_delMap=JSON.parse(localStorage.getItem('ukp_tombstones')||'{}')||{};}catch(e){}
+try{_bhMeta=JSON.parse(localStorage.getItem('ukp_bhMeta')||'{}')||{};}catch(e){}
 const FS_COLS=[..._FS_COLS_IMPORT];
 const _TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 function _saveFotoSync(){try{localStorage.setItem('ukp_fotoSync',JSON.stringify(_fotoSync));}catch(e){}}
+function _saveDelMap(){try{localStorage.setItem('ukp_tombstones',JSON.stringify(_delMap));}catch(e){}}
+function _saveBhMeta(){try{localStorage.setItem('ukp_bhMeta',JSON.stringify(_bhMeta));}catch(e){}}
 function _cfgOk(){return !!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);}
 function _rc(){return _fs.collection('rooms').doc(ROOM_ID);}
 function _devId(){return (S.config&&S.config.deviceId)||getOrCreateDeviceId();}
@@ -229,7 +235,9 @@ function _errMsg(e){const c=(e&&e.code)||'';
   if(c.includes('resource-exhausted'))return '📦 Kuota Firestore habis';
   return '❌ '+((e&&e.message)||'Gagal sync');}
 
-function _waitFirebaseReady(ms=10000){return new Promise(res=>{
+function _waitFirebaseReady(ms=10000){
+  if(typeof window._loadLib==='function'&&!window.__fbSdkFailed){try{window._loadLib('firebase');}catch(e){}}
+  return new Promise(res=>{
   const ok=()=>typeof firebase!=='undefined'&&firebase.auth&&firebase.firestore&&!window.__fbSdkFailed;
   if(ok())return res(true);const t0=Date.now();
   const p=setInterval(()=>{if(ok()){clearInterval(p);res(true);}else if(Date.now()-t0>=ms){clearInterval(p);res(false);}},150);});}
@@ -280,7 +288,11 @@ async function _doPush(reason){
         const id=String(ym);seen[id]=1;
         const payload=_clean({id,items:bh[ym]});
         const j=_cj(payload);
-        if(m[id]!==j)ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},payload,{_u:_TS(),_by:_devId()})});
+        if(m[id]!==j){
+          const updAt=_bhMeta[id]||Date.now();
+          _bhMeta[id]=updAt;
+          ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},payload,{updatedAt:updAt,_u:_TS(),_by:_devId()})});
+        }
       });
       Object.keys(m).forEach(id=>{if(!seen[id])ops.push({k,id,del:true,ref:_rc().collection(k).doc(id)});});
       return;
@@ -321,11 +333,14 @@ async function _doPush(reason){
     ch.forEach(o=>o.del?b.delete(o.ref):b.set(o.ref,o.data));
     ch.forEach(o=>{ // optimistik: tandai sudah terkirim
       if(o.k==='_aksi')_snapMap._aksi=o.j;else if(o.k==='_f')return;
-      else if(o.del)delete _snapMap[o.k][o.id];else _snapMap[o.k][o.id]=o.j;});
+      else if(o.del){delete _snapMap[o.k][o.id];if(_delMap[o.k]&&_delMap[o.k][o.id])delete _delMap[o.k][o.id];}
+      else _snapMap[o.k][o.id]=o.j;});
     jobs.push(b.commit().catch(e=>{
       ch.forEach(o=>{if(o.k==='_aksi')_snapMap._aksi=null;else if(o.k==='_f')return;else if(o.del)_snapMap[o.k][o.id]='?';else delete _snapMap[o.k][o.id];});
       throw e;}));
   }
+  _saveDelMap();
+  _saveBhMeta();
   setSyncStatus('syncing');
   try{
     const r=await Promise.race([Promise.all(jobs),new Promise(res=>setTimeout(()=>res('queued'),8000))]);
@@ -345,23 +360,43 @@ async function _doPush(reason){
 function cloudPush(reason){return _doPush(reason);}
 
 // ── LISTEN (Firestore → lokal) ────────────────────────
-function _listenErr(e){console.error('[Sync v85] listener:',e.code,e.message);setSyncStatus('err',_errMsg(e));}
+function _listenErr(e){
+  const code=(e&&e.code)||'';
+  if(code.includes('permission-denied')){
+    console.warn('[Sync v85] listener permission-denied:',e.message);
+    setSyncStatus('err',_errMsg(e));
+    return;
+  }
+  console.error('[Sync v85] listener:',code,e&&e.message);
+  setSyncStatus('err',_errMsg(e));
+}
 function _applyCol(k,snap){
   const m=_snapMap[k]||(_snapMap[k]={});let ch=false;
   if(k==='budgetHistory'){
     if(!S.budgetHistory||typeof S.budgetHistory!=='object'||Array.isArray(S.budgetHistory))S.budgetHistory={};
+    let bhKeepLocal=false;
     snap.docChanges().forEach(c=>{
       const d=c.doc;if(d.metadata.hasPendingWrites)return;
       const id=d.id;
-      if(c.type==='removed'){if(S.budgetHistory[id]!==undefined){delete S.budgetHistory[id];ch=true;}delete m[id];return;}
+      if(c.type==='removed'){
+        if(S.budgetHistory[id]!==undefined&&!_shouldKeepDeletedTombstone(_delMap.budgetHistory?.[id],0)){
+          delete S.budgetHistory[id];delete _bhMeta[id];ch=true;
+        }
+        delete m[id];return;
+      }
       const raw=d.data()||{};
+      const merged=_mergeDocLWW({updatedAt:_bhMeta[id]||0},{updatedAt:raw.updatedAt||0},raw._u);
+      if(merged.action==='keep_local'){bhKeepLocal=true;return;}
       const items=Array.isArray(raw.items)?_clean(raw.items):[];
       const payload=_clean({id,items});
       const j=_cj(payload);m[id]=j;
+      const remoteTs=Math.max(Number(raw.updatedAt)||0,Date.now());
+      _bhMeta[id]=remoteTs;
       const cur=Array.isArray(S.budgetHistory[id])?_clean(S.budgetHistory[id]):null;
       if(!cur||_cj({id,items:cur})!==j){S.budgetHistory[id]=items;ch=true;}
     });
-    if(ch){_origLSs('budgetHistory',S.budgetHistory);if(_fsReady)_scheduleRender();}
+    if(ch){_saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);if(_fsReady)_scheduleRender();}
+    if(bhKeepLocal&&_fsReady)schedulePush(k);
     return;
   }
   if(!Array.isArray(S[k]))S[k]=[];
@@ -385,7 +420,15 @@ function _applyCol(k,snap){
       const merged=_mergeDocLWW(old,item,raw._u);
       if(merged.action==='keep_local'){keepLocalPushNeeded=true;return;}
       if(_cj(_clean(_strip(old)))!==j){S[k][i]=(k==='txs'&&old.fotoUrl)?Object.assign({},item,{fotoUrl:old.fotoUrl}):item;ch=true;}
-    }else{S[k].push(item);ch=true;}
+    }else{
+      const delTs=_delMap[k]?.[id];
+      if(_shouldKeepDeletedTombstone(delTs,raw.updatedAt,raw._u)){
+        keepLocalPushNeeded=true;
+        return;
+      }
+      if(_delMap[k]&&_delMap[k][id]){delete _delMap[k][id];_saveDelMap();}
+      S[k].push(item);ch=true;
+    }
   });
   if(ch){
     if(k==='txs')S.txs.forEach(t=>{if(!t.fotoUrl){const f=LS.loadFoto(t.id);if(f)t.fotoUrl=f;}});
@@ -409,14 +452,31 @@ function _applyFotos(snap){
 function cloudListen(){
   _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];_fsReady=false;_listenerActive=false;
   const firsts=[];
+  let fatalPermErr=null;
+  const handleErr=(e,onResolveFirst)=>{
+    const code=(e&&e.code)||'';
+    if(code.includes('permission-denied')){
+      if(!fatalPermErr){
+        fatalPermErr=e;
+        _listenErr(e);
+        _fsUnsubs.forEach(u=>{try{u();}catch(_){}});
+        _fsUnsubs=[];
+        _fsReady=false;_listenerActive=false;syncEnabled=false;
+      }
+    }else{
+      _listenErr(e);
+    }
+    if(onResolveFirst)onResolveFirst();
+  };
   const watch=(ref,fn)=>firsts.push(new Promise(res=>{let first=true;
-    _fsUnsubs.push(ref.onSnapshot(s=>{fn(s);if(first){first=false;res();}},e=>{_listenErr(e);if(first){first=false;res();}}));}));
+    const done=()=>{if(first){first=false;res();}};
+    _fsUnsubs.push(ref.onSnapshot(s=>{fn(s);done();},e=>handleErr(e,done)));}));
   FS_COLS.forEach(k=>watch(_rc().collection(k),s=>_applyCol(k,s)));
   watch(_rc().collection('settings').doc('aksiCepat'),d=>{
     if(!d.exists||d.metadata.hasPendingWrites)return;
     const l=d.data().list||[],j=_cj(l);_snapMap._aksi=j;
     if(j!==_cj(S.aksiCepatAktif||[])){S.aksiCepatAktif=l;_origLSs('aksiCepatAktif',l);if(_fsReady)_scheduleRender();}});
-  _fsUnsubs.push(_rc().collection('fotos').onSnapshot(_applyFotos,_listenErr));
+  _fsUnsubs.push(_rc().collection('fotos').onSnapshot(_applyFotos,e=>handleErr(e)));
   let timedOut=false;
   let initialSnapshotsComplete=false;
   const allFirstsPromise=Promise.all(firsts).then(()=>{initialSnapshotsComplete=true;});
@@ -424,10 +484,20 @@ function cloudListen(){
     allFirstsPromise.then(()=>'ready'),
     new Promise(r=>setTimeout(()=>{timedOut=true;r('timeout');},12000))
   ]).then(async(res)=>{
+    if(fatalPermErr){
+      _fsReady=false;_listenerActive=false;syncEnabled=false;
+      setSyncStatus('err',_errMsg(fatalPermErr));
+      return;
+    }
     if(res==='timeout'){
       setSyncStatus('err','⚠️ Koneksi lambat — menunggu sinkronisasi cloud selesai...');
       await allFirstsPromise;
       timedOut=false;
+      if(fatalPermErr){
+        _fsReady=false;_listenerActive=false;syncEnabled=false;
+        setSyncStatus('err',_errMsg(fatalPermErr));
+        return;
+      }
     }
     _fsReady=true;_listenerActive=true;
     try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();renderAll();}catch(e){}
@@ -467,25 +537,34 @@ function _addLocalUserRoom(uid,roomId){
     localStorage.setItem('ukp_userRooms',JSON.stringify(m));
   }catch(e){}
 }
-async function _verifyRoomAccess(u,rid){
-  if(!u||!_fs||!rid||/[\/\\]/.test(rid))return null;
+async function _verifyRoomAccessDetailed(u,rid){
+  if(!u||!_fs||!rid||/[\/\\]/.test(rid))return {status:'denied'};
+  let lastErr=null;
   try{
     const memSnap=await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid).get();
     if(memSnap.exists){
       const d=memSnap.data()||{};
-      return {id:rid,role:d.role||'member'};
+      return {status:'ok',id:rid,role:d.role||'member'};
     }
-  }catch(e){}
+  }catch(e){lastErr=e;}
   try{
     const roomSnap=await _fs.collection('rooms').doc(rid).get();
     if(roomSnap.exists&&roomSnap.data()&&roomSnap.data().ownerUid===u.uid){
       await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid)
         .set({role:'owner',uid:u.uid,email:u.email||'',joinedAt:_TS()})
         .catch(()=>{});
-      return {id:rid,role:'owner'};
+      return {status:'ok',id:rid,role:'owner'};
     }
-  }catch(e){}
-  return null;
+  }catch(e){lastErr=e;}
+  const code=(lastErr&&lastErr.code)||'';
+  if(code.includes('unavailable')||code.includes('network')||code.includes('deadline-exceeded')||navigator.onLine===false){
+    return {status:'offline'};
+  }
+  return {status:'denied'};
+}
+async function _verifyRoomAccess(u,rid){
+  const res=await _verifyRoomAccessDetailed(u,rid);
+  return res.status==='ok'?{id:res.id,role:res.role}:null;
 }
 async function _discoverUserRooms(u){
   if(!u||!_fs)return [];
@@ -499,7 +578,10 @@ async function _discoverUserRooms(u){
   queries.push(_fs.collection('rooms').where('ownerUid','==',u.uid).get().then(snap=>{
     snap.forEach(d=>pushId(d.id));
   }).catch(()=>{}));
-  if(u.email){
+  queries.push(_fs.collectionGroup('members').where('uid','==',u.uid).get().then(snap=>{
+    snap.forEach(d=>{const p=d.ref&&d.ref.parent&&d.ref.parent.parent;if(p&&p.id)pushId(p.id);});
+  }).catch(()=>{}));
+  if(u.email&&u.emailVerified){
     queries.push(_fs.collectionGroup('members').where('email','==',u.email).get().then(snap=>{
       snap.forEach(d=>{const p=d.ref&&d.ref.parent&&d.ref.parent.parent;if(p&&p.id)pushId(p.id);});
     }).catch(()=>{}));
@@ -515,11 +597,16 @@ async function _discoverUserRooms(u){
   });
   return found;
 }
+function _pickPrimaryRoom(rooms){
+  if(!Array.isArray(rooms)||!rooms.length)return null;
+  return rooms.find(r=>r&&r.role==='owner')||rooms[0];
+}
 function _renderSavedRoomButtons(rooms,onPickFnName){
   if(!rooms||!rooms.length)return '';
   const safeFn=onPickFnName==='lgPickRoom'?'lgPickRoom':'cloudPickRoom';
+  const title=rooms.length===1?'🏠 Room Keluarga Utama':'🏠 Room Keluarga Tersimpan';
   return '<div style="background:var(--surf2,#EEF2FF);border:1.5px solid var(--bdr2,#C7D2FE);border-radius:12px;padding:10px">'
-    +'<div style="font-size:12px;font-weight:700;color:var(--txt2,#334);margin-bottom:8px">☁️ Room yang sudah ada di akun ini</div>'
+    +'<div style="font-size:12px;font-weight:700;color:var(--txt2,#334);margin-bottom:8px">'+title+'</div>'
     +rooms.map(r=>'<button type="button" class="btn btn-p" style="width:100%;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left" onclick="'+safeFn+'('+_jsArg(r.id)+')">'
       +'<span>Masuk Room <strong>'+esc(r.id)+'</strong></span>'
       +'<span style="font-size:11px;opacity:.85">'+(r.role==='owner'?'Pemilik':'Anggota')+' →</span>'
@@ -537,6 +624,16 @@ async function bootCloud(){
   let u;try{u=await initFirebase();}catch(e){setSyncStatus('err','❌ '+e.message);return;}
   if(!u){setSyncStatus('err','🔑 Login diperlukan — buka ☁️ Sinkronisasi');return;}
   if(cfg.uid&&cfg.uid!==u.uid){_origLSs('cloudCfg',null);setSyncStatus('offline');return;}
+  const access=await _verifyRoomAccessDetailed(u,cfg.roomId);
+  if(access.status==='denied'){
+    _stopSync();
+    _origLSs('cloudCfg',null);
+    setSyncStatus('err','⛔ Room tidak valid / bukan anggota — pilih room di Sinkronisasi');
+    return;
+  }
+  if(access.status==='ok'&&access.role&&cfg.role!==access.role){
+    _origLSs('cloudCfg',{...cfg,role:access.role});
+  }
   _addLocalUserRoom(u.uid,cfg.roomId);
   lastSyncAt=parseInt(localStorage.getItem('ukp_lastSync')||'0')||0;
   _startSync(cfg.roomId);  // tidak di-await: UI tidak menunggu
@@ -554,7 +651,7 @@ function disableCloud(){
 async function cloudSignOut(){
   _stopSync();_origLSs('cloudCfg',null);
   try{await _auth.signOut();}catch(e){}
-  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
+  try{localStorage.removeItem(_LG_LOCAL);sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
   closeSheet('ovGen');renderMore();setSyncStatus('offline');toast('Keluar akun');
   setTimeout(()=>showLogin('auth',_lgRefresh),250);
 }
@@ -563,29 +660,90 @@ async function cloudSignOut(){
 function _authMsg(e){const c=e.code||'';
   if(/invalid-credential|wrong-password|user-not-found/.test(c))return 'Email atau password salah';
   if(c.includes('email-already'))return 'Email sudah terdaftar — pakai Masuk';
-  if(c.includes('weak-password'))return 'Password minimal 6 karakter';
+  if(c.includes('weak-password'))return 'Password minimal 8 karakter';
   if(c.includes('invalid-email'))return 'Format email tidak valid';
   if(c.includes('network'))return 'Tidak ada koneksi internet';
   if(c.includes('too-many'))return 'Terlalu banyak percobaan, coba lagi nanti';
   return e.message||'Gagal';}
-async function cloudLogin(reg){
-  const em=(document.getElementById('cEmail')?.value||'').trim(),pw=document.getElementById('cPass')?.value||'';
-  if(!em||!pw){toast('⚠️ Isi email & password');return;}
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('⚠️ Format email tidak valid');return;}
-  if(reg&&pw.length<8){toast('⚠️ Password minimal 8 karakter');return;}
+let _cloudAuthBusy=false,_cloudMode='in',_roomActionBusy=false;
+function _cErr(m,ok){
+  const el=document.getElementById('cErr');
+  if(!el)return;
+  el.textContent=m||'';
+  el.style.color=ok?'var(--inc,#0a8f5b)':'var(--exp,#d33)';
+}
+function cloudTab(m){
+  _cloudMode=m==='up'?'up':'in';
+  const up=_cloudMode==='up';
+  const tIn=document.getElementById('cTabIn'),tUp=document.getElementById('cTabUp');
+  if(tIn){tIn.classList.toggle('on',!up);tIn.setAttribute('aria-selected',!up?'true':'false');}
+  if(tUp){tUp.classList.toggle('on',up);tUp.setAttribute('aria-selected',up?'true':'false');}
+  const p2Row=document.getElementById('cPass2Row'),p2=document.getElementById('cPass2');
+  if(p2Row)p2Row.style.display=up?'block':'none';
+  if(!up&&p2)p2.value='';
+  const fg=document.getElementById('cForgot');if(fg)fg.style.display=up?'none':'block';
+  const go=document.getElementById('cGo');if(go)go.textContent=up?'Daftar':'Masuk';
+  const pass=document.getElementById('cPass');if(pass)pass.setAttribute('autocomplete',up?'new-password':'current-password');
+  _cErr('');
+}
+function cloudToggleEye(){
+  const p=document.getElementById('cPass'),p2=document.getElementById('cPass2'),btn=document.getElementById('cEye');
+  if(!p)return;
+  const sh=p.type==='password';
+  p.type=sh?'text':'password';
+  if(p2)p2.type=p.type;
+  if(btn){
+    btn.setAttribute('aria-pressed',sh?'true':'false');
+    btn.setAttribute('aria-label',sh?'Sembunyikan password':'Tampilkan password');
+  }
+}
+async function cloudForgot(){
+  if(_cloudAuthBusy)return;
+  const em=(document.getElementById('cEmail')?.value||'').trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_cErr('Isi email dulu, lalu tekan Lupa password');return;}
+  const fg=document.getElementById('cForgot');
+  _cloudAuthBusy=true;if(fg)fg.disabled=true;
   try{
-    reg?await _auth.createUserWithEmailAndPassword(em,pw):await _auth.signInWithEmailAndPassword(em,pw);
+    await _lgReady();
+    await _auth.sendPasswordResetEmail(em);
+    _cErr('Tautan reset dikirim ke '+em+'. Cek inbox/spam.',true);
+  }catch(e){_cErr(_authMsg(e));}
+  finally{_cloudAuthBusy=false;if(fg)fg.disabled=false;}
+}
+async function cloudLogin(reg){
+  if(_cloudAuthBusy)return;
+  const isReg=typeof reg==='boolean'?reg:(_cloudMode==='up');
+  const em=(document.getElementById('cEmail')?.value||'').trim(),pw=document.getElementById('cPass')?.value||'';
+  if(!em||!pw){const msg='Isi email & password';_cErr(msg);toast('⚠️ '+msg);return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){const msg='Format email tidak valid';_cErr(msg);toast('⚠️ '+msg);return;}
+  if(isReg){
+    if(pw.length<8){const msg='Password minimal 8 karakter';_cErr(msg);toast('⚠️ '+msg);return;}
+    const p2El=document.getElementById('cPass2');
+    if(p2El&&pw!==p2El.value){const msg='Ulangi password tidak sama';_cErr(msg);toast('⚠️ '+msg);return;}
+  }
+  const btn=document.getElementById('cGo');
+  _cloudAuthBusy=true;
+  if(btn){btn.disabled=true;btn.textContent='Memproses…';}
+  _cErr('');
+  try{
+    await _lgReady();
+    isReg?await _auth.createUserWithEmailAndPassword(em,pw):await _auth.signInWithEmailAndPassword(em,pw);
+    try{localStorage.removeItem(_LG_LOCAL);sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
     const u=_auth.currentUser;
     const cfg=LS.g('cloudCfg');
-    if(cfg&&cfg.roomId&&(!cfg.uid||cfg.uid===u.uid)){
-      _saveRoomCfg(cfg.roomId,true);
-      toast('✅ Masuk — sinkronisasi aktif');
-      return;
+    if(cfg&&cfg.roomId&&(!cfg.uid||(u&&cfg.uid===u.uid))){
+      const access=u?await _verifyRoomAccessDetailed(u,cfg.roomId):{status:'ok'};
+      if(access.status!=='denied'){
+        _saveRoomCfg(cfg.roomId,true,access.role||cfg.role);
+        toast('✅ Masuk — sinkronisasi aktif');
+        return;
+      }
+      _origLSs('cloudCfg',null);
     }
-    if(!reg){
+    if(!isReg){
       const rooms=await _discoverUserRooms(u);
       if(rooms.length===1){
-        _saveRoomCfg(rooms[0].id,true);
+        _saveRoomCfg(rooms[0].id,true,rooms[0].role);
         toast('✅ Masuk ke room '+rooms[0].id);
         return;
       }
@@ -593,13 +751,18 @@ async function cloudLogin(reg){
       return;
     }
     showCloudSetup([]);
-  }catch(e){toast('❌ '+_authMsg(e));}
+  }catch(e){const m=_authMsg(e);_cErr(m);toast('❌ '+m);}
+  finally{
+    _cloudAuthBusy=false;
+    if(btn){btn.disabled=false;btn.textContent=_cloudMode==='up'?'Daftar':'Masuk';}
+  }
 }
-function _saveRoomCfg(roomId,silent){
+function _saveRoomCfg(roomId,silent,role){
   const u=_auth&&_auth.currentUser;
   const uid=u?u.uid:'';
   const email=u?(u.email||''):'';
-  LS.s('cloudCfg',{apiKey:window.FIREBASE_CONFIG.apiKey,roomId,uid,email,fs:2});
+  const resolvedRole=role||'owner';
+  LS.s('cloudCfg',{apiKey:window.FIREBASE_CONFIG.apiKey,roomId,uid,email,role:resolvedRole,fs:2});
   if(uid){
     _addLocalUserRoom(uid,roomId);
     if(_fs&&typeof firebase!=='undefined'&&firebase.firestore&&firebase.firestore.FieldValue){
@@ -615,15 +778,28 @@ function _saveRoomCfg(roomId,silent){
   if(!silent)toast('☁️ Sync aktif! Data lokal digabung ke cloud');
 }
 async function cloudCreateRoom(){
-  const u=_auth.currentUser;if(!u)return false;
-  const rid='R'+_rand(11,'abcdefghjkmnpqrstuvwxyz23456789');
+  if(_roomActionBusy)return false;
+  const u=_auth&&_auth.currentUser;if(!u)return false;
+  _roomActionBusy=true;
   try{
+    const existing=await _discoverUserRooms(u);
+    if(existing.length>0){
+      const primary=_pickPrimaryRoom(existing);
+      try{sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
+      _saveRoomCfg(primary.id,true,primary.role);
+      toast('✅ Akun sudah terhubung ke room '+primary.id);
+      return true;
+    }
+    const rid='R'+_rand(11,'abcdefghjkmnpqrstuvwxyz23456789');
     const b=_fs.batch(),rr=_fs.collection('rooms').doc(rid);
     b.set(rr,{ownerUid:u.uid,createdAt:_TS(),v:2});
     b.set(rr.collection('members').doc(u.uid),{role:'owner',uid:u.uid,email:u.email,joinedAt:_TS()});
-    await b.commit();_saveRoomCfg(rid);
+    await b.commit();
+    try{sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
+    _saveRoomCfg(rid,false,'owner');
     return true;
   }catch(e){toast(_errMsg(e));return false;}
+  finally{_roomActionBusy=false;}
 }
 async function cloudMakeInvite(){
   const u=_auth.currentUser;if(!u||!ROOM_ID)return;
@@ -631,24 +807,29 @@ async function cloudMakeInvite(){
   try{
     await _fs.collection('invites').doc(code).set({roomId:ROOM_ID,createdBy:u.uid,exp:firebase.firestore.Timestamp.fromMillis(Date.now()+7*864e5)});
     const el=document.getElementById('inviteOut');
-    if(el)el.innerHTML='<div class="ukp-box-info" style="margin-top:12px;padding:12px;border-radius:12px;text-align:center"><div style="font-size:12px;color:var(--txt3)">Kode undangan (berlaku 7 hari)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;margin-top:4px">'+code+'</div></div>';
+    if(el)el.innerHTML='<div class="ukp-box-info" style="margin-top:12px;padding:12px;border-radius:12px;text-align:center"><div style="font-size:12px;color:var(--txt3)">Kode undangan untuk pasangan (berlaku 7 hari)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;margin-top:4px">'+code+'</div></div>';
   }catch(e){toast(_errMsg(e));}
 }
 async function cloudPickRoom(roomId){
+  if(_roomActionBusy)return false;
   const u=_auth&&_auth.currentUser;if(!u||!roomId)return false;
-  const verified=await _verifyRoomAccess(u,roomId);
-  if(verified){
-    _saveRoomCfg(verified.id);
-    return true;
-  }
-  toast('❌ Akses ke room '+roomId+' ditolak atau room tidak ditemukan');
-  return false;
+  _roomActionBusy=true;
+  try{
+    const verified=await _verifyRoomAccess(u,roomId);
+    if(verified){
+      try{sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
+      _saveRoomCfg(verified.id,false,verified.role);
+      return true;
+    }
+    toast('❌ Akses ke room '+roomId+' ditolak atau room tidak ditemukan');
+    return false;
+  }finally{_roomActionBusy=false;}
 }
 async function cloudJoinRoom(inputId){
   const u=_auth&&_auth.currentUser;if(!u)return {ok:false,error:'Silakan login terlebih dahulu'};
   const raw=(document.getElementById(inputId||'cCode')?.value||'').trim();
   const clean=raw.replace(/\s+/g,'');
-  if(clean.length<6){const msg='⚠️ Masukkan kode undangan atau ID room';toast(msg);return {ok:false,error:msg};}
+  if(clean.length<6){const msg='⚠️ Masukkan kode undangan dari pasangan';toast(msg);return {ok:false,error:msg};}
   const inviteCode=clean.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const looksLikeRoomId=/^r[a-z0-9]{8,}$/i.test(clean);
   try{
@@ -661,12 +842,16 @@ async function cloudJoinRoom(inputId){
             const msg='❌ Kode undangan sudah kedaluwarsa';toast(msg);return {ok:false,error:msg};
           }
           const memRef=_fs.collection('rooms').doc(iv.roomId).collection('members').doc(u.uid);
+          let memRole='member';
           let alreadyMember=false;
-          try{const memSnap=await memRef.get();alreadyMember=memSnap.exists;}catch(_){}
+          try{
+            const memSnap=await memRef.get();
+            if(memSnap.exists){alreadyMember=true;memRole=(memSnap.data()||{}).role||'member';}
+          }catch(_){}
           if(!alreadyMember){
             await memRef.set({role:'member',uid:u.uid,email:u.email,joinCode:inviteCode,joinedAt:_TS()});
           }
-          _saveRoomCfg(iv.roomId);
+          _saveRoomCfg(iv.roomId,false,memRole);
           return {ok:true,roomId:iv.roomId};
         }
       }catch(e){
@@ -682,13 +867,13 @@ async function cloudJoinRoom(inputId){
     for(const rid of roomCandidates){
       const verified=await _verifyRoomAccess(u,rid);
       if(verified){
-        _saveRoomCfg(verified.id);
+        _saveRoomCfg(verified.id,false,verified.role);
         return {ok:true,roomId:verified.id};
       }
     }
     const msg=looksLikeRoomId
-      ?'❌ Room tidak ditemukan atau akun ini belum terdaftar di room tersebut. Gunakan Kode Undangan (8 huruf) dari pemilik room, atau masuk dengan akun yang sudah tergabung.'
-      :'❌ Kode undangan tidak valid atau ID room tidak ditemukan';
+      ?'❌ Room tidak ditemukan atau akun ini belum terdaftar di room tersebut. Minta Kode Undangan (8 huruf) dari pasangan.'
+      :'❌ Kode undangan tidak valid atau sudah kedaluwarsa';
     toast(msg);
     return {ok:false,error:msg};
   }catch(e){
@@ -701,33 +886,58 @@ async function cloudJoinRoom(inputId){
 // LOGIN — layar masuk/daftar (Firebase Auth email+password)
 // Local-first: "Lanjut tanpa akun" tetap tersedia; data hanya disinkron bila login + room.
 // ══════════════════════════════════════════════════════════
-let _lgMode='in',_lgCb=null,_lgBusy=false;
+let _lgMode='in',_lgCb=null,_lgBusy=false,_lgPrevFocus=null,_lgCanDismiss=false;
 const _LG_LOCAL='ukp_localMode';
+const _LG_ROOM_SKIP='ukp_roomSkippedSession';
 // Keputusan murni (mudah diuji): 'none' | 'auth' | 'room'
 function _loginDecision(o){
   if(!o.cfgOk||o.localMode)return 'none';
   if(!o.user)return 'auth';
-  return o.hasRoom?'none':'room';
+  if(o.hasRoom||o.roomSkipped)return 'none';
+  return 'room';
 }
 function _lgEl(i){return document.getElementById(i);}
 function _lgErr(m,ok,id){const e=_lgEl(id||'lgErr');if(!e)return;e.textContent=m||'';e.classList.toggle('lg-ok',!!ok);}
 function lgTab(m){
   _lgMode=m==='up'?'up':'in';const up=_lgMode==='up';
-  _lgEl('lgTabIn').classList.toggle('on',!up);_lgEl('lgTabUp').classList.toggle('on',up);
-  _lgEl('lgNameRow').style.display=up?'block':'none';_lgEl('lgPass2Row').style.display=up?'block':'none';
-  _lgEl('lgForgot').style.display=up?'none':'block';
-  _lgEl('lgGo').textContent=up?'Daftar':'Masuk';
-  _lgEl('lgPass').setAttribute('autocomplete',up?'new-password':'current-password');
+  const tIn=_lgEl('lgTabIn'),tUp=_lgEl('lgTabUp');
+  if(tIn){tIn.classList.toggle('on',!up);tIn.setAttribute('aria-selected',!up?'true':'false');}
+  if(tUp){tUp.classList.toggle('on',up);tUp.setAttribute('aria-selected',up?'true':'false');}
+  const nRow=_lgEl('lgNameRow'),p2Row=_lgEl('lgPass2Row');
+  if(nRow)nRow.style.display=up?'block':'none';
+  if(p2Row)p2Row.style.display=up?'block':'none';
+  if(!up){
+    if(_lgEl('lgPass2'))_lgEl('lgPass2').value='';
+    if(_lgEl('lgName'))_lgEl('lgName').value='';
+  }
+  if(_lgEl('lgForgot'))_lgEl('lgForgot').style.display=up?'none':'block';
+  if(_lgEl('lgGo'))_lgEl('lgGo').textContent=up?'Daftar':'Masuk';
+  if(_lgEl('lgPass'))_lgEl('lgPass').setAttribute('autocomplete',up?'new-password':'current-password');
   _lgErr('');
 }
-function lgToggleEye(){const i=_lgEl('lgPass'),sh=i.type==='password';i.type=sh?'text':'password';const p2=_lgEl('lgPass2');if(p2)p2.type=i.type;_lgEl('lgEye').setAttribute('aria-label',sh?'Sembunyikan password':'Tampilkan password');}
+function lgToggleEye(){
+  const i=_lgEl('lgPass'),sh=i.type==='password';
+  i.type=sh?'text':'password';
+  const p2=_lgEl('lgPass2');if(p2)p2.type=i.type;
+  const eye=_lgEl('lgEye');
+  if(eye){
+    eye.setAttribute('aria-label',sh?'Sembunyikan password':'Tampilkan password');
+    eye.setAttribute('aria-pressed',sh?'true':'false');
+  }
+}
 function _lgStep(step){
   _lgEl('lgAuth').style.display=step==='auth'?'block':'none';_lgEl('lgRoom').style.display=step==='room'?'block':'none';
-  _lgEl('lgSub').textContent=step==='room'?'Satu langkah lagi: hubungkan ke room keluarga':'Masuk untuk sinkronisasi data ke semua HP keluarga';
+  _lgEl('lgSub').textContent=step==='room'?'Satu ruang data bersama untuk suami & istri':'Masuk untuk sinkronisasi data suami & istri';
+}
+function _setLgCreateVisible(show){
+  const wrap=_lgEl('lgCreateWrap');
+  if(wrap)wrap.style.display=show?'block':'none';
 }
 function showLogin(step,cb,rooms){
   const el=_lgEl('loginScreen');if(!el)return;
+  if(!el.classList.contains('on'))_lgPrevFocus=document.activeElement;
   _lgCb=cb||null;_lgBusy=false;
+  _lgCanDismiss=(cb===_lgRefresh);
   const cfg=LS.g('cloudCfg')||{};
   if(step==='room'){
     const u=_auth&&_auth.currentUser;
@@ -735,8 +945,10 @@ function showLogin(step,cb,rooms){
     _lgErr('','', 'lgRoomErr');
     _lgStep('room');
     const savedEl=_lgEl('lgSavedRooms');
+    const hasRooms=Array.isArray(rooms)&&rooms.length>0;
+    _setLgCreateVisible(!hasRooms);
     if(savedEl){
-      if(Array.isArray(rooms)&&rooms.length){
+      if(hasRooms){
         savedEl.innerHTML=_renderSavedRoomButtons(rooms,'lgPickRoom');
         savedEl.style.display='block';
       }else{
@@ -747,19 +959,32 @@ function showLogin(step,cb,rooms){
             if(box&&found.length&&_lgEl('lgRoom').style.display!=='none'){
               box.innerHTML=_renderSavedRoomButtons(found,'lgPickRoom');
               box.style.display='block';
+              _setLgCreateVisible(false);
             }
           }).catch(()=>{});
         }
       }
     }
+  }else{
+    _lgStep('auth');lgTab('in');
+    const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;
+    if(_lgEl('lgPass')){_lgEl('lgPass').value='';_lgEl('lgPass').type='password';}
+    if(_lgEl('lgPass2')){_lgEl('lgPass2').value='';_lgEl('lgPass2').type='password';}
+    if(_lgEl('lgName'))_lgEl('lgName').value='';
+    if(_lgEl('lgEye')){_lgEl('lgEye').setAttribute('aria-pressed','false');_lgEl('lgEye').setAttribute('aria-label','Tampilkan password');}
   }
-  else{_lgStep('auth');lgTab('in');const em=_lgEl('lgEmail');if(em&&!em.value&&cfg.email)em.value=cfg.email;_lgEl('lgPass').value='';}
   el.classList.add('on');
   setTimeout(()=>{try{(step==='room'?_lgEl('lgCode'):_lgEl(_lgEl('lgEmail').value?'lgPass':'lgEmail')).focus();}catch(e){}},80);
 }
 function hideLogin(){
   const el=_lgEl('loginScreen');if(el)el.classList.remove('on');
-  const cb=_lgCb;_lgCb=null;if(typeof cb==='function'){try{cb();}catch(e){console.error(e);}}
+  _lgCanDismiss=false;
+  const prev=_lgPrevFocus;_lgPrevFocus=null;
+  const cb=_lgCb;_lgCb=null;
+  if(typeof cb==='function'){try{cb();}catch(e){console.error(e);}}
+  if(prev&&prev!==document.body&&document.contains(prev)&&typeof prev.focus==='function'){
+    try{prev.focus({preventScroll:true});}catch(e){}
+  }
 }
 async function _lgReady(){
   if(!_cfgOk())throw new Error('Fitur login belum dikonfigurasi (firebase-config.js)');
@@ -789,17 +1014,21 @@ async function lgSubmit(){
   finally{_lgBusy=false;b.disabled=false;b.textContent=_lgMode==='up'?'Daftar':'Masuk';}
 }
 async function _lgAfterAuth(){
-  try{localStorage.removeItem(_LG_LOCAL);}catch(e){}
+  try{localStorage.removeItem(_LG_LOCAL);sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
   const u=_auth&&_auth.currentUser;
   const cfg=LS.g('cloudCfg');
   if(cfg&&cfg.roomId&&(!cfg.uid||(u&&cfg.uid===u.uid))){
-    LS.s('cloudCfg',{...cfg,uid:u?u.uid:(cfg.uid||''),email:(u&&u.email)||cfg.email||''});
-    _startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();renderMore&&_lgRefresh();return;
+    const access=u?await _verifyRoomAccessDetailed(u,cfg.roomId):{status:'ok'};
+    if(access.status!=='denied'){
+      LS.s('cloudCfg',{...cfg,uid:u?u.uid:(cfg.uid||''),email:(u&&u.email)||cfg.email||'',role:access.role||cfg.role||'owner'});
+      _startSync(cfg.roomId);toast('✅ Masuk — sinkronisasi aktif');hideLogin();if(typeof renderMore==='function')_lgRefresh();return;
+    }
+    _origLSs('cloudCfg',null);
   }
   if(u){
     const rooms=await _discoverUserRooms(u);
     if(rooms.length===1){
-      _saveRoomCfg(rooms[0].id,true);
+      _saveRoomCfg(rooms[0].id,true,rooms[0].role);
       toast('✅ Masuk ke room '+rooms[0].id);
       hideLogin();_lgRefresh();return;
     }
@@ -809,44 +1038,77 @@ async function _lgAfterAuth(){
 }
 function _lgRefresh(){try{if(typeof renderMore==='function')renderMore();}catch(e){}}
 async function lgForgot(){
+  if(_lgBusy)return;
   const em=(_lgEl('lgEmail').value||'').trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){_lgErr('Isi email dulu, lalu tekan Lupa password');return;}
+  const btn=_lgEl('lgForgot');
+  _lgBusy=true;if(btn)btn.disabled=true;
   try{await _lgReady();await _auth.sendPasswordResetEmail(em);_lgErr('Tautan reset dikirim ke '+em+'. Cek inbox/spam.',true);}
   catch(e){_lgErr(_authMsg(e));}
+  finally{_lgBusy=false;if(btn)btn.disabled=false;}
 }
-function lgLocal(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();}
+function lgLocal(){try{localStorage.setItem(_LG_LOCAL,'1');sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}hideLogin();}
 async function lgCreateRoom(){
-  _lgErr('','', 'lgRoomErr');
-  const ok=await cloudCreateRoom();
-  if(ok)hideLogin();
-  else _lgErr('Gagal membuat room — coba lagi','', 'lgRoomErr');
+  if(_lgBusy)return;
+  _lgErr('','','lgRoomErr');
+  const btn=_lgEl('lgCreateBtn');
+  _lgBusy=true;if(btn){btn.disabled=true;btn.textContent='Membuat room…';}
+  try{
+    const ok=await cloudCreateRoom();
+    if(ok)hideLogin();
+    else _lgErr('Gagal membuat room — coba lagi','','lgRoomErr');
+  }finally{
+    _lgBusy=false;if(btn){btn.disabled=false;btn.textContent='🏠 Buat Room Keluarga';}
+  }
 }
 async function lgPickRoom(roomId){
-  _lgErr('','', 'lgRoomErr');
-  const ok=await cloudPickRoom(roomId);
-  if(ok)hideLogin();
-  else _lgErr('Gagal masuk ke room '+roomId,'', 'lgRoomErr');
+  if(_lgBusy)return;
+  _lgErr('','','lgRoomErr');
+  _lgBusy=true;
+  const btns=_lgEl('lgSavedRooms')?_lgEl('lgSavedRooms').querySelectorAll('button'):[];
+  btns.forEach(b=>{b.disabled=true;});
+  try{
+    const ok=await cloudPickRoom(roomId);
+    if(ok)hideLogin();
+    else _lgErr('Gagal masuk ke room '+roomId,'','lgRoomErr');
+  }finally{
+    _lgBusy=false;btns.forEach(b=>{b.disabled=false;});
+  }
 }
 async function lgJoinRoom(){
-  _lgErr('','', 'lgRoomErr');
+  if(_lgBusy)return;
+  _lgErr('','','lgRoomErr');
   const btn=_lgEl('lgJoinBtn');
+  _lgBusy=true;
   if(btn){btn.disabled=true;btn.textContent='Menghubungkan…';}
   try{
     const res=await cloudJoinRoom('lgCode');
-    if(res&&res.ok)hideLogin();
-    else _lgErr((res&&res.error)||'Kode tidak valid, kedaluwarsa, atau gagal bergabung','', 'lgRoomErr');
+    if(res&&res.ok){
+      try{sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
+      hideLogin();
+    }else _lgErr((res&&res.error)||'Kode tidak valid, kedaluwarsa, atau gagal bergabung','','lgRoomErr');
   }finally{
-    if(btn){btn.disabled=false;btn.textContent='Gabung / Masuk Room';}
+    _lgBusy=false;
+    if(btn){btn.disabled=false;btn.textContent='Gabung Room Pasangan';}
   }
 }
-function lgSkipRoom(){try{localStorage.setItem(_LG_LOCAL,'1');}catch(e){}hideLogin();toast('Kamu sudah masuk. Hubungkan room kapan saja di Sinkronisasi.');}
-async function lgSwitchAccount(){try{await _auth.signOut();}catch(e){}showLogin('auth',_lgCb);}
-// Gerbang saat aplikasi dibuka: tunda splash/onboarding sampai keputusan login selesai.
+function lgSkipRoom(){
+  try{sessionStorage.setItem(_LG_ROOM_SKIP,'1');}catch(e){}
+  hideLogin();
+  toast('Kamu sudah masuk. Hubungkan room kapan saja di Sinkronisasi.');
+}
+async function lgSwitchAccount(){
+  try{await _auth.signOut();}catch(e){}
+  try{localStorage.removeItem(_LG_LOCAL);sessionStorage.removeItem(_LG_ROOM_SKIP);}catch(e){}
+  showLogin('auth',_lgCb);
+}
+// Gerbang saat aplikasi dibuka: tunda splash sampai keputusan login selesai.
 async function _loginGate(cont){
   let done=false;
   let gateWatchdog=null;
   const go=()=>{if(done)return;done=true;if(gateWatchdog)clearTimeout(gateWatchdog);cont();};
   try{
+    const roomSkipped=(()=>{try{return sessionStorage.getItem(_LG_ROOM_SKIP)==='1';}catch(e){return false;}})();
     if(!_cfgOk()||localStorage.getItem(_LG_LOCAL)==='1')return go();
     gateWatchdog=setTimeout(()=>{console.warn('[Login] gate timeout, lanjut lokal');go();},4200);
     let cfg=LS.g('cloudCfg')||{};
@@ -855,7 +1117,7 @@ async function _loginGate(cont){
     try{user=await initFirebase();}catch(e){return go();}
     if(done)return;
     if(user&&cfg.uid&&cfg.uid!==user.uid){_origLSs('cloudCfg',null);cfg={};}
-    if(user&&!cfg.roomId){
+    if(user&&!cfg.roomId&&!roomSkipped){
       const rooms=await _discoverUserRooms(user);
       if(done)return;
       if(rooms.length===1){
@@ -864,7 +1126,7 @@ async function _loginGate(cont){
       }
       if(rooms.length>1){if(gateWatchdog)clearTimeout(gateWatchdog);done=true;showLogin('room',cont,rooms);return;}
     }
-    const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId});
+    const d=_loginDecision({cfgOk:true,localMode:false,user,hasRoom:!!cfg.roomId,roomSkipped});
     if(d==='none')return go();
     if(gateWatchdog)clearTimeout(gateWatchdog);
     done=true;
@@ -879,38 +1141,75 @@ function accountRowTap(){
 
 // ── UI ────────────────────────────────────────────────
 function showCloudSetup(discoveredRooms){
-  if(_cfgOk()&&!_auth&&typeof firebase!=='undefined'&&firebase.auth){initFirebase().then(()=>{const ae=document.activeElement;if(!ae||!['cEmail','cPass','cCode'].includes(ae.id))showCloudSetup();}).catch(()=>{});}
+  if(_cfgOk()&&!_auth){_waitFirebaseReady(8000).then(ready=>{if(!ready)return;return initFirebase();}).then(()=>{const ae=document.activeElement;if(!ae||!['cEmail','cPass','cPass2','cCode'].includes(ae.id))showCloudSetup();}).catch(()=>{});}
   const sh=document.getElementById('genSheet'),cfg=LS.g('cloudCfg')||{},u=_auth&&_auth.currentUser;
   const IS='width:100%;padding:11px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;margin-top:8px;box-sizing:border-box;background:var(--surf2);color:var(--txt)';
   const box=(cls,h)=>'<div class="'+cls+'" style="border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px">'+h+'</div>';
   let body;
   if(!_cfgOk())body=box('ukp-box-warn','⚠️ <strong>firebase-config.js belum diisi.</strong><br>Isi apiKey, authDomain, projectId, appId dari Firebase Console (lihat README).');
-  else if(!u)body=box('ukp-box-info','Masuk atau daftar untuk mengaktifkan sync multi-HP.')+
-    '<input id="cEmail" type="email" autocomplete="username" placeholder="Email" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudLogin(false);}" style="'+IS+'">'+
-    '<input id="cPass" type="password" autocomplete="current-password" placeholder="Password (min. 8 karakter)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudLogin(false);}" style="'+IS+'">'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px"><button class="btn btn-g" onclick="cloudLogin(true)">Daftar</button><button class="btn btn-p" onclick="cloudLogin(false)">Masuk</button></div>';
-  else if(!cfg.roomId)body=box('ukp-box-info','👤 '+esc(u.email))+
-    '<div id="cSavedRooms" style="margin-bottom:10px">'+(Array.isArray(discoveredRooms)&&discoveredRooms.length?_renderSavedRoomButtons(discoveredRooms,'cloudPickRoom'):'')+'</div>'+
-    '<button class="btn btn-p" style="width:100%" onclick="cloudCreateRoom()">➕ Buat Room Baru</button>'+
-    '<div style="text-align:center;font-size:12px;color:var(--txt3);margin:14px 0 2px">atau masuk ke room yang sudah ada</div>'+
-    '<input id="cCode" placeholder="Kode Undangan atau ID Room (R...)" autocapitalize="none" autocomplete="off" spellcheck="false" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudJoinRoom();}" style="'+IS+';letter-spacing:1px;text-align:center">'+
-    '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="cloudJoinRoom()">Gabung / Masuk Room</button>'+
-    '<button class="btn btn-danger-soft" style="width:100%;margin-top:10px" onclick="cloudSignOut()">Keluar Akun</button>';
-  else body=box('ukp-box-inc','✅ <strong>Sinkronisasi Aktif</strong><br>'+esc(cfg.email||'')+' · ID Room: <code style="font-weight:700;user-select:all">'+esc(cfg.roomId)+'</code>')+
-    '<button class="btn btn-p" style="width:100%" onclick="cloudMakeInvite()">🔗 Buat Kode Undangan</button><div id="inviteOut"></div>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px">'+
-    '<button class="btn ukp-box-info" style="border-width:1px" onclick="refreshSync()">↺ Refresh</button>'+
-    '<button class="btn btn-danger-soft" onclick="disableCloud()">🔌 Matikan</button>'+
-    '<button class="btn btn-g" onclick="cloudSignOut()">Keluar</button></div>'+
-    '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="closeSheet(\'ovGen\');showFirebaseDataChecker()">🔍 Cek Data Cloud</button>';
-  sh.innerHTML='<div class="sheet-handle"></div><div class="cloud-setup-card"><div class="csc-title">☁️ Sinkronisasi Multi-HP</div><div class="csc-sub">Firestore · data tersinkron real-time & tetap bisa dipakai offline.</div></div>'+body;
+  else if(!u){
+    const up=_cloudMode==='up';
+    body=box('ukp-box-info','Masuk atau daftar untuk mengaktifkan sync multi-HP.')+
+      '<div class="lg-tabs" role="tablist" style="margin-bottom:10px"><button type="button" class="lg-tab'+(up?'':' on')+'" id="cTabIn" role="tab" aria-selected="'+(!up?'true':'false')+'" onclick="cloudTab(\'in\')">Masuk</button><button type="button" class="lg-tab'+(up?' on':'')+'" id="cTabUp" role="tab" aria-selected="'+(up?'true':'false')+'" onclick="cloudTab(\'up\')">Daftar</button></div>'+
+      '<input id="cEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Email" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudLogin();}" style="'+IS+'">'+
+      '<div class="lg-pw" style="margin-top:8px"><input id="cPass" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="Password (min. 8 karakter)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudLogin();}" style="'+IS+';margin-top:0;padding-right:48px"><button type="button" class="lg-eye" id="cEye" aria-label="Tampilkan password" aria-pressed="false" onclick="cloudToggleEye()">👁</button></div>'+
+      '<div id="cPass2Row" style="display:'+(up?'block':'none')+'"><input id="cPass2" type="password" autocomplete="new-password" placeholder="Ulangi password" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudLogin();}" style="'+IS+'"></div>'+
+      '<div id="cErr" role="alert" aria-live="polite" style="min-height:18px;margin-top:8px;font-size:12px;font-weight:700;color:var(--exp)"></div>'+
+      '<button type="button" class="btn btn-p" id="cGo" style="width:100%;margin-top:8px" onclick="cloudLogin()">'+(up?'Daftar':'Masuk')+'</button>'+
+      '<button type="button" class="lg-link" id="cForgot" style="display:'+(up?'none':'block')+'" onclick="cloudForgot()">Lupa password?</button>';
+  }
+  else if(!cfg.roomId){
+    const hasRooms=Array.isArray(discoveredRooms)&&discoveredRooms.length>0;
+    body=box('ukp-box-info','👤 '+esc(u.email))+
+      '<div id="cSavedRooms" style="margin-bottom:10px">'+(hasRooms?_renderSavedRoomButtons(discoveredRooms,'cloudPickRoom'):'')+'</div>'+
+      '<div id="cCreateWrap" style="display:'+(hasRooms?'none':'block')+'">'+
+        '<button type="button" class="btn btn-p" id="cCreateBtn" style="width:100%" onclick="cloudCreateRoomUI(this)">🏠 Buat Room Keluarga</button>'+
+        '<div style="font-size:11px;color:var(--txt3);margin-top:6px;text-align:center">Buat room cukup 1x oleh salah satu (suami/istri). Pasangan tinggal gabung pakai kode undangan.</div>'+
+        '<div style="text-align:center;font-size:12px;color:var(--txt3);margin:14px 0 2px">atau gabung ke room pasangan</div>'+
+      '</div>'+
+      '<input id="cCode" placeholder="Kode Undangan dari pasangan" autocapitalize="none" autocomplete="off" spellcheck="false" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cloudJoinRoomUI();}" style="'+IS+';letter-spacing:1px;text-align:center">'+
+      '<button type="button" class="btn btn-g" id="cJoinBtn" style="width:100%;margin-top:10px" onclick="cloudJoinRoomUI(this)">Gabung Room Pasangan</button>'+
+      '<button type="button" class="btn btn-danger-soft" style="width:100%;margin-top:10px" onclick="cloudSignOut()">Keluar Akun</button>';
+  }
+  else{
+    const isMemberOnly=cfg.role==='member';
+    body=box('ukp-box-inc','✅ <strong>Sinkronisasi Aktif</strong> ('+(isMemberOnly?'Anggota':'Pemilik')+')<br>'+esc(cfg.email||'')+' · ID Room: <code style="font-weight:700;user-select:all">'+esc(cfg.roomId)+'</code>')+
+      (isMemberOnly
+        ?box('ukp-box-info','👥 Akun ini terhubung ke room keluarga bersama pasangan.')
+        :'<button class="btn btn-p" style="width:100%" onclick="cloudMakeInvite()">🔗 Buat Kode Undangan untuk Pasangan</button><div id="inviteOut"></div>')+
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px">'+
+      '<button class="btn ukp-box-info" style="border-width:1px" onclick="refreshSync()">↺ Refresh</button>'+
+      '<button class="btn btn-danger-soft" onclick="disableCloud()">🔌 Matikan</button>'+
+      '<button class="btn btn-g" onclick="cloudSignOut()">Keluar</button></div>'+
+      '<button class="btn btn-g" style="width:100%;margin-top:10px" onclick="closeSheet(\'ovGen\');showFirebaseDataChecker()">🔍 Cek Data Cloud</button>';
+  }
+  sh.innerHTML='<div class="sheet-handle"></div><div class="cloud-setup-card"><div class="csc-title">☁️ Sinkronisasi Multi-HP</div><div class="csc-sub">1 ruang data keluarga · tersinkron real-time untuk suami & istri.</div></div>'+body;
   openSheet('ovGen');
   if(u&&!cfg.roomId&&!Array.isArray(discoveredRooms)&&_fs){
     _discoverUserRooms(u).then(rooms=>{
       const el=document.getElementById('cSavedRooms');
-      if(el&&rooms.length)el.innerHTML=_renderSavedRoomButtons(rooms,'cloudPickRoom');
+      const cw=document.getElementById('cCreateWrap');
+      if(el&&rooms.length){
+        el.innerHTML=_renderSavedRoomButtons(rooms,'cloudPickRoom');
+        if(cw)cw.style.display='none';
+      }
     }).catch(()=>{});
   }
+}
+async function cloudCreateRoomUI(btn){
+  if(_roomActionBusy)return;
+  const b=btn||document.getElementById('cCreateBtn');
+  if(b){b.disabled=true;b.textContent='Membuat room…';}
+  try{await cloudCreateRoom();}
+  finally{if(b&&document.contains(b)){b.disabled=false;b.textContent='🏠 Buat Room Keluarga';}}
+}
+async function cloudJoinRoomUI(btn){
+  if(_roomActionBusy)return;
+  const b=btn||document.getElementById('cJoinBtn');
+  _roomActionBusy=true;
+  if(b){b.disabled=true;b.textContent='Menghubungkan…';}
+  try{await cloudJoinRoom('cCode');}
+  finally{_roomActionBusy=false;if(b&&document.contains(b)){b.disabled=false;b.textContent='Gabung Room Pasangan';}}
 }
 async function showFirebaseDataChecker(){
   const sh=document.getElementById('genSheet');
@@ -932,6 +1231,31 @@ let _lastLocalChange=0;
 
 const _origLSs=LS.s.bind(LS);
 LS.s=function(k,v){
+  if(k==='budgetHistory'&&v&&typeof v==='object'&&!Array.isArray(v)){
+    const prevBh=LS.g('budgetHistory')||{};
+    const nowMs=Date.now();
+    let bhChanged=false;
+    Object.keys(v).forEach(ym=>{
+      if(_cj(v[ym])!==_cj(prevBh[ym])){_bhMeta[ym]=nowMs;bhChanged=true;}
+    });
+    if(bhChanged)_saveBhMeta();
+  }else if(Array.isArray(v)&&FS_COLS.includes(k)&&k!=='budgetHistory'){
+    const prevArr=LS.g(k);
+    if(Array.isArray(prevArr)&&prevArr.length){
+      const nextIds=new Set(v.filter(x=>x&&x.id!=null).map(x=>String(x.id)));
+      const nowMs=Date.now();
+      let delChanged=false;
+      const km=_delMap[k]||(_delMap[k]={});
+      prevArr.forEach(old=>{
+        if(old&&old.id!=null){
+          const id=String(old.id);
+          if(!nextIds.has(id)){km[id]=nowMs;delChanged=true;}
+        }
+      });
+      nextIds.forEach(id=>{if(km[id]){delete km[id];delChanged=true;}});
+      if(delChanged)_saveDelMap();
+    }
+  }
   _origLSs(k,v);
   if(SYNC_KEYS.includes(k)){
     _lastLocalChange=Date.now();
@@ -947,16 +1271,14 @@ function resetAutoLock(){
   if(S.config.autoLock==='off')return;
   const ms=S.config.autoLock?parseInt(S.config.autoLock)*60000:AUTO_LOCK_MS;
   autoLockTimer=setTimeout(()=>{
-    if(S.config.pin||S.config.password){
-      document.getElementById('splash').style.display='flex';
-      // B4 FIX: bersihkan input PIN & password saat auto-lock
-      pinBuf='';
-      [0,1,2,3].forEach(i=>{const d=document.getElementById('pd'+i);if(d)d.classList.remove('on');});
-      const pwIn=document.getElementById('pwIn');if(pwIn)pwIn.value='';
-      const perr=document.getElementById('perr');if(perr)perr.textContent='';
-      const pwerr=document.getElementById('pwerr');if(pwerr)pwerr.textContent='';
-      toast('🔒 Auto-lock aktif');
-    }
+    if(!(S.config.pin||S.config.password))return;
+    const sp=document.getElementById('splash');
+    const ob=document.getElementById('onboard');
+    const ld=document.getElementById('loading');
+    const lg=document.getElementById('loginScreen');
+    if((sp&&sp.style.display!=='none')||(ob&&ob.style.display!=='none')||(ld&&ld.style.display!=='none')||(lg&&lg.classList.contains('on')))return;
+    closeSheet('ovGen');
+    startSplash({fromAutoLock:true});
   },ms);
 }
 document.addEventListener('touchstart',resetAutoLock,{passive:true});
@@ -1005,14 +1327,16 @@ async function setupBiometric(){
   }
 }
 
-async function doBiometricLogin(){
+async function doBiometricLogin(opts){
+  const testOnly=!!(opts&&opts.testOnly);
   const storedId = localStorage.getItem('ukp_bioCredId');
   if(!storedId){
-    // Belum pernah setup — tawarkan setup dulu
     _confirm('Biometrik belum didaftarkan.\nDaftarkan sekarang menggunakan sidik jari / Face ID?', async ()=>{
       const ok = await setupBiometric();
-      if(ok){ toast('✅ Biometrik terdaftar! Silakan coba login.'); }
-      if(ok && true /*auto-try*/) doBiometricLogin();
+      if(ok){
+        toast('✅ Biometrik terdaftar! Ketuk tombol Biometrik untuk masuk.');
+        if(testOnly) showBiometricSettings();
+      }
     });
     return;
   }
@@ -1035,7 +1359,10 @@ async function doBiometricLogin(){
     if(clientJson.type!=='webauthn.get' || clientJson.challenge!==expectedChal || clientJson.origin!==location.origin){
       throw new Error('Biometric challenge/origin mismatch');
     }
-    // Auth berhasil
+    if(testOnly){
+      toast('✅ Uji biometrik berhasil!');
+      return;
+    }
     showMain();
     toast('🔐 Login biometrik berhasil!');
   }catch(e){
@@ -1062,7 +1389,7 @@ async function showBiometricSettings(){
     ${credStored?'🔄 Daftarkan Ulang Biometrik':'➕ Daftarkan Biometrik'}
   </button>
   ${credStored?`<button class="btn btn-g" onclick="localStorage.removeItem('ukp_bioCredId');closeSheet('ovGen');toast('🗑️ Biometrik dihapus');" style="margin-bottom:8px">🗑️ Hapus Biometrik</button>`:''}
-  <button class="btn btn-g" onclick="doBiometricLogin()">🔐 Test Login Biometrik</button>
+  <button class="btn btn-g" onclick="doBiometricLogin({testOnly:true})">🔐 Test Login Biometrik</button>
   `}
   <button class="btn btn-g" onclick="closeSheet('ovGen')" style="margin-top:8px">Tutup</button>`;
   openSheet('ovGen');
@@ -1268,24 +1595,18 @@ async function boot(){
 }
 
 let _splashShown=false;
-function _showSplashOrApp(){
-  if(_splashShown)return; // hanya jalankan sekali
-  _splashShown=true;
-  window.__splashShownRef=true;
-  document.documentElement.classList.remove('dk-pre');
+function _runLoginGateThenSplash(){
   const loadEl=document.getElementById('loading');
   const _cont=()=>{
     window.__loginGatePending=false;
     if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
     if(loadEl)loadEl.style.display='none';
-    const seen=LS.g('onb_seen');
-    if(!seen){LS.s('onb_seen',1);const ob=document.getElementById('onboard');if(ob)ob.style.display='flex';}
-    else startSplash();
+    startSplash();
   };
   const needsGate=_cfgOk()&&localStorage.getItem(_LG_LOCAL)!=='1';
   if(needsGate){
     window.__loginGatePending=true;
-    if(loadEl)loadEl.style.display=''; // tetap tampilkan #loading selama gerbang login memeriksa sesi
+    if(loadEl)loadEl.style.display='';
     _loginGate(_cont);
   }else{
     window.__loginGatePending=false;
@@ -1293,6 +1614,23 @@ function _showSplashOrApp(){
     if(loadEl)loadEl.style.display='none';
     _cont();
   }
+}
+function _showSplashOrApp(){
+  if(_splashShown)return; // hanya jalankan sekali
+  _splashShown=true;
+  window.__splashShownRef=true;
+  document.documentElement.classList.remove('dk-pre');
+  const loadEl=document.getElementById('loading');
+  const seen=LS.g('onb_seen');
+  if(!seen){
+    window.__loginGatePending=false;
+    if(window.__emergencyTimeout) clearTimeout(window.__emergencyTimeout);
+    if(loadEl)loadEl.style.display='none';
+    const ob=document.getElementById('onboard');
+    if(ob){ob.style.display='flex';return;}
+    LS.s('onb_seen',1);
+  }
+  _runLoginGateThenSplash();
 }
 
 // ══════════════════════════════════════════════════════════
@@ -2401,41 +2739,87 @@ function obGo(i){
     }
   },{passive:true});
 })();
-function obFinish(){document.getElementById('onboard').style.display='none';startSplash();}
+function obFinish(){
+  LS.s('onb_seen',1);
+  const ob=document.getElementById('onboard');
+  if(ob)ob.style.display='none';
+  _runLoginGateThenSplash();
+}
 
 // ── SPLASH ──
+function _updatePinPadLockUI(locked){
+  const pad=document.querySelectorAll('#panPin .ppad .pkey');
+  pad.forEach(btn=>{
+    if(btn.getAttribute('aria-hidden')==='true')return;
+    btn.disabled=!!locked;
+  });
+}
+function _updatePwLockUI(locked){
+  const pwIn=document.getElementById('pwIn');
+  const pwBtn=document.getElementById('spPwBtn');
+  if(pwIn)pwIn.disabled=!!locked;
+  if(pwBtn)pwBtn.disabled=!!locked;
+}
 
 // ── FIX #3: Biometric check dipindah ke dalam startSplash() ──
-function startSplash(){
-  // v42: Cek WebAuthn biometric support
-  _checkBiometricAvailable().then(avail=>{
-    const wrap=document.getElementById('biometricBtnWrap');
-    if(wrap) wrap.style.display = avail ? 'block' : 'none';
-  });
-  // Legacy NativeBridge support
-  if(window.NativeBridge && typeof window.NativeBridge.isBiometricAvailable === 'function' && window.NativeBridge.isBiometricAvailable()){
-    const bioBtn = document.getElementById('biometricBtn');
-    if(bioBtn) { bioBtn.closest('#biometricBtnWrap').style.display='block'; }
-  }
+function startSplash(opts){
+  const fromAutoLock=!!(opts&&opts.fromAutoLock);
   if(!S.config.pin&&!S.config.password){showMain();return;}
-  document.getElementById('splash').style.display='flex';
+  // Bersihkan buffer & input setiap kali lock screen dibuka
+  pinBuf='';
+  [0,1,2,3].forEach(i=>{const d=document.getElementById('pd'+i);if(d)d.classList.remove('on');});
+  const pwIn=document.getElementById('pwIn');if(pwIn){pwIn.value='';pwIn.type='password';}
+  const pwEye=document.getElementById('pwEyeBtn');
+  if(pwEye){pwEye.setAttribute('aria-pressed','false');pwEye.setAttribute('aria-label','Tampilkan kata sandi');}
+  const perr=document.getElementById('perr');if(perr)perr.textContent='';
+  const pwerr=document.getElementById('pwerr');if(pwerr)pwerr.textContent='';
+
+  // Cek WebAuthn & NativeBridge biometric support
+  const bioWrap=document.getElementById('biometricBtnWrap');
+  if(bioWrap){
+    const nativeBio=!!(window.NativeBridge && typeof window.NativeBridge.isBiometricAvailable === 'function' && window.NativeBridge.isBiometricAvailable());
+    if(nativeBio){
+      bioWrap.style.display='block';
+    }else{
+      _checkBiometricAvailable().then(avail=>{
+        if(bioWrap) bioWrap.style.display = avail ? 'block' : 'none';
+      });
+    }
+  }
+
+  const sp=document.getElementById('splash');
+  if(sp)sp.style.display='flex';
   // Hide forgot btn if no pin set (only password)
   const fb=document.getElementById('spForgotBtn');
   if(fb)fb.style.display=S.config.pin?'inline-block':'none';
-  // Hide PIN tab if no pin, show password tab
+  // Atur visibilitas tab PIN vs Kata Sandi sesuai konfigurasi
+  const spTabs=document.getElementById('spTabs');
+  const hasBoth=!!(S.config.pin&&S.config.password);
+  if(spTabs)spTabs.style.display=hasBoth?'grid':'none';
   if(!S.config.pin&&S.config.password){spTab('pw');}
-  else if(S.config.pin&&!S.config.password){spTab('pin');}
+  else{spTab('pin');}
   // Resume persisted brute-force lockout timers across reloads
-  if(_isPinLocked()){
+  const pinLocked=_isPinLocked();
+  _updatePinPadLockUI(pinLocked);
+  if(pinLocked){
     const rem=Math.ceil((_pinLockUntil-Date.now())/1000);
-    const el=document.getElementById('perr');if(el)el.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
+    if(perr)perr.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
     _startPinCountdown();
   }
-  if(_pwLockUntil&&Date.now()<_pwLockUntil){
+  const pwLocked=!!(_pwLockUntil&&Date.now()<_pwLockUntil);
+  _updatePwLockUI(pwLocked);
+  if(pwLocked){
     const rem=Math.ceil((_pwLockUntil-Date.now())/1000);
-    const el=document.getElementById('pwerr');if(el)el.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
+    if(pwerr)pwerr.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
     _startPwCountdown();
   }
+  if(fromAutoLock)toast('🔒 Auto-lock aktif');
+  setTimeout(()=>{
+    try{
+      if(!S.config.pin&&S.config.password&&pwIn&&!pwIn.disabled)pwIn.focus();
+      else if(sp)sp.focus();
+    }catch(e){}
+  },60);
 }
 function showForgotPin(){
   const sh=document.getElementById('genSheet');
@@ -2518,11 +2902,17 @@ function doEmergencyAccess(){
 }
 function spTab(t){
   const isPin=t==='pin';
-  document.getElementById('tabPin').classList.toggle('on',isPin);
-  document.getElementById('tabPw').classList.toggle('on',!isPin);
-  document.getElementById('panPin').style.display=isPin?'block':'none';
-  document.getElementById('panPw').style.display=isPin?'none':'block';
+  const tPin=document.getElementById('tabPin'),tPw=document.getElementById('tabPw');
+  if(tPin){tPin.classList.toggle('on',isPin);tPin.setAttribute('aria-selected',isPin?'true':'false');}
+  if(tPw){tPw.classList.toggle('on',!isPin);tPw.setAttribute('aria-selected',!isPin?'true':'false');}
+  const pPin=document.getElementById('panPin'),pPw=document.getElementById('panPw');
+  if(pPin)pPin.style.display=isPin?'block':'none';
+  if(pPw)pPw.style.display=isPin?'none':'block';
   pinBuf='';
+  [0,1,2,3].forEach(i=>{const d=document.getElementById('pd'+i);if(d)d.classList.remove('on');});
+  if(!isPin){
+    setTimeout(()=>{try{const pw=document.getElementById('pwIn');if(pw&&!pw.disabled)pw.focus();}catch(e){}},40);
+  }
 }
 // FIX v72: Brute-force protection — maks 5 percobaan, lockout 30 detik (persisted in localStorage)
 function _loadLockState(key){
@@ -2546,18 +2936,20 @@ let _pinCountdownTimer=null;
 let _pwCountdownTimer=null;
 function _startPinCountdown(){
   if(_pinCountdownTimer)clearInterval(_pinCountdownTimer);
+  _updatePinPadLockUI(true);
   _pinCountdownTimer=setInterval(()=>{
     const el=document.getElementById('perr');if(!el){clearInterval(_pinCountdownTimer);return;}
-    if(Date.now()>=_pinLockUntil){clearInterval(_pinCountdownTimer);_pinLockUntil=0;_pinFailCount=0;_saveLockState('ukp_pinLock',0,0);if(el)el.textContent='';return;}
+    if(Date.now()>=_pinLockUntil){clearInterval(_pinCountdownTimer);_pinLockUntil=0;_pinFailCount=0;_saveLockState('ukp_pinLock',0,0);_updatePinPadLockUI(false);if(el)el.textContent='';return;}
     const rem=Math.ceil((_pinLockUntil-Date.now())/1000);
     el.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
   },1000);
 }
 function _startPwCountdown(){
   if(_pwCountdownTimer)clearInterval(_pwCountdownTimer);
+  _updatePwLockUI(true);
   _pwCountdownTimer=setInterval(()=>{
     const el=document.getElementById('pwerr');if(!el){clearInterval(_pwCountdownTimer);return;}
-    if(Date.now()>=_pwLockUntil){clearInterval(_pwCountdownTimer);_pwLockUntil=0;_pwFailCount=0;_saveLockState('ukp_pwLock',0,0);if(el)el.textContent='';return;}
+    if(Date.now()>=_pwLockUntil){clearInterval(_pwCountdownTimer);_pwLockUntil=0;_pwFailCount=0;_saveLockState('ukp_pwLock',0,0);_updatePwLockUI(false);if(el)el.textContent='';return;}
     const rem=Math.ceil((_pwLockUntil-Date.now())/1000);
     el.textContent=`🔒 Terlalu banyak percobaan. Tunggu ${rem} detik.`;
   },1000);
@@ -2642,6 +3034,7 @@ async function tryPw(){
   }
   if(match){
     _pwFailCount=0;_pwLockUntil=0;_saveLockState('ukp_pwLock',0,0);
+    _updatePwLockUI(false);
     showMain();
   } else {
     _pwFailCount++;
@@ -2656,12 +3049,23 @@ async function tryPw(){
     }
   }
 }
-function togglePwEye(){const i=document.getElementById('pwIn');i.type=i.type==='password'?'text':'password';}
+function togglePwEye(){
+  const i=document.getElementById('pwIn');
+  if(!i)return;
+  const sh=i.type==='password';
+  i.type=sh?'text':'password';
+  const btn=document.getElementById('pwEyeBtn');
+  if(btn){
+    btn.setAttribute('aria-pressed',sh?'true':'false');
+    btn.setAttribute('aria-label',sh?'Sembunyikan kata sandi':'Tampilkan kata sandi');
+  }
+}
 function showMain(){
   document.documentElement.classList.remove('dk-pre');
   const sp=document.getElementById('splash');if(sp)sp.style.display='none';
   const ld=document.getElementById('loading');if(ld)ld.style.display='none';
   const ob=document.getElementById('onboard');if(ob)ob.style.display='none';
+  resetAutoLock();
   // FIX #9: Dukung tab awal dari shortcut PWA (?tab=...)
   if(window._initTab){const t=window._initTab;window._initTab=null;curTab=t;renderAll();}
   else renderAll();
@@ -10462,6 +10866,7 @@ function confirmResetNoPin(){
   // S2-03 FIX: hapus S.anggaran (typo — tidak ada di state), tambah S.aksiCepatAktif
   S.txs=[];S.hutang=[];S.belanja=[];S.tagihan=[];S.anggota=[];S.budget=[];S.budgetHistory={};S.tabungan=[];S.aset=[];S.aksiCepatAktif=[];
   LS.s('txs',[]);LS.s('hutang',[]);LS.s('belanja',[]);LS.s('tagihan',[]);LS.s('anggota',[]);LS.s('budget',[]);LS.s('budgetHistory',{});LS.s('tabungan',[]);LS.s('aset',[]);LS.s('aksiCepatAktif',[]);
+  _fotoSync={};_fotoBusy={};_saveFotoSync();LS.clearFotos();
   closeSheet('ovGen');renderAll();toast('✓ Semua data berhasil dihapus');
 }
 function confirmReset(){
@@ -10471,6 +10876,7 @@ function confirmReset(){
       // FIX v49 Bug#2: Reset SEMUA koleksi data
       S.txs=[];S.hutang=[];S.belanja=[];S.tagihan=[];S.anggota=[];S.budget=[];S.budgetHistory={};S.tabungan=[];S.aset=[];S.aksiCepatAktif=[];
       LS.s('txs',[]);LS.s('hutang',[]);LS.s('belanja',[]);LS.s('tagihan',[]);LS.s('anggota',[]);LS.s('budget',[]);LS.s('budgetHistory',{});LS.s('tabungan',[]);LS.s('aset',[]);LS.s('aksiCepatAktif',[]);
+      _fotoSync={};_fotoBusy={};_saveFotoSync();LS.clearFotos();
       closeSheet('ovGen');renderAll();toast('✓ Semua data berhasil dihapus');
     })(); // FIX Bug#confirmReset: IIFE harus dipanggil dengan ()
   }else{
@@ -10479,6 +10885,7 @@ function confirmReset(){
       // FIX v49 Bug#2: Reset SEMUA koleksi data
       S.txs=[];S.hutang=[];S.belanja=[];S.tagihan=[];S.anggota=[];S.budget=[];S.budgetHistory={};S.tabungan=[];S.aset=[];S.aksiCepatAktif=[];
       LS.s('txs',[]);LS.s('hutang',[]);LS.s('belanja',[]);LS.s('tagihan',[]);LS.s('anggota',[]);LS.s('budget',[]);LS.s('budgetHistory',{});LS.s('tabungan',[]);LS.s('aset',[]);LS.s('aksiCepatAktif',[]);
+      _fotoSync={};_fotoBusy={};_saveFotoSync();LS.clearFotos();
       closeSheet('ovGen');renderAll();toast('✓ Semua data berhasil dihapus');
     })();
   }
@@ -12049,7 +12456,7 @@ function renderMore(){
     ${mSec('⚙️ Pengaturan & Data')}
     ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
-    ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?esc(_auth.currentUser.email||''):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
+    ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?(esc(_auth.currentUser.email||'')+(_cc&&_cc.roomId?'':' · belum pilih room')):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
     ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',(localStorage.getItem('ukp_pushTok')?mTag('✅ AKTIF','var(--inc)'):''))}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
@@ -13100,7 +13507,7 @@ function showPWAStatus(){
         : '<div class="ukp-box-purp" style="border-radius:14px;padding:16px;margin-bottom:16px"><div style="font-size:14px;font-weight:800;margin-bottom:10px">📲 Cara Install di HP Android:</div>'
           + '<div style="font-size:13px;color:var(--txt);line-height:2">1️⃣ Buka file ini di <strong>Chrome</strong><br>2️⃣ Tap menu <strong>⋮</strong> (3 titik kanan atas)<br>3️⃣ Pilih <strong>"Add to Home Screen"</strong><br>4️⃣ Tap <strong>"Add"</strong><br>5️⃣ Ikon 💰 muncul di layar utama!</div></div>'
           + '<div class="ukp-box-warn" style="border-radius:12px;padding:12px;margin-bottom:14px"><div style="font-size:12px;font-weight:700;margin-bottom:4px">📱 Di iPhone / Safari iOS:</div><div style="font-size:12px;color:var(--txt2);line-height:1.8">Tap ikon Share → "Add to Home Screen" → Add</div></div>')
-    + '<button onclick="triggerInstall()" style="width:100%;padding:13px;background:linear-gradient(135deg,#5B4FE8,#3D35C0);color:#fff;border:none;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px">⬇️ Install Sekarang</button>'
+    + (!installed ? '<button onclick="triggerInstall()" style="width:100%;padding:13px;background:linear-gradient(135deg,#5B4FE8,#3D35C0);color:#fff;border:none;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px">⬇️ Install Sekarang</button>' : '')
     + '<button onclick="closeSheet(&quot;ovGen&quot;)" style="width:100%;padding:11px;background:var(--surf2);color:var(--txt2);border:1px solid var(--bdr);border-radius:13px;font-size:13px;cursor:pointer;font-family:inherit">Tutup</button>';
   openSheet('ovGen');
 }
@@ -13218,12 +13625,22 @@ function shareReport(){
   }
 }
 
-// ── v17: Keyboard Shortcuts ──
+// ── v17: Keyboard Shortcuts & Lock Screen PIN Keys ──
 document.addEventListener('keydown',function(e){
   const sp=document.getElementById('splash');
   const ob=document.getElementById('onboard');
   const lg=document.getElementById('loginScreen');
-  if((sp&&sp.style.display!=='none')||(ob&&ob.style.display!=='none')||(lg&&lg.classList.contains('on')))return;
+  const ovGen=document.getElementById('ovGen');
+  if(sp&&sp.style.display!=='none'){
+    if(ovGen&&ovGen.classList.contains('open'))return;
+    const panPin=document.getElementById('panPin');
+    if(panPin&&panPin.style.display!=='none'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      if(/^[0-9]$/.test(e.key)){e.preventDefault();pk(e.key);}
+      else if(e.key==='Backspace'){e.preventDefault();pdel();}
+    }
+    return;
+  }
+  if((ob&&ob.style.display!=='none')||(lg&&lg.classList.contains('on')))return;
   // Cmd/Ctrl+N → New transaction
   if((e.metaKey||e.ctrlKey)&&e.key==='n'){e.preventDefault();openAdd();}
 });
@@ -14086,13 +14503,19 @@ window.refreshSync = refreshSync;
 window.disableCloud = disableCloud;
 window.cloudSignOut = cloudSignOut;
 window._authMsg = _authMsg;
+window.cloudTab = cloudTab;
+window.cloudToggleEye = cloudToggleEye;
+window.cloudForgot = cloudForgot;
 window.cloudLogin = cloudLogin;
 window._saveRoomCfg = _saveRoomCfg;
 window.cloudCreateRoom = cloudCreateRoom;
+window.cloudCreateRoomUI = cloudCreateRoomUI;
 window.cloudMakeInvite = cloudMakeInvite;
 window.cloudPickRoom = cloudPickRoom;
 window.cloudJoinRoom = cloudJoinRoom;
+window.cloudJoinRoomUI = cloudJoinRoomUI;
 window._loginDecision = _loginDecision;
+window._canDismissLogin = ()=>_lgCanDismiss;
 window._lgEl = _lgEl;
 window._lgErr = _lgErr;
 window.lgTab = lgTab;

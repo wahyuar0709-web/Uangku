@@ -26,15 +26,28 @@ afterAll(async () => {
 });
 
 describe('Express server security & API routes', () => {
-  it('sets security headers and disables x-powered-by', async () => {
-    const res = await fetch(`${baseUrl}/firebase-config.js`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('x-powered-by')).toBeNull();
-    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('content-security-policy')).toContain("object-src 'none'");
-    const body = await res.text();
-    expect(body).toContain('window.FIREBASE_CONFIG');
-    expect(body).toContain('window.PUSH_CONFIG');
+  it('sets security headers, disables x-powered-by, and serves firebase config with env override', async () => {
+    const prevProjectId = process.env.FIREBASE_PROJECT_ID;
+    delete process.env.FIREBASE_PROJECT_ID;
+    try {
+      const res = await fetch(`${baseUrl}/firebase-config.js`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-powered-by')).toBeNull();
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('content-security-policy')).toContain("object-src 'none'");
+      const body = await res.text();
+      expect(body).toContain('window.FIREBASE_CONFIG');
+      expect(body).toContain('window.PUSH_CONFIG');
+      expect(body).toContain('uangku-6be74');
+
+      process.env.FIREBASE_PROJECT_ID = 'env-override-proj';
+      const resOverride = await fetch(`${baseUrl}/firebase-config.js`);
+      const bodyOverride = await resOverride.text();
+      expect(bodyOverride).toContain('env-override-proj');
+    } finally {
+      if (prevProjectId === undefined) delete process.env.FIREBASE_PROJECT_ID;
+      else process.env.FIREBASE_PROJECT_ID = prevProjectId;
+    }
   });
 
   it('blocks sensitive internal and repository paths with 404', async () => {
@@ -68,4 +81,24 @@ describe('Express server security & API routes', () => {
       else process.env.GEMINI_API_KEY = prevKey;
     }
   });
+
+  it('serves /@vite/client without starting an HMR WebSocket connection when hmr/ws are false', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true, hmr: false, ws: false },
+      appType: 'spa',
+    });
+    try {
+      const transformed = await vite.transformRequest('/@vite/client');
+      expect(transformed).toBeTruthy();
+      const code = transformed!.code;
+      expect(code).not.toContain('transport.connect(createHMRHandler(handleMessage))');
+      expect(code).not.toContain('setupForwardConsoleHandler(transport, forwardConsole)');
+      expect(code).not.toContain('throw new SendBeforeConnectError');
+      expect(code).toContain('export { ErrorOverlay, createHotContext, injectQuery, removeStyle, updateStyle }');
+    } finally {
+      await vite.close();
+    }
+  });
 });
+

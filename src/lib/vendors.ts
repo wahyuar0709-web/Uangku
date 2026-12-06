@@ -1,9 +1,5 @@
 import Chart from 'chart.js/auto';
 import ChartAnnotation from 'chartjs-plugin-annotation';
-import firebase from 'firebase/compat/app';
-import 'firebase/compat/auth';
-import 'firebase/compat/firestore';
-import 'firebase/compat/messaging';
 
 let _vendorsInitialized = false;
 
@@ -20,11 +16,32 @@ export function initBundledVendors(): void {
   }
   w.Chart = Chart;
   w.ChartAnnotation = ChartAnnotation;
-  w.firebase = firebase;
 
   const libPromises: Record<string, Promise<boolean> | undefined> = {};
 
   w._loadLib = function loadLib(name: string): Promise<boolean> {
+    if (name === 'firebase') {
+      if (w.firebase) return Promise.resolve(true);
+      if (libPromises.firebase) return libPromises.firebase;
+      libPromises.firebase = import('firebase/compat/app')
+        .then(async (appMod) => {
+          await Promise.all([
+            import('firebase/compat/auth'),
+            import('firebase/compat/firestore'),
+            import('firebase/compat/messaging'),
+          ]);
+          const fb = (appMod as { default?: unknown }).default || appMod;
+          w.firebase = fb;
+          return !!w.firebase;
+        })
+        .catch((e) => {
+          delete libPromises.firebase;
+          console.warn('[UangKuPro] gagal memuat firebase:', e);
+          return false;
+        });
+      return libPromises.firebase;
+    }
+
     if (name === 'xlsx') {
       if (w.XLSX) return Promise.resolve(true);
       if (libPromises.xlsx) return libPromises.xlsx;
@@ -49,7 +66,9 @@ export function initBundledVendors(): void {
       if (libPromises.jspdf) return libPromises.jspdf;
       libPromises.jspdf = import('jspdf')
         .then((mod) => {
-          const jsPDFCtor = (mod as { jsPDF?: unknown; default?: unknown }).jsPDF || (mod as { default?: unknown }).default;
+          const jsPDFCtor =
+            (mod as { jsPDF?: unknown; default?: unknown }).jsPDF ||
+            (mod as { default?: unknown }).default;
           if (jsPDFCtor) {
             w.jsPDF = jsPDFCtor;
             w.jspdf = { jsPDF: jsPDFCtor };

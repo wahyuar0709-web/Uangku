@@ -295,6 +295,32 @@ export class HybridStorage {
     }
   }
 
+  async clearAllFotos(): Promise<void> {
+    this.fotoCache.clear();
+    if (this.db) {
+      const db = this.db;
+      this.enqueue(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const tx = db.transaction(STORE_FOTOS, 'readwrite');
+            tx.objectStore(STORE_FOTOS).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          })
+      );
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const lk = localStorage.key(i);
+          if (lk && lk.startsWith('ukp_foto_')) localStorage.removeItem(lk);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   async clearAll(): Promise<void> {
     this.colCache.clear();
     this.fotoCache.clear();

@@ -1,8 +1,64 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function disableDisabledHmrClientPlugin() {
+  let hmrDisabled = false;
+  return {
+    name: 'disable-disabled-hmr-client',
+    apply: 'serve' as const,
+    enforce: 'post' as const,
+    configResolved(resolved: { server?: { hmr?: unknown; ws?: unknown } }) {
+      hmrDisabled = resolved.server?.hmr === false || resolved.server?.ws === false;
+    },
+    transform(code: string, id: string) {
+      if (!hmrDisabled) return null;
+      const cleanId = id.split('?')[0].replace(/\\/g, '/');
+      if (!cleanId.endsWith('/vite/dist/client/client.mjs') && cleanId !== '/@vite/client') {
+        return null;
+      }
+      let next = code;
+      if (next.includes('console.debug("[vite] connecting...");')) {
+        next = next.replace('console.debug("[vite] connecting...");', '/* HMR disabled */');
+      }
+      if (next.includes('transport.connect(createHMRHandler(handleMessage));')) {
+        next = next.replace(
+          'transport.connect(createHMRHandler(handleMessage));',
+          '/* HMR disabled: transport.connect skipped */'
+        );
+      }
+      if (next.includes('setupForwardConsoleHandler(transport, forwardConsole);')) {
+        next = next.replace(
+          'setupForwardConsoleHandler(transport, forwardConsole);',
+          '/* HMR disabled: setupForwardConsoleHandler skipped */'
+        );
+      }
+      if (next.includes('else throw new SendBeforeConnectError("send was called before connect");')) {
+        next = next.replace(
+          'else throw new SendBeforeConnectError("send was called before connect");',
+          'else return;'
+        );
+      }
+      if (next.includes('else throw new SendBeforeConnectError("invoke was called before connect");')) {
+        next = next.replace(
+          'else throw new SendBeforeConnectError("invoke was called before connect");',
+          'else return;'
+        );
+      }
+      if (next.includes('ws.send(JSON.stringify(data));')) {
+        next = next.replace('ws.send(JSON.stringify(data));', 'ws?.send(JSON.stringify(data));');
+      }
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
+
 export default defineConfig({
+  server: {
+    hmr: false,
+    ws: false,
+  },
   plugins: [
+    disableDisabledHmrClientPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
@@ -118,6 +174,10 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2500,
+    modulePreload: {
+      resolveDependencies: (_filename, deps) =>
+        deps.filter((d) => !/(vendor-pdf|vendor-xlsx|vendor-firebase|html2canvas|purify)/.test(d)),
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {

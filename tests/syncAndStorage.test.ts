@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { FS_COLS, toEpochMs, mergeDocLWW, shouldAllowInitialPush } from '../src/sync/syncEngine';
+import {
+  FS_COLS,
+  toEpochMs,
+  mergeDocLWW,
+  shouldAllowInitialPush,
+  shouldKeepDeletedTombstone,
+} from '../src/sync/syncEngine';
 import { HybridStorage } from '../src/storage/idb';
 import {
   enhanceAccessibility,
@@ -33,6 +39,12 @@ describe('syncEngine LWW & timeout safety', () => {
     expect(mergeDocLWW(null, staleRemote).action).toBe('apply_remote');
   });
 
+  it('prevents stale remote snapshots from resurrecting locally deleted records', () => {
+    expect(shouldKeepDeletedTombstone(5000, 3000)).toBe(true);
+    expect(shouldKeepDeletedTombstone(5000, 7000)).toBe(false);
+    expect(shouldKeepDeletedTombstone(undefined, 3000)).toBe(false);
+  });
+
   it('blocks initial push if initial cloud snapshots timed out', () => {
     expect(shouldAllowInitialPush({ initialSnapshotsComplete: false, timedOut: true })).toBe(false);
     expect(shouldAllowInitialPush({ initialSnapshotsComplete: true, timedOut: true })).toBe(false);
@@ -50,15 +62,19 @@ describe('HybridStorage fallback & photo separation', () => {
     await store.init();
     store.s('txs', [
       { id: 99, tgl: '2026-12-06', jumlah: 15000, desk: 'Kopi', fotoUrl: 'data:image/jpeg;base64,AAAA' },
+      { id: 100, tgl: '2026-12-06', jumlah: 25000, desk: 'Teh', fotoUrl: 'data:image/jpeg;base64,BBBB' },
     ]);
 
     const txs = store.g<Array<{ id: number; fotoUrl?: string }>>('txs');
-    expect(txs).toHaveLength(1);
+    expect(txs).toHaveLength(2);
     expect(txs![0].fotoUrl).toBeUndefined();
     expect(store.loadFoto(99)).toBe('data:image/jpeg;base64,AAAA');
 
     store.delFoto(99);
     expect(store.loadFoto(99)).toBe('');
+
+    await store.clearAllFotos();
+    expect(store.loadFoto(100)).toBe('');
   });
 });
 

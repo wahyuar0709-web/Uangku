@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import path from 'node:path';
 import { parseVoiceTx, calcRunValue, tokenizeVoiceText } from '../src/lib/voiceParser';
-
-const voiceSandbox: { ukpVoiceParse?: typeof parseVoiceTx } = {};
-vm.runInNewContext(fs.readFileSync(path.resolve('voice-tx.js'), 'utf8'), voiceSandbox);
-const legacyParse = voiceSandbox.ukpVoiceParse!;
 
 const SAMPLE_CTX = {
   now: '2026-12-06T10:00:00',
@@ -24,13 +17,12 @@ const SAMPLE_CTX = {
   katRules: [{ katId: 10, keywords: 'kopi, starbucks, teh' }],
 };
 
-describe('voiceParser (TS + voice-tx.js parity)', () => {
+describe('voiceParser', () => {
   it('ignores negative nominals like "-50rb"', () => {
     const rTs = parseVoiceTx('kopi -50rb', SAMPLE_CTX);
     expect(rTs.jumlah).toBe(0);
     const rTsSpaced = parseVoiceTx('kopi - rp 50rb', SAMPLE_CTX);
     expect(rTsSpaced.jumlah).toBe(0);
-    expect(legacyParse('kopi -50rb', SAMPLE_CTX).jumlah).toBe(0);
   });
 
   it('parses milyar/miliar/"m" scale tokens accurately', () => {
@@ -38,7 +30,6 @@ describe('voiceParser (TS + voice-tx.js parity)', () => {
     expect(parseVoiceTx('jual rumah 2 miliar', SAMPLE_CTX).jumlah).toBe(2_000_000_000);
     expect(parseVoiceTx('terima warisan 3 milyar', SAMPLE_CTX).jumlah).toBe(3_000_000_000);
     expect(parseVoiceTx('cicilan tanah 5m pakai BCA', SAMPLE_CTX).jumlah).toBe(5_000_000_000);
-    expect(legacyParse('jual rumah 2 miliar', SAMPLE_CTX).jumlah).toBe(2_000_000_000);
   });
 
   it('extracts relative dates including kemarin, kemarin lusa, besok, and lusa', () => {
@@ -46,7 +37,6 @@ describe('voiceParser (TS + voice-tx.js parity)', () => {
     expect(parseVoiceTx('kopi 25rb lusa', SAMPLE_CTX).tgl).toBe('2026-12-08');
     expect(parseVoiceTx('kopi 25rb kemarin', SAMPLE_CTX).tgl).toBe('2026-12-05');
     expect(parseVoiceTx('kopi 25rb kemarin lusa', SAMPLE_CTX).tgl).toBe('2026-12-04');
-    expect(legacyParse('kopi 25rb lusa', SAMPLE_CTX).tgl).toBe('2026-12-08');
   });
 
   it('strips secondary nominals when cleaning multi-nominal descriptions', () => {
@@ -55,10 +45,6 @@ describe('voiceParser (TS + voice-tx.js parity)', () => {
     expect(r.desk).toBe('Kopi roti');
     expect(r.akunId).toBe(2);
     expect(r.katId).toBe(10);
-
-    const rLegacy = legacyParse('kopi 25rb roti 50rb pakai BCA', SAMPLE_CTX);
-    expect(rLegacy.jumlah).toBe(50000);
-    expect(rLegacy.desk).toBe('Kopi roti');
   });
 
   it('keeps small item quantities (<100 without scale) in descriptions and parses slang', () => {

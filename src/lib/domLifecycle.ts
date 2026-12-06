@@ -272,7 +272,48 @@ export function initDomLifecycle(): void {
       }
 
       const top = dialogStack.length ? dialogStack[dialogStack.length - 1].ov : null;
-      if (!top) return;
+      if (!top) {
+        const lg = document.getElementById('loginScreen');
+        const sp = document.getElementById('splash');
+        const activeModal =
+          lg && lg.classList.contains('on')
+            ? lg
+            : sp && sp.style.display !== 'none'
+              ? sp
+              : null;
+        if (!activeModal) return;
+
+        if (activeModal === lg && e.key === 'Escape') {
+          const canDismiss = w._canDismissLogin as (() => boolean) | undefined;
+          if (typeof canDismiss === 'function' && canDismiss()) {
+            e.stopImmediatePropagation();
+            (w.hideLogin as (() => void) | undefined)?.();
+          }
+          return;
+        }
+
+        if (e.key !== 'Tab') return;
+        const mf = focusables(activeModal);
+        if (!mf.length) {
+          e.preventDefault();
+          activeModal.focus();
+          return;
+        }
+        const mfirst = mf[0];
+        const mlast = mf[mf.length - 1];
+        const ma = document.activeElement;
+        if (!activeModal.contains(ma)) {
+          e.preventDefault();
+          mfirst.focus();
+        } else if (e.shiftKey && (ma === mfirst || ma === activeModal)) {
+          e.preventDefault();
+          mlast.focus();
+        } else if (!e.shiftKey && ma === mlast) {
+          e.preventDefault();
+          mfirst.focus();
+        }
+        return;
+      }
 
       if (e.key === 'Escape') {
         e.stopImmediatePropagation();

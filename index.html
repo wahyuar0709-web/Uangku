@@ -500,17 +500,17 @@ window.onunhandledrejection=function(e){
 </div>
 
 <!-- Splash -->
-<div class="lg-scr" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+<div class="lg-scr" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="lgTitle" tabindex="-1">
   <div class="lg-logo" aria-hidden="true">💰</div>
   <div class="lg-ttl" id="lgTitle">UangKu Pro</div>
   <div class="lg-sub" id="lgSub">Masuk untuk sinkronisasi data ke semua HP keluarga</div>
   <div class="lg-card">
     <div id="lgAuth">
-      <div class="lg-tabs" role="tablist"><button type="button" class="lg-tab on" id="lgTabIn" role="tab" onclick="lgTab('in')">Masuk</button><button type="button" class="lg-tab" id="lgTabUp" role="tab" onclick="lgTab('up')">Daftar</button></div>
+      <div class="lg-tabs" role="tablist" aria-label="Mode masuk atau daftar"><button type="button" class="lg-tab on" id="lgTabIn" role="tab" aria-selected="true" aria-controls="lgAuth" onclick="lgTab('in')">Masuk</button><button type="button" class="lg-tab" id="lgTabUp" role="tab" aria-selected="false" aria-controls="lgAuth" onclick="lgTab('up')">Daftar</button></div>
       <div id="lgNameRow" style="display:none"><label class="lg-lbl" for="lgName">Nama panggilan (opsional)</label><input class="lg-in" id="lgName" type="text" autocomplete="nickname" maxlength="30" onkeydown="if(event.key==='Enter'){event.preventDefault();lgSubmit();}"></div>
       <label class="lg-lbl" for="lgEmail">Email</label><input class="lg-in" id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();lgSubmit();}">
       <label class="lg-lbl" for="lgPass">Password</label>
-      <div class="lg-pw"><input class="lg-in" id="lgPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'){event.preventDefault();lgSubmit();}"><button type="button" class="lg-eye" id="lgEye" aria-label="Tampilkan password" onclick="lgToggleEye()">👁</button></div>
+      <div class="lg-pw"><input class="lg-in" id="lgPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'){event.preventDefault();lgSubmit();}"><button type="button" class="lg-eye" id="lgEye" aria-label="Tampilkan password" aria-pressed="false" onclick="lgToggleEye()">👁</button></div>
       <div id="lgPass2Row" style="display:none"><label class="lg-lbl" for="lgPass2">Ulangi password</label><input class="lg-in" id="lgPass2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter'){event.preventDefault();lgSubmit();}"></div>
       <div class="lg-err" id="lgErr" role="alert" aria-live="polite"></div>
       <button type="button" class="lg-btn" id="lgGo" onclick="lgSubmit()">Masuk</button>
@@ -522,51 +522,54 @@ window.onunhandledrejection=function(e){
     <div id="lgRoom" style="display:none">
       <div class="lg-note" id="lgWho" style="font-weight:700;color:var(--txt2,#445);margin:0 0 12px"></div>
       <div id="lgSavedRooms" style="display:none;margin-bottom:12px"></div>
-      <button type="button" class="lg-btn" style="margin-top:0" onclick="lgCreateRoom()">➕ Buat Room Baru</button>
-      <div class="lg-or">atau masuk ke room yang sudah ada</div>
-      <input class="lg-in" id="lgCode" placeholder="Kode Undangan atau ID Room (R...)" autocomplete="off" autocapitalize="none" spellcheck="false" style="letter-spacing:1px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();lgJoinRoom();}">
+      <div id="lgCreateWrap">
+        <button type="button" class="lg-btn" id="lgCreateBtn" style="margin-top:0" onclick="lgCreateRoom()">🏠 Buat Room Keluarga</button>
+        <div class="lg-note" style="margin:6px 0 0;font-size:11px">Buat room cukup 1x oleh salah satu (suami/istri). Pasangan tinggal gabung pakai kode undangan.</div>
+        <div class="lg-or" id="lgCreateOr">atau gabung ke room pasangan</div>
+      </div>
+      <input class="lg-in" id="lgCode" placeholder="Kode Undangan dari pasangan" autocomplete="off" autocapitalize="none" spellcheck="false" style="letter-spacing:1px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();lgJoinRoom();}">
       <div class="lg-err" id="lgRoomErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="lg-btn sec" id="lgJoinBtn" style="margin-top:6px" onclick="lgJoinRoom()">Gabung / Masuk Room</button>
+      <button type="button" class="lg-btn sec" id="lgJoinBtn" style="margin-top:6px" onclick="lgJoinRoom()">Gabung Room Pasangan</button>
       <button type="button" class="lg-link" onclick="lgSkipRoom()">Lewati dulu</button>
       <button type="button" class="lg-link" style="color:var(--exp,#d33)" onclick="lgSwitchAccount()">Bukan kamu? Keluar</button>
     </div>
   </div>
 </div>
-<div class="splash" id="splash" style="display:none">
-  <div class="sp-logo">💰</div>
-  <div class="sp-title">UangKu Pro</div>
+<div class="splash" id="splash" style="display:none" role="dialog" aria-modal="true" aria-labelledby="spTitle" tabindex="-1">
+  <div class="sp-logo" aria-hidden="true">💰</div>
+  <div class="sp-title" id="spTitle">UangKu Pro</div>
   <div class="sp-sub">Selamat datang kembali</div>
   <div class="sp-card">
-    <div class="sp-tabs" id="spTabs">
-      <button class="sp-tab on" id="tabPin" onclick="spTab('pin')">PIN</button>
-      <button class="sp-tab" id="tabPw" onclick="spTab('pw')">Kata Sandi</button>
+    <div class="sp-tabs" id="spTabs" role="tablist" aria-label="Metode buka kunci">
+      <button type="button" class="sp-tab on" id="tabPin" role="tab" aria-selected="true" aria-controls="panPin" onclick="spTab('pin')">PIN</button>
+      <button type="button" class="sp-tab" id="tabPw" role="tab" aria-selected="false" aria-controls="panPw" onclick="spTab('pw')">Kata Sandi</button>
     </div>
-    <div id="panPin">
-      <div class="pdots"><div class="pdot" id="pd0"></div><div class="pdot" id="pd1"></div><div class="pdot" id="pd2"></div><div class="pdot" id="pd3"></div></div>
+    <div id="panPin" role="tabpanel" aria-labelledby="tabPin">
+      <div class="pdots" aria-hidden="true"><div class="pdot" id="pd0"></div><div class="pdot" id="pd1"></div><div class="pdot" id="pd2"></div><div class="pdot" id="pd3"></div></div>
       <div class="ppad">
-        <button class="pkey" onclick="pk('1')">1</button><button class="pkey" onclick="pk('2')">2</button><button class="pkey" onclick="pk('3')">3</button>
-        <button class="pkey" onclick="pk('4')">4</button><button class="pkey" onclick="pk('5')">5</button><button class="pkey" onclick="pk('6')">6</button>
-        <button class="pkey" onclick="pk('7')">7</button><button class="pkey" onclick="pk('8')">8</button><button class="pkey" onclick="pk('9')">9</button>
-        <button class="pkey" style="visibility:hidden" tabindex="-1" aria-hidden="true"></button><button class="pkey" onclick="pk('0')">0</button><button class="pkey" aria-label="Hapus digit PIN" onclick="pdel()">⌫</button>
+        <button type="button" class="pkey" onclick="pk('1')">1</button><button type="button" class="pkey" onclick="pk('2')">2</button><button type="button" class="pkey" onclick="pk('3')">3</button>
+        <button type="button" class="pkey" onclick="pk('4')">4</button><button type="button" class="pkey" onclick="pk('5')">5</button><button type="button" class="pkey" onclick="pk('6')">6</button>
+        <button type="button" class="pkey" onclick="pk('7')">7</button><button type="button" class="pkey" onclick="pk('8')">8</button><button type="button" class="pkey" onclick="pk('9')">9</button>
+        <button type="button" class="pkey" style="visibility:hidden" tabindex="-1" aria-hidden="true"></button><button type="button" class="pkey" onclick="pk('0')">0</button><button type="button" class="pkey" aria-label="Hapus digit PIN" onclick="pdel()">⌫</button>
       </div>
-      <div class="perr" id="perr"></div>
+      <div class="perr" id="perr" role="alert" aria-live="polite"></div>
       <!-- v42: Biometric login button -->
       <div id="biometricBtnWrap" style="display:none;margin-top:14px;text-align:center">
-        <button id="biometricBtn" onclick="doBiometricLogin()" style="background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.25);border-radius:16px;color:#fff;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:8px">
-          <span style="font-size:20px">🔐</span> Login dengan Biometrik
+        <button type="button" id="biometricBtn" class="sp-bio-btn" onclick="doBiometricLogin()">
+          <span style="font-size:20px" aria-hidden="true">🔐</span> Login dengan Biometrik
         </button>
       </div>
     </div>
-    <div id="panPw" style="display:none">
+    <div id="panPw" role="tabpanel" aria-labelledby="tabPw" style="display:none">
       <div class="pw-wrap" style="margin-bottom:4px">
-        <input type="password" id="pwIn" placeholder="Masukkan kata sandi..." oninput="document.getElementById('pwerr').textContent=''" onkeydown="if(event.key==='Enter'){event.preventDefault();tryPw();}">
-        <button class="pw-eye" aria-label="Tampilkan atau sembunyikan kata sandi" onclick="togglePwEye()">👁</button>
+        <input type="password" id="pwIn" aria-label="Kata sandi" autocomplete="current-password" placeholder="Masukkan kata sandi..." oninput="document.getElementById('pwerr').textContent=''" onkeydown="if(event.key==='Enter'){event.preventDefault();tryPw();}">
+        <button type="button" class="pw-eye" id="pwEyeBtn" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="togglePwEye()">👁</button>
       </div>
-      <div class="pwerr" id="pwerr"></div>
-      <button class="sp-btn" onclick="tryPw()">Masuk →</button>
+      <div class="pwerr" id="pwerr" role="alert" aria-live="polite"></div>
+      <button type="button" class="sp-btn" id="spPwBtn" onclick="tryPw()">Masuk →</button>
     </div>
     <div id="spForgotWrap" style="margin-top:10px;text-align:center">
-      <button class="sp-skip" id="spForgotBtn" onclick="showForgotPin()" style="color:rgba(255,255,255,.78);font-size:12px">Lupa PIN? Reset Data</button>
+      <button type="button" class="sp-skip" id="spForgotBtn" onclick="showForgotPin()">Lupa PIN? Reset Data</button>
     </div>
   </div>
 </div>

@@ -1,7 +1,9 @@
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -225,17 +227,52 @@ export function createApp() {
     res.status(404).json({ ok: false, error: 'Endpoint tidak ditemukan.' });
   });
 
+  function readLocalClientConfig(): {
+    fb: Record<string, string>;
+    push: Record<string, string>;
+  } {
+    const empty = { fb: {}, push: {} };
+    try {
+      const cfgPath = path.join(__dirname, 'firebase-config.js');
+      if (!fsSync.existsSync(cfgPath)) return empty;
+      const raw = fsSync.readFileSync(cfgPath, 'utf8');
+      const sandbox: { window: Record<string, unknown> } = { window: {} };
+      vm.runInNewContext(raw, sandbox, { timeout: 100 });
+      const rawFb = (sandbox.window.FIREBASE_CONFIG || {}) as Record<string, unknown>;
+      const rawPush = (sandbox.window.PUSH_CONFIG || {}) as Record<string, unknown>;
+      const str = (obj: Record<string, unknown>, key: string) =>
+        typeof obj[key] === 'string' ? obj[key].trim() : '';
+      return {
+        fb: {
+          apiKey: str(rawFb, 'apiKey'),
+          authDomain: str(rawFb, 'authDomain'),
+          projectId: str(rawFb, 'projectId'),
+          messagingSenderId: str(rawFb, 'messagingSenderId'),
+          appId: str(rawFb, 'appId'),
+        },
+        push: {
+          vapidKey: str(rawPush, 'vapidKey'),
+          apiUrl: str(rawPush, 'apiUrl'),
+        },
+      };
+    } catch {
+      return empty;
+    }
+  }
+
   app.get('/firebase-config.js', (_req: Request, res: Response) => {
+    const fileCfg = readLocalClientConfig();
     const firebaseConfig = {
-      apiKey: process.env.FIREBASE_API_KEY || '',
-      authDomain: process.env.FIREBASE_AUTH_DOMAIN || '',
-      projectId: process.env.FIREBASE_PROJECT_ID || '',
-      messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '',
-      appId: process.env.FIREBASE_APP_ID || '',
+      apiKey: process.env.FIREBASE_API_KEY || fileCfg.fb.apiKey || '',
+      authDomain: process.env.FIREBASE_AUTH_DOMAIN || fileCfg.fb.authDomain || '',
+      projectId: process.env.FIREBASE_PROJECT_ID || fileCfg.fb.projectId || '',
+      messagingSenderId:
+        process.env.FIREBASE_MESSAGING_SENDER_ID || fileCfg.fb.messagingSenderId || '',
+      appId: process.env.FIREBASE_APP_ID || fileCfg.fb.appId || '',
     };
     const pushConfig = {
-      vapidKey: process.env.PUSH_VAPID_KEY || '',
-      apiUrl: process.env.PUSH_API_URL || '',
+      vapidKey: process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '',
+      apiUrl: process.env.PUSH_API_URL || fileCfg.push.apiUrl || '',
     };
     res
       .type('application/javascript; charset=utf-8')
@@ -258,7 +295,7 @@ async function startServer(): Promise<void> {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
