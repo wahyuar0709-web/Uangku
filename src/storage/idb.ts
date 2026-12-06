@@ -22,7 +22,6 @@ const HEAVY_KEYS = new Set([
   'db_version',
   'onb_seen',
   'cloudCfg',
-  'waCfg',
   'nid',
   'katRules',
 ]);

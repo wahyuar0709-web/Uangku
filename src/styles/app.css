@@ -1367,7 +1367,7 @@ canvas{width:100%!important}
 .sync-bar.ok{background:var(--inc);transition:opacity .5s;opacity:1}
 .sync-bar.err{background:var(--exp)}
 @keyframes syncPulse{0%{background-position:-200px}100%{background-position:200px}}
-.cloud-badge{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;z-index:10000;background:var(--surf);border:1px solid var(--bdr);border-radius:20px;padding:5px 10px;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--txt2);box-shadow:var(--sh);transition:all .3s;opacity:0;pointer-events:none}
+.cloud-badge{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;z-index:9500;background:var(--surf);border:1px solid var(--bdr);border-radius:20px;padding:5px 10px;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--txt2);box-shadow:var(--sh);transition:all .3s;opacity:0;pointer-events:none}
 .cloud-badge.show{opacity:1;pointer-events:all}
 .cloud-dot{width:7px;height:7px;border-radius:50%;background:var(--txt3)}
 .cloud-dot.on{background:var(--inc);box-shadow:0 0 6px var(--inc)}
@@ -1435,14 +1435,7 @@ canvas{width:100%!important}
 .as-it-lbl{font-size:12px;opacity:.7;font-weight:700;text-transform:uppercase}
 .as-it-val{font-size:13px;font-weight:800;margin-top:2px}
 
-/* ── WA NOTIF ── */
-.wa-badge{background:#25D366;color:#fff;border-radius:8px;padding:3px 8px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:3px}
-.wa-preview{background:#E9FEEE;border:1.5px solid #25D366;border-radius:12px;padding:12px;margin:10px 0;font-size:12px;color:#075E54;line-height:1.6;white-space:pre-wrap;font-family:'Courier New',monospace}
-.wa-card{background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
-.wa-toggle{width:44px;height:26px;border-radius:13px;background:var(--bdr);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;border:none}
-.wa-toggle.on{background:#25D366}
-.wa-toggle::after{content:'';position:absolute;width:20px;height:20px;background:#fff;border-radius:50%;top:3px;left:3px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
-.wa-toggle.on::after{left:21px}
+/* ── Notification helpers ── */
 
 /* ══════════════════════════════════════════
    v17 UPGRADE: ENHANCED UI COMPONENTS
@@ -1590,7 +1583,7 @@ canvas{width:100%!important}
 .fld input:focus,.fld select:focus,.fld textarea:focus{box-shadow:0 0 0 3px rgba(var(--prgb),.12)}
 
 /* ── Enhanced Toast ── */
-.toast{position:fixed;bottom:calc(var(--nav) + 16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--txt);color:var(--bg);padding:12px 20px;border-radius:14px;font-size:13px;font-weight:700;z-index:9999;opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.3,.64,1);white-space:pre-line;word-break:break-word;max-width:calc(100% - 80px);width:max-content;text-align:left;box-shadow:0 8px 28px rgba(0,0,0,.25);line-height:1.5}
+.toast{position:fixed;bottom:calc(var(--nav) + 16px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--txt);color:var(--bg);padding:12px 20px;border-radius:14px;font-size:13px;font-weight:700;z-index:10050;opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.3,.64,1);white-space:pre-line;word-break:break-word;max-width:calc(100% - 80px);width:max-content;text-align:left;box-shadow:0 8px 28px rgba(0,0,0,.25);line-height:1.5}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ── Cash Flow Waterfall ── */
@@ -2309,7 +2302,7 @@ html,body{touch-action:manipulation}
 .pwa-x{background:none;border:none;color:var(--txt2);width:36px;min-height:44px;font-size:16px;cursor:pointer;flex-shrink:0}
 @media(max-width:340px){.pwa-s{display:none}}
 /* toast naik di atas banner bila banner tampil (browser tanpa :has tetap memakai posisi lama) */
-body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px) + 172px)}
+body:has(#pwaBanner) .toast,body:has(#autoBackupBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px) + 172px)}
 /* v86 langkah 4 — hierarki bobot: meta 500, nama & label 600, angka kunci 800 (UangKu audit T4/T5/S4/S15) */
 .tx-sub,.tx-d{font-weight:500}
 .tx-n{font-weight:600}
@@ -2417,6 +2410,7 @@ body:has(#pwaBanner) .toast{bottom:calc(max(env(safe-area-inset-bottom,0px),14px
 }
 /* Toast pindah ke atas saat dialog/sheet terbuka agar tidak menutupi tombol Simpan */
 body:has(.overlay.open) .toast,body:has(.calc-overlay.open) .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px)}
+body:has(.overlay.open):has(#offlineIndicatorBanner) .toast,body:has(.calc-overlay.open):has(#offlineIndicatorBanner) .toast{top:calc(env(safe-area-inset-top,0px) + 54px)}
 
 /* ── Langkah 14: ikon judul seksi, ringkasan minggu datar, kaca dikurangi ── */
 .sec-ico{width:16px;height:16px;flex:none;margin-right:6px;vertical-align:-3px;stroke:currentColor;fill:none;color:var(--p)}
@@ -2673,7 +2667,7 @@ body {
   top: calc(env(safe-area-inset-top, 0px) + 10px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 350;
+  z-index: 9400;
   display: inline-flex;
   align-items: center;
   gap: 8px;

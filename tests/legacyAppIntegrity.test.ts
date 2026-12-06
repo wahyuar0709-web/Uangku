@@ -157,6 +157,90 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     showLoginFn('room', undefined, []);
     expect(document.getElementById('lgCreateWrap')?.style.display).toBe('block');
 
+    // Notification end-to-end & WA removal checks
+    expect(w.sendWANotif).toBeUndefined();
+    expect(w.showWASetting).toBeUndefined();
+    expect(w.showWAReportSettings).toBeUndefined();
+    expect(w.getWACfg).toBeUndefined();
+    expect(w.saveWACfg).toBeUndefined();
+    expect(w.toggleWA).toBeUndefined();
+    expect(w.buildWAMsg).toBeUndefined();
+    expect(legacyText).not.toMatch(/wa\.me|Kirim WA|Laporan WA/i);
+    expect(rawHtml).not.toContain('ico-wa');
+
+    // Unified notification source of truth & toggle filtering
+    const S = w.S as {
+      akun: Array<{ id: string; nama: string; tipe: string; saldo: number; saldoAwal?: number }>;
+      kat: Array<{ id: string; nama: string; tipe: string }>;
+      txs: Array<Record<string, unknown>>;
+      budget: Array<{ katId: string; amount: number }>;
+      hutang: Array<{ id: string; tipe: string; nama: string; sisa: number; jatuhTempo: string }>;
+      tagihan: Array<{ id: string; nama: string; jumlah: number; tgl: string; lunas: boolean }>;
+      config: Record<string, unknown>;
+    };
+    const origAkun = [...S.akun];
+    const origBudget = [...S.budget];
+    const origHutang = [...S.hutang];
+    const origTagihan = [...S.tagihan];
+    const origTxs = [...S.txs];
+    const origCfg = { ...S.config };
+
+    const todayStr = (new Date() as Date & { toLocalISODate: () => string }).toLocalISODate();
+    S.akun = [{ id: 'ak_test_minus', nama: 'Dompet Minus', tipe: 'tunai', saldo: -50000, saldoAwal: -50000 }];
+    S.kat = [{ id: 'kat_test_1', nama: 'Makan Test', tipe: 'pengeluaran' }];
+    S.txs = [{ id: 'tx_test_1', tipe: 'pengeluaran', jumlah: 90000, kat: 'kat_test_1', akun: 'ak_test_minus', tgl: todayStr, ket: 'Tes' }];
+    S.budget = [{ katId: 'kat_test_1', amount: 100000 }];
+    S.hutang = [{ id: 'ht_test_1', tipe: 'hutang', nama: 'Budi', sisa: 25000, jatuhTempo: todayStr }];
+    S.tagihan = [{ id: 'tg_test_1', nama: 'Listrik', jumlah: 150000, tgl: todayStr, lunas: false }];
+    S.config.budgetAlert = true;
+    S.config.saldoWarning = true;
+
+    const getActiveNotifications = w.getActiveNotifications as () => Array<{ kind: string }>;
+    const getBudgetAlerts = w.getBudgetAlerts as () => Array<unknown>;
+    const renderSaldoMinusWarning = w.renderSaldoMinusWarning as () => string;
+    const renderHome = w.renderHome as () => void;
+    const renderNotifBadge = w.renderNotifBadge as () => void;
+
+    const activeAll = getActiveNotifications();
+    expect(activeAll.some((n) => n.kind === 'hutang')).toBe(true);
+    expect(activeAll.some((n) => n.kind === 'tagihan')).toBe(true);
+    expect(activeAll.some((n) => n.kind === 'budget')).toBe(true);
+    expect(activeAll.some((n) => n.kind === 'saldo')).toBe(true);
+
+    renderHome();
+    renderNotifBadge();
+    const homeBellCount = document.querySelector('#scr-home .hbtn .badge-cnt')?.textContent;
+    const navMoreCount = document.querySelector('.nb:last-child .notif-badge')?.textContent;
+    const expectedLabel = activeAll.length > 9 ? '9+' : String(activeAll.length);
+    expect(homeBellCount).toBe(expectedLabel);
+    expect(navMoreCount).toBe(expectedLabel);
+
+    // Toggling budgetAlert & saldoWarning off must suppress both cards and notifications
+    S.config.budgetAlert = false;
+    S.config.saldoWarning = false;
+    expect(getBudgetAlerts()).toEqual([]);
+    expect(renderSaldoMinusWarning()).toBe('');
+    const activeFiltered = getActiveNotifications();
+    expect(activeFiltered.some((n) => n.kind === 'budget')).toBe(false);
+    expect(activeFiltered.some((n) => n.kind === 'saldo')).toBe(false);
+
+    // Toast sequential queue must not overwrite active toast immediately
+    const toastFn = w.toast as (msg: string, opts?: unknown) => void;
+    const toastEl = document.getElementById('toast');
+    toastFn('Pesan Pertama', { duration: 100, immediate: true });
+    toastFn('Pesan Kedua', 100);
+    expect(toastEl?.textContent).toBe('Pesan Pertama');
+    await new Promise((r) => setTimeout(r, 260));
+    expect(toastEl?.textContent).toBe('Pesan Kedua');
+
+    // Restore original state cleanly
+    S.akun = origAkun;
+    S.budget = origBudget;
+    S.hutang = origHutang;
+    S.tagihan = origTagihan;
+    S.txs = origTxs;
+    S.config = origCfg;
+
     if (w.__emergencyTimeout) clearTimeout(w.__emergencyTimeout);
   });
 });

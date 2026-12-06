@@ -1,9 +1,15 @@
+interface PushMessagePayload {
+  notification?: { title?: string; body?: string };
+  data?: { title?: string; body?: string; senderDevice?: string };
+}
+
 interface PushGlobal {
   PUSH_CONFIG?: { vapidKey?: string; apiUrl?: string };
   firebase?: {
     messaging?: { isSupported?: () => boolean } & (() => {
       getToken: (opts: { vapidKey: string; serviceWorkerRegistration: ServiceWorkerRegistration }) => Promise<string>;
       deleteToken: () => Promise<boolean>;
+      onMessage?: (cb: (payload: PushMessagePayload) => void) => () => void;
     });
   };
   _fs?: unknown;
@@ -13,9 +19,11 @@ interface PushGlobal {
   _devId?: () => string;
   _TS?: () => unknown;
   ROOM_ID?: string;
-  toast?: (msg: string) => void;
+  toast?: (msg: string, opts?: number | { duration?: number; immediate?: boolean }) => void;
+  sendLocalNotif?: (title: string, body: string) => void;
   renderAll?: () => void;
-  sendWANotif?: (tx: { tipe?: string; jumlah?: number; desk?: string }) => void;
+  ukpPushConfigured?: () => boolean;
+  ukpPushIsActive?: () => boolean;
   ukpPushSub?: () => string;
   ukpPushEnable?: () => Promise<boolean>;
   ukpPushDisable?: () => Promise<void>;
@@ -28,6 +36,7 @@ const TOK = 'ukp_pushTok';
 export function initPushClient(): void {
   const w = window as unknown as PushGlobal;
   const CFG = () => w.PUSH_CONFIG || {};
+  let fgListenerAttached = false;
 
   function supported(): boolean {
     return (
@@ -42,6 +51,45 @@ export function initPushClient(): void {
 
   function configured(): boolean {
     return !!(CFG().vapidKey && CFG().apiUrl);
+  }
+
+  function isActive(): boolean {
+    if (!configured()) return false;
+    const permGranted = 'Notification' in window && Notification.permission === 'granted';
+    if (!permGranted) {
+      if (localStorage.getItem(TOK)) {
+        try {
+          localStorage.removeItem(TOK);
+        } catch {
+          // ignore
+        }
+      }
+      return false;
+    }
+    return !!localStorage.getItem(TOK);
+  }
+
+  function attachForegroundListener(): void {
+    if (fgListenerAttached || !supported()) return;
+    try {
+      const msgApi = w.firebase?.messaging?.();
+      if (msgApi && typeof msgApi.onMessage === 'function') {
+        fgListenerAttached = true;
+        msgApi.onMessage((payload: PushMessagePayload) => {
+          const sender = payload?.data?.senderDevice;
+          if (sender && w._devId && sender === w._devId()) return;
+          const title = payload?.notification?.title || payload?.data?.title || 'Transaksi Keluarga Baru';
+          const body = payload?.notification?.body || payload?.data?.body || '';
+          if (body) w.toast?.(`🔔 ${title}: ${body}`, 3500);
+          else w.toast?.(`🔔 ${title}`, 3500);
+          if (typeof w.sendLocalNotif === 'function' && document.hidden) {
+            w.sendLocalNotif(title, body);
+          }
+        });
+      }
+    } catch (e: unknown) {
+      console.warn('[Push] foreground listener gagal:', (e as Error).message);
+    }
   }
 
   async function register(): Promise<boolean> {
@@ -61,6 +109,7 @@ export function initPushClient(): void {
         .doc(w._devId!())
         .set({ token, uid: u.uid, label, updatedAt: w._TS!() }, { merge: true });
       localStorage.setItem(TOK, token);
+      attachForegroundListener();
       return true;
     } catch (e: unknown) {
       const err = e as { code?: string; message?: string };
@@ -69,15 +118,21 @@ export function initPushClient(): void {
     }
   }
 
+  w.ukpPushConfigured = configured;
+  w.ukpPushIsActive = isActive;
+
   w.ukpPushSub = function () {
-    if (!configured()) return 'Belum dikonfigurasi (PUSH_CONFIG kosong)';
-    if (localStorage.getItem(TOK)) return 'Aktif di HP ini · ketuk untuk mematikan';
-    return 'Dapat notif saat HP lain mencatat transaksi';
+    if (!configured()) return 'Server push belum diaktifkan · Sync & notif lokal tetap aktif';
+    if ('Notification' in window && Notification.permission === 'denied') {
+      return 'Izin notifikasi diblokir browser — aktifkan di pengaturan situs';
+    }
+    if (isActive()) return 'Aktif di HP ini · ketuk untuk mematikan';
+    return 'Dapat notif saat HP pasangan mencatat transaksi';
   };
 
   w.ukpPushEnable = async function () {
     if (!configured()) {
-      w.toast?.('⚠️ Notifikasi belum dikonfigurasi (PUSH_CONFIG kosong)');
+      w.toast?.('ℹ️ Push antar-HP belum diaktifkan di server. Sinkronisasi cloud & notifikasi browser lokal tetap aktif.', 3500);
       return false;
     }
     if (!supported()) {
@@ -85,16 +140,16 @@ export function initPushClient(): void {
       return false;
     }
     if (!w.ROOM_ID || !w._auth || !w._auth.currentUser) {
-      w.toast?.('⚠️ Masuk dan gabung room dulu (Sinkronisasi Multi-HP)');
+      w.toast?.('⚠️ Masuk dan gabung room keluarga dulu');
       return false;
     }
     const p = await Notification.requestPermission();
     if (p !== 'granted') {
-      w.toast?.('🔕 Izin notifikasi ditolak');
+      w.toast?.('🔕 Izin notifikasi ditolak browser');
       return false;
     }
     const ok = await register();
-    w.toast?.(ok ? '🔔 Notifikasi aktif untuk transaksi dari HP lain' : '⚠️ Gagal mengaktifkan notifikasi');
+    w.toast?.(ok ? '🔔 Notifikasi aktif untuk transaksi dari HP pasangan' : '⚠️ Gagal mengaktifkan notifikasi push');
     return ok;
   };
 
@@ -111,12 +166,20 @@ export function initPushClient(): void {
     } catch (e: unknown) {
       console.warn('[Push] disable:', (e as Error).message);
     }
-    localStorage.removeItem(TOK);
-    w.toast?.('🔕 Notifikasi dimatikan di HP ini');
+    try {
+      localStorage.removeItem(TOK);
+    } catch {
+      // ignore
+    }
+    w.toast?.('🔕 Notifikasi push dimatikan di HP ini');
   };
 
   w.ukpPushToggle = async function () {
-    if (localStorage.getItem(TOK)) await w.ukpPushDisable?.();
+    if (!configured()) {
+      await w.ukpPushEnable?.();
+      return;
+    }
+    if (isActive()) await w.ukpPushDisable?.();
     else await w.ukpPushEnable?.();
     if (typeof w.renderAll === 'function') {
       try {
@@ -150,16 +213,6 @@ export function initPushClient(): void {
     } catch (e: unknown) {
       console.warn('[Push] notify gagal:', (e as Error).message);
     }
-  };
-
-  const orig = w.sendWANotif;
-  w.sendWANotif = function (tx) {
-    try {
-      if (typeof orig === 'function') orig.apply(this, [tx]);
-    } catch (e) {
-      console.warn(e);
-    }
-    void w.ukpPushNotify?.(tx);
   };
 
   let tries = 0;

@@ -228,7 +228,22 @@ function _cj(o){return JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.is
 function _strip(t){const {fotoUrl,foto,_u,_by,...r}=t;return r;}
 function _rand(n,al){const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>al[x%al.length]).join('');}
 function _ensureIds(k){if(!Array.isArray(S[k]))return;let ch=false;S[k].forEach(it=>{if(it&&typeof it==='object'&&(it.id===undefined||it.id===null||it.id==='')){it.id='i'+Date.now().toString(36)+_rand(5,'abcdefghijklmnopqrstuvwxyz0123456789');ch=true;}});if(ch)_origLSs(k,S[k]);}
-function _scheduleRender(){clearTimeout(_renderT);_renderT=setTimeout(()=>{try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();renderAll();}catch(e){console.warn(e);}toast('🔄 Data diperbarui dari perangkat lain');},200);}
+let _lastRemoteToastAt=0,_pendingSyncCols=new Set();
+function _scheduleRender(sourceCol){
+  if(sourceCol)_pendingSyncCols.add(sourceCol);
+  clearTimeout(_renderT);
+  _renderT=setTimeout(()=>{
+    const cols=Array.from(_pendingSyncCols);
+    _pendingSyncCols.clear();
+    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();renderAll();}catch(e){console.warn(e);}
+    const now=Date.now();
+    if(now-_lastRemoteToastAt>=5000){
+      _lastRemoteToastAt=now;
+      const hasTx=cols.includes('txs');
+      toast(hasTx?'🔄 Transaksi diperbarui dari perangkat lain':'🔄 Data diperbarui dari perangkat lain');
+    }
+  },220);
+}
 function _errMsg(e){const c=(e&&e.code)||'';
   if(c.includes('permission-denied'))return '⛔ Akses ditolak — login ulang / gabung room';
   if(c.includes('unavailable')||c.includes('network'))return '📡 Offline — perubahan diantre';
@@ -395,7 +410,7 @@ function _applyCol(k,snap){
       const cur=Array.isArray(S.budgetHistory[id])?_clean(S.budgetHistory[id]):null;
       if(!cur||_cj({id,items:cur})!==j){S.budgetHistory[id]=items;ch=true;}
     });
-    if(ch){_saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);if(_fsReady)_scheduleRender();}
+    if(ch){_saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);if(_fsReady)_scheduleRender('budgetHistory');}
     if(bhKeepLocal&&_fsReady)schedulePush(k);
     return;
   }
@@ -433,7 +448,7 @@ function _applyCol(k,snap){
   if(ch){
     if(k==='txs')S.txs.forEach(t=>{if(!t.fotoUrl){const f=LS.loadFoto(t.id);if(f)t.fotoUrl=f;}});
     _origLSs(k,S[k]);
-    if(_fsReady)_scheduleRender();
+    if(_fsReady)_scheduleRender(k);
   }
   if(keepLocalPushNeeded&&_fsReady)schedulePush(k);
 }
@@ -447,7 +462,7 @@ function _applyFotos(snap){
     LS.saveFoto(id,f);_fotoSync[id]=f.length+':'+f.slice(-24);
     if(t&&t.fotoUrl!==f){t.fotoUrl=f;ch=true;}
   });
-  _saveFotoSync();if(ch&&_fsReady)_scheduleRender();
+  _saveFotoSync();if(ch&&_fsReady)_scheduleRender('fotos');
 }
 function cloudListen(){
   _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];_fsReady=false;_listenerActive=false;
@@ -475,7 +490,7 @@ function cloudListen(){
   watch(_rc().collection('settings').doc('aksiCepat'),d=>{
     if(!d.exists||d.metadata.hasPendingWrites)return;
     const l=d.data().list||[],j=_cj(l);_snapMap._aksi=j;
-    if(j!==_cj(S.aksiCepatAktif||[])){S.aksiCepatAktif=l;_origLSs('aksiCepatAktif',l);if(_fsReady)_scheduleRender();}});
+    if(j!==_cj(S.aksiCepatAktif||[])){S.aksiCepatAktif=l;_origLSs('aksiCepatAktif',l);if(_fsReady)_scheduleRender('aksiCepat');}});
   _fsUnsubs.push(_rc().collection('fotos').onSnapshot(_applyFotos,e=>handleErr(e)));
   let timedOut=false;
   let initialSnapshotsComplete=false;
@@ -1570,8 +1585,10 @@ async function boot(){
     // Auto-backup cek (non-blocking, setelah app render)
     setTimeout(()=>checkAutoBackup(), 2000);
 
-    // WA Report scheduler — cek harian & mingguan
-    setTimeout(()=>initWAReportScheduler(), 3000);
+    // Bersihkan sisa preferensi WA lama bila ada
+    try{
+      ['ukp_wa_report_cfg','ukp_wa_last_daily','ukp_wa_last_weekly','ukp_waCfg'].forEach(k=>localStorage.removeItem(k));
+    }catch(e){}
 
     // Boot cloud SEBELUM tampilkan splash — user tidak merasakan delay
     // Max tunggu 3 detik, setelah itu tetap lanjut
@@ -1858,6 +1875,7 @@ function catetRecurringBatch(tokens){
 
 // ── 6. BUDGET ALERT SYSTEM ──
 function getBudgetAlerts(){
+  if(S.config&&S.config.budgetAlert===false)return[];
   const alerts=[];
   const cur=getCurrentCycleMY();
   const mn=txMonth(cur.m,cur.y);
@@ -2181,32 +2199,144 @@ Dibuat oleh UangKu Pro ${APP_VERSION}`;
 }
 
 // ── 20. SMART NOTIFICATION SYSTEM ──
-function getUrgentNotifications(){
-  const notifs=[];
-  // Hutang jatuh tempo
-  const today=new Date();today.setHours(0,0,0,0);
+function _getStorageUsageInfo(){
+  try{
+    let total=0;
+    for(const k in localStorage){
+      if(Object.prototype.hasOwnProperty.call(localStorage,k)){
+        total+=((localStorage[k]||'').length+(k||'').length)*2;
+      }
+    }
+    const kb=Math.round(total/1024);
+    const pct=Math.round((kb/5120)*100);
+    return {kb,pct};
+  }catch(e){
+    return {kb:0,pct:0};
+  }
+}
+
+function getActiveNotifications(){
+  const items=[];
+  const now=new Date();
+  const today0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+
+  // 1. Hutang jatuh tempo (lewat & <= 3 hari ke depan)
   S.hutang.filter(h=>h.tipe==='hutang'&&h.sisa>0&&h.jatuhTempo).forEach(h=>{
-    const due=new Date(h.jatuhTempo+'T00:00:00');
-    const diff=Math.round((due-today)/(1000*60*60*24));
-    if(diff<=3&&diff>=0)notifs.push({type:'hutang',msg:`Hutang ke ${esc(h.nama)} jatuh tempo ${diff===0?'hari ini':'dalam '+diff+' hari'}`,ico:'💸',urgent:diff===0});
+    const due=_parseLocalDate(h.jatuhTempo);
+    if(isNaN(due.getTime()))return;
+    const due0=new Date(due.getFullYear(),due.getMonth(),due.getDate());
+    const diff=Math.round((due0-today0)/86400000);
+    if(diff<0){
+      items.push({
+        kind:'hutang',
+        ico:'💸',
+        color:'var(--exp)',
+        title:'Hutang Jatuh Tempo',
+        body:`${esc(h.nama)} — ${rps(h.sisa)} (lewat ${Math.abs(diff)} hari)`,
+        insightMsg:`Hutang ke ${esc(h.nama)} lewat jatuh tempo ${Math.abs(diff)} hari`,
+        onclick:'showHutang()',
+        urgent:true,
+      });
+    }else if(diff<=3){
+      items.push({
+        kind:'hutang',
+        ico:'💸',
+        color:diff===0?'var(--exp)':'var(--gold)',
+        title:diff===0?'Hutang Jatuh Tempo Hari Ini':'Hutang Mendekati Jatuh Tempo',
+        body:`${esc(h.nama)} — ${rps(h.sisa)} (${diff===0?'hari ini':'dalam '+diff+' hari'})`,
+        insightMsg:`Hutang ke ${esc(h.nama)} jatuh tempo ${diff===0?'hari ini':'dalam '+diff+' hari'}`,
+        onclick:'showHutang()',
+        urgent:diff===0,
+      });
+    }
   });
-  // Tagihan mendekat
+
+  // 2. Tagihan rutin (-2 s/d +7 hari)
   S.tagihan.filter(t=>!t.lunas&&t.tgl).forEach(t=>{
-    const due=new Date(t.tgl+'T00:00:00');
-    const diff=Math.round((due-today)/(1000*60*60*24));
-    if(diff<=3&&diff>=0)notifs.push({type:'tagihan',msg:`Tagihan ${esc(t.nama)} ${diff===0?'jatuh tempo hari ini':'dalam '+diff+' hari'}`,ico:'📅',urgent:diff===0});
+    const due=_parseLocalDate(t.tgl);
+    if(isNaN(due.getTime()))return;
+    const due0=new Date(due.getFullYear(),due.getMonth(),due.getDate());
+    const diff=Math.round((due0-today0)/86400000);
+    if(diff<=7&&diff>=-2){
+      const label=diff<0?`Lewat ${Math.abs(diff)} hari`:diff===0?'Hari ini':`${diff} hari lagi`;
+      items.push({
+        kind:'tagihan',
+        ico:esc(t.emoji||'📅'),
+        color:diff<0?'var(--exp)':'var(--gold)',
+        title:`Tagihan: ${esc(t.nama)}`,
+        body:`${rps(t.jumlah)} — ${label}`,
+        insightMsg:`Tagihan ${esc(t.nama)} ${diff<0?'terlambat '+Math.abs(diff)+' hari':diff===0?'jatuh tempo hari ini':'dalam '+diff+' hari'}`,
+        onclick:'showTagihan()',
+        urgent:diff<=0,
+      });
+    }
   });
-  // Budget overspent
-  const alerts=getBudgetAlerts();
-  alerts.filter(a=>a.type==='over').forEach(a=>{
-    notifs.push({type:'budget',msg:`Budget ${esc(kn(a.katId))} sudah terlampaui (${Math.round(a.pct)}%)`,ico:'🎯',urgent:true});
-  });
-  return notifs;
+
+  // 3. Budget >= 80% (menghormati toggle Notifikasi Budget)
+  if(S.config&&S.config.budgetAlert!==false){
+    getBudgetAlerts().forEach(a=>{
+      const katName=kn(a.katId)||'Kategori';
+      const isOver=a.type==='over';
+      items.push({
+        kind:'budget',
+        ico:'🎯',
+        color:isOver?'var(--exp)':'var(--gold)',
+        title:`Budget ${esc(katName)} ${isOver?'Terlampaui':'Hampir Habis'}`,
+        body:`${Math.round(a.pct)}% terpakai — ${isOver?'lebih '+rps(a.exp-a.limit):'sisa '+rps(a.limit-a.exp)}`,
+        insightMsg:`Budget ${esc(katName)} ${isOver?'sudah terlampaui':'hampir habis'} (${Math.round(a.pct)}%)`,
+        onclick:'showBudget()',
+        urgent:isOver,
+      });
+    });
+  }
+
+  // 4. Saldo minus non-kredit (menghormati toggle Peringatan Saldo Minus)
+  if(S.config&&S.config.saldoWarning!==false){
+    S.akun.filter(a=>a.tipe!=='kredit').forEach(a=>{
+      const s=hitungSaldoEfektif(a.id);
+      if(s<0){
+        items.push({
+          kind:'saldo',
+          ico:'⚠️',
+          color:'var(--exp)',
+          title:`Saldo Minus: ${esc(a.nama)}`,
+          body:`Saldo: ${rps(s)} — perlu penyesuaian`,
+          insightMsg:`Saldo ${esc(a.nama)} minus (${rps(s)})`,
+          onclick:'showAkun()',
+          urgent:true,
+        });
+      }
+    });
+  }
+
+  // 5. Peringatan localStorage bila mendekati limit 5MB (mis. fallback non-IDB)
+  const {pct:lsPct}=_getStorageUsageInfo();
+  if(lsPct>=75){
+    items.push({
+      kind:'storage',
+      ico:'💾',
+      color:lsPct>=90?'var(--exp)':'var(--gold)',
+      title:'Penyimpanan '+(lsPct>=90?'Hampir Penuh':'Perlu Diperhatikan'),
+      body:`Terpakai ${lsPct}% — disarankan backup data sekarang`,
+      insightMsg:`Penyimpanan lokal terpakai ${lsPct}%`,
+      onclick:'showBackupCenter()',
+      urgent:lsPct>=90,
+    });
+  }
+
+  items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0));
+  return items;
+}
+
+function getUrgentNotifications(){
+  return getActiveNotifications()
+    .filter(n=>n.kind!=='storage')
+    .map(n=>({type:n.kind,msg:n.insightMsg,ico:n.ico,urgent:n.urgent}));
 }
 
 // ── 21. RENDER URGENT NOTIFICATIONS BADGE ──
 function renderNotifBadge(){
-  const count=getUrgentNotifications().length;
+  const count=getActiveNotifications().length;
   const moreBtn=document.querySelector('.nb:last-child');
   if(moreBtn){
     const existing=moreBtn.querySelector('.notif-badge');
@@ -3072,19 +3202,18 @@ function showMain(){
 
   // T1-2: Cek storage saat boot — warning proaktif sebelum penuh
   setTimeout(()=>{
-    try{
-      let total=0;
-      for(let k in localStorage){if(localStorage.hasOwnProperty(k))total+=((localStorage[k]||'').length+(k||'').length)*2;}
-      const kb=Math.round(total/1024);
-      const pct=Math.round((kb/5120)*100); // estimasi 5MB localStorage limit
-      if(pct>=90){
-        toast(`⚠️ Penyimpanan HP hampir penuh (${pct}%)\nHapus foto transaksi lama atau backup & bersihkan data.`,5000);
-      } else if(pct>=75){
-        toast(`💾 Penyimpanan terpakai ${pct}% (${kb}KB)\nDisarankan backup data sekarang.`,4000);
-      }
-    }catch(e){}
+    const {kb,pct}=_getStorageUsageInfo();
+    if(pct>=90){
+      toast(`⚠️ Penyimpanan HP hampir penuh (${pct}%)\nHapus foto transaksi lama atau backup & bersihkan data.`,5000);
+    } else if(pct>=75){
+      toast(`💾 Penyimpanan terpakai ${pct}% (${kb}KB)\nDisarankan backup data sekarang.`,4000);
+    }
   },2000);
-  setTimeout(()=>{if(typeof checkTagihanNotif==='function')checkTagihanNotif();},1000);
+  setTimeout(()=>{
+    if(typeof checkTagihanNotif==='function')checkTagihanNotif();
+    if(typeof checkBudgetNotif==='function')checkBudgetNotif();
+    if(typeof _ensureTagihanNotifScheduler==='function')_ensureTagihanNotifScheduler();
+  },1000);
   // v42: Cek transaksi berulang yang jatuh tempo hari ini
   setTimeout(checkRecurringDue, 1500);
   // v42: Quick Add shortcut
@@ -3985,21 +4114,27 @@ function renderHome(){
     logoHtml=`<div class="hico" onclick="changeLogo()" title="Ganti logo" style="cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-wallet"/></svg></div>`;
   }
 
-  // Tagihan jatuh tempo soon (7 hari)
+  // Tagihan jatuh tempo soon (7 hari) & hutang overdue untuk kartu Beranda
   const now=new Date();
   const nowMid=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const soon=S.tagihan.filter(t=>{
-    if(t.lunas)return false;
-    const jt=new Date(t.tgl+'T00:00:00');
-    const diff=(jt-nowMid)/(1000*60*60*24);
+    if(t.lunas||!t.tgl)return false;
+    const jt=_parseLocalDate(t.tgl);
+    if(isNaN(jt.getTime()))return false;
+    const jt0=new Date(jt.getFullYear(),jt.getMonth(),jt.getDate());
+    const diff=Math.round((jt0-nowMid)/86400000);
     return diff<=7&&diff>=-2;
   });
 
   // Hutang overdue
-  const _nowMid1=new Date(now.getFullYear(),now.getMonth(),now.getDate());const overdueHutang=S.hutang.filter(h=>h.tipe==='hutang'&&h.jatuhTempo&&new Date(h.jatuhTempo+'T00:00:00')<_nowMid1&&h.sisa>0);
+  const overdueHutang=S.hutang.filter(h=>{
+    if(h.tipe!=='hutang'||!h.jatuhTempo||!(h.sisa>0))return false;
+    const jt=_parseLocalDate(h.jatuhTempo);
+    return !isNaN(jt.getTime())&&new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())<nowMid;
+  });
 
-  // Notif count untuk tab More
-  const notifCount=soon.length+overdueHutang.length;
+  // Notif count konsisten dengan Pusat Notifikasi & tab Lainnya
+  const notifCount=getActiveNotifications().length;
 
   let h=`<div class="hdr">
     <div class="hdr-blob1"></div>
@@ -4010,7 +4145,7 @@ function renderHome(){
       <div class="hbtns">
         <button class="hbtn" onclick="openQuickAdd(true)" title="Catat dengan suara" aria-label="Catat dengan suara"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
         <button class="hbtn" onclick="toggleDark()" title="Mode gelap">${dark?`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-sun"/></svg>`:`<svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-moon"/></svg>`}</button>
-        <button class="hbtn" style="position:relative" onclick="showNotifCenter()" title="Notifikasi"><svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-bell"/></svg>${notifCount>0?`<span class="badge-cnt">${notifCount}</span>`:''}</button>
+        <button class="hbtn" style="position:relative" onclick="showNotifCenter()" title="Notifikasi" aria-label="Buka notifikasi${notifCount>0?' ('+notifCount+' aktif)':''}"><svg viewBox="0 0 24 24" width="18" height="18"><use href="#ico-bell"/></svg>${notifCount>0?`<span class="badge-cnt">${notifCount>9?'9+':notifCount}</span>`:''}</button>
       </div>
     </div>
     <div class="bal">
@@ -5002,8 +5137,8 @@ function renderLap(){
     <div style="text-align:center;font-size:12px;color:rgba(255,255,255,.6);margin-top:8px;position:relative;z-index:1">${curTxs.length} transaksi${prevHas?' · selisih vs periode lalu'+(_mtd?' (hari ke-1 s.d. '+mtdDay+')':''):''}</div>
     <!-- Action buttons di laporan -->
     <div style="display:flex;gap:8px;margin-top:12px;position:relative;z-index:1">
-      <button class="tgt44" onclick="showWAReportQuickSend()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:9px 14px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;box-shadow:0 3px 12px rgba(37,211,102,.35)">
-        Kirim WA
+      <button class="tgt44" onclick="shareReport()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:9px 14px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">
+        🔗 Bagikan Laporan
       </button>
     </div>
   </div>`;
@@ -6617,6 +6752,9 @@ function _showGuardToast(msg, type){
     el.style.background = 'linear-gradient(135deg,#059669,#047857)';
     el.innerHTML = `<span style="font-size:18px">✅</span><div><div>${msg}</div><div style="font-size:12px;font-weight:500;opacity:.85;margin-top:2px">Tap Simpan untuk input berikutnya</div></div>`;
   }
+  el.style.top = document.getElementById('offlineIndicatorBanner')
+    ? 'calc(env(safe-area-inset-top,0px) + 52px)'
+    : 'env(safe-area-inset-top,0px)';
   el.style.transform = 'translateX(-50%) translateY(12px)';
   // v43 FIX: sembunyikan syncSuccessBadge supaya tidak bertabrakan
   const badge = document.getElementById('syncSuccessBadge');
@@ -6893,7 +7031,7 @@ function saveTx(){
     if(!editId&&checkDuplicate(desk,jumlah,tgl)){
       // v44: duplicate warning via toast only — tidak blokir dengan confirm()
     }
-    tx.id=luid();S.txs.push(tx);sendWANotif(tx);
+    tx.id=luid();S.txs.push(tx);if(typeof ukpPushNotify==='function'){try{ukpPushNotify(tx);}catch(e){}}
   }
   LS.s('txs',S.txs);closeSheet('ovTx');
   haptic(editId?'light':'medium');
@@ -7269,6 +7407,7 @@ function showBudgetHint(){
 
 // [Budi] Warning saldo minus di home
 function renderSaldoMinusWarning(){
+  if(S.config&&S.config.saldoWarning===false)return'';
   // v31 fix: akun kredit boleh minus (sifat kartu kredit)
   const minus=S.akun.filter(a=>a.tipe!=='kredit'&&hitungSaldoEfektif(a.id)<0);
   if(!minus.length)return'';
@@ -8409,12 +8548,19 @@ function openBudgetDetail(katId){
 }
 
 function _budgetYmKey(m,y){return `${y}_${String(m).padStart(2,'0')}`;}
+function _budgetNotifPeriodKey(){
+  const cur=getCurrentCycleMY();
+  return `${cur.y}-${String(cur.m+1).padStart(2,'0')}-sd${getStartDay()}`;
+}
 function _resetBudgetNotifCache(katId){
   const cur=getCurrentCycleMY();
-  const todayKey=cur.y+'-'+String(cur.m+1).padStart(2,'0');
+  const legacyKey=cur.y+'-'+String(cur.m+1).padStart(2,'0');
+  const periodKey=_budgetNotifPeriodKey();
   try{
-    localStorage.removeItem('ukp_bnotif80_'+katId+'_'+todayKey);
-    localStorage.removeItem('ukp_bnotif100_'+katId+'_'+todayKey);
+    localStorage.removeItem('ukp_bnotif80_'+katId+'_'+legacyKey);
+    localStorage.removeItem('ukp_bnotif100_'+katId+'_'+legacyKey);
+    localStorage.removeItem('ukp_bnotif80_'+katId+'_'+periodKey);
+    localStorage.removeItem('ukp_bnotif100_'+katId+'_'+periodKey);
   }catch(e){}
 }
 
@@ -8971,11 +9117,23 @@ function setupBudgetNotif(){
 
 // Cek budget dan kirim notif — dipanggil saat saveTx() dan saat boot
 function checkBudgetNotif(){
+  if(S.config&&S.config.budgetAlert===false)return;
   if(!('Notification' in window)||Notification.permission!=='granted')return;
   if(!S.budget.length)return;
   const cur=getCurrentCycleMY();
   const mn=txMonth(cur.m,cur.y);
-  const todayKey=cur.y+'-'+String(cur.m+1).padStart(2,'0');
+  const periodKey=_budgetNotifPeriodKey();
+
+  // Bersihkan key notifikasi budget periode lama agar localStorage tetap bersih
+  try{
+    const suffix='_'+periodKey;
+    for(let i=localStorage.length-1;i>=0;i--){
+      const k=localStorage.key(i);
+      if(k&&(k.startsWith('ukp_bnotif80_')||k.startsWith('ukp_bnotif100_'))&&!k.endsWith(suffix)){
+        localStorage.removeItem(k);
+      }
+    }
+  }catch(e){}
 
   S.budget.forEach(b=>{
     const exp=mn.filter(t=>isRealExpense(t)&&_sameId(t.kat,b.katId)).reduce((s,t)=>s+(+t.jumlah),0);
@@ -8983,7 +9141,7 @@ function checkBudgetNotif(){
     const katName=kn(b.katId);
 
     // Notif 100% — terlampaui
-    const key100='ukp_bnotif100_'+b.katId+'_'+todayKey;
+    const key100='ukp_bnotif100_'+b.katId+'_'+periodKey;
     if(pct>=100&&!localStorage.getItem(key100)){
       sendLocalNotif(
         '🚨 Budget '+katName+' Terlampaui!',
@@ -8993,7 +9151,7 @@ function checkBudgetNotif(){
     }
 
     // Notif 80% — hampir habis (hanya jika belum notif 100%)
-    const key80='ukp_bnotif80_'+b.katId+'_'+todayKey;
+    const key80='ukp_bnotif80_'+b.katId+'_'+periodKey;
     if(pct>=80&&pct<100&&!localStorage.getItem(key80)){
       sendLocalNotif(
         '⚠️ Budget '+katName+' Hampir Habis',
@@ -9006,6 +9164,7 @@ function checkBudgetNotif(){
 
 // Toast peringatan in-app saat catat transaksi (lebih ringan dari notif OS)
 function checkBudgetToast(katId, tipeTransaksi){
+  if(S.config&&S.config.budgetAlert===false)return;
   if(tipeTransaksi!=='pengeluaran')return;
   if(!S.budget.length)return;
   const b=S.budget.find(x=>_sameId(x.katId,katId));
@@ -9015,10 +9174,26 @@ function checkBudgetToast(katId, tipeTransaksi){
   const exp=mn.filter(t=>isRealExpense(t)&&_sameId(t.kat,katId)).reduce((s,t)=>s+(+t.jumlah),0);
   const pct=b.amount>0?(exp/b.amount)*100:0;
   if(pct>=100){
-    setTimeout(()=>toast('🚨 Budget '+kn(katId)+' terlampaui! ('+Math.round(pct)+'%)'),800);
+    toast('🚨 Budget '+kn(katId)+' terlampaui! ('+Math.round(pct)+'%)');
   }else if(pct>=80){
-    setTimeout(()=>toast('⚠️ Budget '+kn(katId)+' hampir habis — sisa '+rps(b.amount-exp),3500),800);
+    toast('⚠️ Budget '+kn(katId)+' hampir habis — sisa '+rps(b.amount-exp),3500);
   }
+}
+
+function testBrowserNotif(){
+  if(!('Notification' in window)){toast('Browser tidak mendukung notifikasi');return;}
+  if(Notification.permission!=='granted'){
+    toast('⚠️ Izin notifikasi belum aktif di browser');
+    return;
+  }
+  const sent=sendLocalNotif(
+    '🔔 Test Notifikasi UangKu Pro',
+    'Notifikasi browser aktif dan siap memberi pengingat budget & tagihan.'
+  );
+  checkBudgetNotif();
+  checkTagihanNotif();
+  closeSheet('ovGen');
+  toast(sent?'🔔 Notifikasi uji dikirim ke browser kamu!':'⚠️ Browser memblokir pembuatan notifikasi. Cek pengaturan izin situs.');
 }
 
 // ── SETTING ──
@@ -9027,9 +9202,14 @@ function showNotifSetupSheet(){
   const perm='Notification' in window?Notification.permission:'unsupported';
   const isGranted=perm==='granted';
   const isDenied=perm==='denied';
+  const isUnsupported=perm==='unsupported';
   sh.innerHTML=`<div class="sheet-handle"></div>
     <div class="sheet-title">🔔 Notifikasi Browser</div>
-    ${isDenied?`
+    ${isUnsupported?`
+    <div class="ukp-box-warn" style="border-radius:12px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6">
+      ⚠️ <strong>Browser ini tidak mendukung Web Notification.</strong><br>
+      Pengingat budget &amp; tagihan tetap tampil di Pusat Notifikasi dalam aplikasi.
+    </div>`:isDenied?`
     <div class="ukp-box-exp" style="border-radius:12px;padding:14px;margin-bottom:16px;font-size:13px;line-height:1.6">
       🚫 <strong>Notifikasi diblokir oleh browser.</strong><br>
       Untuk mengaktifkan:<br>
@@ -9046,8 +9226,8 @@ function showNotifSetupSheet(){
       Aktifkan agar dapat peringatan budget & tagihan otomatis.
     </div>`}
     <div style="display:flex;flex-direction:column;gap:10px">
-      ${!isGranted&&!isDenied?`<button class="btn btn-p" onclick="requestNotifPermission().then(ok=>{closeSheet('ovGen');if(ok){toast('🔔 Notifikasi berhasil diaktifkan!');showSetting();}else{toast('Izin ditolak. Aktifkan manual di setting browser.');}})">🔔 Aktifkan Notifikasi Sekarang</button>`:''}
-      ${isGranted?`<button class="btn btn-g" onclick="checkBudgetNotif();checkTagihanNotif();closeSheet('ovGen');toast('🔔 Test notifikasi dikirim!')">📤 Test Kirim Notifikasi</button>`:''}
+      ${!isUnsupported&&!isGranted&&!isDenied?`<button class="btn btn-p" onclick="requestNotifPermission().then(ok=>{if(ok){if(typeof _ensureTagihanNotifScheduler==='function')_ensureTagihanNotifScheduler();checkBudgetNotif();checkTagihanNotif();toast('🔔 Notifikasi berhasil diaktifkan!');showNotifSetupSheet();}else{toast('Izin ditolak. Aktifkan manual di setting browser.');showNotifSetupSheet();}})">🔔 Aktifkan Notifikasi Sekarang</button>`:''}
+      ${isGranted?`<button class="btn btn-g" onclick="testBrowserNotif()">📤 Test Kirim Notifikasi</button>`:''}
       <button class="btn btn-g" onclick="closeSheet('ovGen');showSetting()">← Kembali</button>
     </div>
     <div style="margin-top:16px;padding:12px;background:var(--surf2);border-radius:10px;font-size:12px;color:var(--txt3);line-height:1.6">
@@ -9220,8 +9400,8 @@ function applyPattern(){
   ['pat-dots','pat-waves','pat-geo','pat-mesh','pat-circuit'].forEach(x=>document.body.classList.remove(x));
   if(p)document.body.classList.add(p);
 }
-function toggleBudgetAlert(){S.config.budgetAlert=S.config.budgetAlert===false?true:false;LS.s('cfg',S.config);}
-function toggleSaldoWarning(){S.config.saldoWarning=S.config.saldoWarning===false?true:false;LS.s('cfg',S.config);}
+function toggleBudgetAlert(){S.config.budgetAlert=S.config.budgetAlert===false?true:false;LS.s('cfg',S.config);if(typeof renderNotifBadge==='function')renderNotifBadge();}
+function toggleSaldoWarning(){S.config.saldoWarning=S.config.saldoWarning===false?true:false;LS.s('cfg',S.config);if(typeof renderNotifBadge==='function')renderNotifBadge();}
 function togglePrediksi(){S.config.showPrediksi=S.config.showPrediksi===false?true:false;LS.s('cfg',S.config);}
 function toggleBudgetHarian(){S.config.showBudgetHarian=S.config.showBudgetHarian===false?true:false;LS.s('cfg',S.config);}
 function toggleHighContrast(){
@@ -11948,11 +12128,16 @@ function delBelanja(id){
 // ── TAGIHAN RUTIN ──
 function showTagihan(){
   const sh=document.getElementById('genSheet');
+  const _nPerm='Notification' in window?Notification.permission:'unsupported';
+  const _nBtnLbl=_nPerm==='granted'?'🔔 Notif Aktif':_nPerm==='denied'?'🔕 Diblokir':'🔔 Aktifkan Notif';
+  const _nBtnAct=_nPerm==='denied'?'showNotifSetupSheet()':'setupTagihanNotif()';
+  const _nBtnBg=_nPerm==='granted'?'rgba(5,150,105,.12)':_nPerm==='denied'?'rgba(220,38,38,.1)':'var(--surf2)';
+  const _nBtnClr=_nPerm==='granted'?'var(--inc)':_nPerm==='denied'?'var(--exp)':'var(--txt2)';
   let h=`<div class="sheet-handle"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
     <button onclick="closeSheet('ovGen')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>
     <div class="sheet-title" style="margin-bottom:0;flex:1">📅 Tagihan Rutin</div>
-    <button onclick="setupTagihanNotif()" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--txt2);cursor:pointer">🔔 Notif</button>
+    ${_nPerm==='unsupported'?'':`<button onclick="${_nBtnAct}" style="background:${_nBtnBg};border:1px solid var(--bdr);border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;color:${_nBtnClr};cursor:pointer">${_nBtnLbl}</button>`}
   </div>
   <input id="tagihanSrch" placeholder="🔍 Cari tagihan..." oninput="filterTagihanList()" style="width:100%;padding:10px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit;margin-bottom:12px">`;
   const now=new Date();
@@ -12367,13 +12552,11 @@ function selAnggotaForm(id,el){
 
 // ── UPDATE MORE MENU dengan fitur baru ──
 function renderMore(){
-  const soon=S.tagihan.filter(t=>{if(t.lunas)return false;const diff=(_parseLocalDate(t.tgl)-new Date())/(1000*60*60*24);return diff<=7&&diff>=-2;}).length;
-  const _nowMid3=new Date();_nowMid3.setHours(0,0,0,0);const overdueH=S.hutang.filter(h=>h.tipe==='hutang'&&h.jatuhTempo&&new Date(h.jatuhTempo+'T00:00:00')<_nowMid3&&h.sisa>0).length; // M2 FIX
-  const notif=soon+overdueH;
+  const _nowMid3=new Date();_nowMid3.setHours(0,0,0,0);
+  const soon=S.tagihan.filter(t=>{if(t.lunas||!t.tgl)return false;const jt=_parseLocalDate(t.tgl);if(isNaN(jt.getTime()))return false;const diff=Math.round((new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())-_nowMid3)/86400000);return diff<=7&&diff>=-2;}).length;
+  const overdueH=S.hutang.filter(h=>{if(h.tipe!=='hutang'||!h.jatuhTempo||!(h.sisa>0))return false;const jt=_parseLocalDate(h.jatuhTempo);return !isNaN(jt.getTime())&&new Date(jt.getFullYear(),jt.getMonth(),jt.getDate())<_nowMid3;}).length;
+  const notif=getActiveNotifications().length;
   const _cc=LS.g('cloudCfg');
-  const cloudCardDesc=_cc&&_cc.roomId?('✅ Aktif · Room: '+esc(_cc.roomId||'')):'Hubungkan data ke semua HP keluarga secara real-time';
-  const _wa=LS.g('waCfg');
-  const waCardDesc=_wa&&_wa.enabled?('✅ Aktif · WA: '+esc(_wa.phone||'')):'Kirim ringkasan transaksi ke WA otomatis';
   const asetTotal=hitungTotalAset();
   // helpers
   const mRow=(ico,icoBg,icoStroke,label,sub,fn,badge='',isLast=false)=>`
@@ -12406,8 +12589,10 @@ function renderMore(){
   }
 
   const backupSub=(()=>{const lb=localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'⚠️ Belum pernah backup';})();
-  const waSub=(()=>{const wrc=getWAReportCfg();return wrc.enabled?'✅ Aktif · '+esc(wrc.phone||''):'Nonaktif';})();
   const cloudSub=_cc&&_cc.roomId?'✅ Aktif · '+esc(_cc.roomId||''):'Belum terhubung';
+  const pushConfigured=typeof ukpPushConfigured==='function'&&ukpPushConfigured();
+  const pushActive=typeof ukpPushIsActive==='function'&&ukpPushIsActive();
+  const pushBadge=pushActive?mTag('✅ AKTIF','var(--inc)'):(!pushConfigured?mTag('INFO'):'');
   const icoSvg=(id,clr,bg)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
 
   // Icon bg yang adaptif: di Neon Dark pakai alpha dari warna asli, tema lain pakai warna terang
@@ -12458,10 +12643,9 @@ function renderMore(){
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
     ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?(esc(_auth.currentUser.email||'')+(_cc&&_cc.roomId?'':' · belum pilih room')):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
     ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
-    ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',(localStorage.getItem('ukp_pushTok')?mTag('✅ AKTIF','var(--inc)'):''))}
+    ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',pushBadge)}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
     ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
-    ${mRow(icoSvg('wa','#065F46','')            ,_mkBg('#D1FAE5','6,95,70')      ,'','Laporan WA Otomatis',waSub,'showWAReportSettings()','')}
     ${!_isStandaloneMode()?mRow('📲',_mkBg('#DBEAFE','49,88,212'),'','Pasang Aplikasi (PWA)','Akses offline cepat dari layar utama','triggerInstall()',mTag('OFFLINE')):''}
     ${mRow('⚙️',_mkBg('#FEF3C7','234,179,8'),'','Pengaturan Lengkap','PIN, tema, notifikasi & keamanan','showSetting()','',true)}
   </div>
@@ -12983,62 +13167,10 @@ function delAset(id){
 }
 
 // ════════════════════════════════════════════════════════════
-// ── WHATSAPP NOTIFIKASI ──
-// ════════════════════════════════════════════════════════════
-function getWACfg(){return LS.g('waCfg')||{enabled:false,phone:'',sendOn:'all',prefix:'UangKu Pro'};}
-
-function showWASetting(){
-  const cfg=getWACfg();
-  const sh=document.getElementById('genSheet');
-  const preview=buildWAMsg({tipe:'pengeluaran',desk:'Makan Siang',jumlah:35000,kat:10,akun:1,tgl:today()});
-  sh.innerHTML='<div class="sheet-handle"></div>'
-    +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">'
-    +'<button onclick="closeSheet(\'ovGen\')" style="background:var(--surf2);border:1px solid var(--bdr);border-radius:11px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--txt2);display:flex;align-items:center;justify-content:center;flex-shrink:0">‹</button>'
-    +'<div class="sheet-title" style="margin-bottom:0">&#x1F4F1; Notifikasi WhatsApp</div>'
-    +'</div>'
-    +'<div style="background:linear-gradient(135deg,#25D366,#128C7E);border-radius:16px;padding:16px;margin-bottom:16px;color:#fff;position:relative;overflow:hidden">'
-    +'<div style="position:absolute;right:-10px;top:-10px;font-size:70px;opacity:.15">&#x1F4AC;</div>'
-    +'<div style="font-size:12px;font-weight:700;opacity:.75;text-transform:uppercase;margin-bottom:4px">WhatsApp Notifikasi</div>'
-    +'<div style="font-size:16px;font-weight:800">Kirim ringkasan transaksi<br>langsung ke WhatsApp kamu</div>'
-    +'</div>'
-    +'<div class="wa-card">'
-    +'<button class="wa-toggle'+(cfg.enabled?' on':'')+'" id="waTgl" onclick="toggleWA()"></button>'
-    +'<div><div style="font-size:13px;font-weight:700;color:var(--txt)">Aktifkan Notifikasi WA</div>'
-    +'<div style="font-size:12px;color:var(--txt3)">Tap + untuk buka WA saat catat transaksi</div></div>'
-    +'</div>'
-    +'<div class="fld"><label>Nomor WhatsApp Kamu <span style="color:var(--exp)">*</span></label>'
-    +'<div style="display:flex;gap:8px">'
-    +'<div style="background:var(--surf2);border:2px solid var(--bdr);border-radius:12px;padding:11px 12px;font-size:14px;font-weight:700;color:var(--txt2);white-space:nowrap">+62</div>'
-    +'<input id="waPhone" type="tel" placeholder="8123456789" value="'+esc(cfg.phone||'')+'" style="flex:1;padding:11px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit">'
-    +'</div>'
-    +'<div style="font-size:12px;color:var(--txt3);margin-top:4px">Tanpa angka 0 di depan. Contoh: 81234567890</div>'
-    +'</div>'
-    +'<div class="fld"><label>Kirim notifikasi untuk</label>'
-    +'<select id="waSendOn" style="width:100%;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit;-webkit-appearance:none">'
-    +'<option value="all"'+(cfg.sendOn==='all'?' selected':'')+'>Semua transaksi</option>'
-    +'<option value="pengeluaran"'+(cfg.sendOn==='pengeluaran'?' selected':'')+'>Pengeluaran saja</option>'
-    +'<option value="pemasukan"'+(cfg.sendOn==='pemasukan'?' selected':'')+'>Pemasukan saja</option>'
-    +'<option value="big"'+(cfg.sendOn==='big'?' selected':'')+'>Transaksi besar (&gt; '+rps(getCurrencyCfg().bigLimit)+')</option>'
-    +'</select></div>'
-    +'<div style="font-size:12px;font-weight:700;color:var(--txt);margin-bottom:6px">Preview pesan WA:</div>'
-    +'<div class="wa-preview">'+escHtml(preview)+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 2fr;gap:9px;margin-top:4px">'
-    +'<button class="btn btn-g" onclick="closeSheet(&quot;ovGen&quot;)">Batal</button>'
-    +'<button class="btn btn-p" onclick="saveWACfg()">&#x2713; Simpan & Aktifkan</button>'
-    +'</div>';
-  openSheet('ovGen');
-}
-
-function escHtml(s){return esc(s);}
-
-function toggleWA(){
-  const btn=document.getElementById('waTgl');
-  if(btn)btn.classList.toggle('on');
-}
-
-// ════════════════════════════════════════════════════════════
 // ── NOTIFIKASI PUSH LOKAL (Web Notification API) ──
 // ════════════════════════════════════════════════════════════
+let _tagihanNotifTimer=null;
+
 function requestNotifPermission(){
   if(!('Notification' in window))return Promise.resolve(false);
   if(Notification.permission==='granted')return Promise.resolve(true);
@@ -13046,10 +13178,20 @@ function requestNotifPermission(){
 }
 
 function sendLocalNotif(title, body, icon){
-  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
   try{
     new Notification(title,{body,icon:icon||"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%235B4FE8'/><text y='130' x='96' text-anchor='middle' font-size='110'>💰</text></svg>",tag:'uangku-'+Date.now(),renotify:true});
-  }catch(e){console.warn('Notif error:',e);}
+    return true;
+  }catch(e){
+    console.warn('Notif error:',e);
+    return false;
+  }
+}
+
+function _ensureTagihanNotifScheduler(){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  if(_tagihanNotifTimer)clearInterval(_tagihanNotifTimer);
+  _tagihanNotifTimer=setInterval(checkTagihanNotif, 60*60*1000);
 }
 
 // Cek tagihan jatuh tempo dan kirim notifikasi lokal
@@ -13057,11 +13199,25 @@ function checkTagihanNotif(){
   if(!('Notification' in window)||Notification.permission!=='granted')return;
   const now=new Date();
   const today0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const todayISO=today0.toLocalISODate();
+
+  // Bersihkan key notifikasi tagihan dari hari-hari sebelumnya
+  try{
+    for(let i=localStorage.length-1;i>=0;i--){
+      const k=localStorage.key(i);
+      if(k&&k.startsWith('ukp_notif_')&&!k.endsWith('_'+todayISO)){
+        localStorage.removeItem(k);
+      }
+    }
+  }catch(e){}
+
   S.tagihan.filter(t=>!t.lunas).forEach(t=>{
     if(!t.tgl)return;
-    const jt=new Date(t.tgl+'T00:00:00');
-    const diff=Math.round((jt-today0)/(1000*60*60*24));
-    const lastNotifKey='ukp_notif_'+t.id+'_'+today0.toLocalISODate();
+    const jt=_parseLocalDate(t.tgl);
+    if(isNaN(jt.getTime()))return;
+    const jt0=new Date(jt.getFullYear(),jt.getMonth(),jt.getDate());
+    const diff=Math.round((jt0-today0)/86400000);
+    const lastNotifKey='ukp_notif_'+t.id+'_'+todayISO;
     if(localStorage.getItem(lastNotifKey))return; // sudah notif hari ini
     if(diff===0){
       sendLocalNotif('📅 Tagihan Hari Ini!',t.nama+' - '+rps(t.jumlah)+' jatuh tempo hari ini');
@@ -13077,424 +13233,63 @@ function checkTagihanNotif(){
 }
 
 function setupTagihanNotif(){
+  if(!('Notification' in window)){toast('Browser tidak mendukung notifikasi');return;}
+  if(Notification.permission==='denied'){
+    showNotifSetupSheet();
+    return;
+  }
+  if(Notification.permission==='granted'){
+    _ensureTagihanNotifScheduler();
+    checkTagihanNotif();
+    toast('🔔 Notifikasi tagihan sudah aktif!');
+    return;
+  }
   requestNotifPermission().then(ok=>{
     if(ok){
       toast('🔔 Notifikasi tagihan aktif!');
       checkTagihanNotif();
-      // Cek setiap jam
-      setInterval(checkTagihanNotif, 60*60*1000);
+      _ensureTagihanNotifScheduler();
+      if(document.getElementById('tagihanListContainer'))showTagihan();
     }else{
       toast('Notifikasi ditolak oleh browser');
+      if(document.getElementById('tagihanListContainer'))showTagihan();
     }
   });
 }
-
-
-
-// ══════════════════════════════════════════════════════════════
-//  WA LAPORAN OTOMATIS — Harian ringkas + Mingguan lengkap
-//  Gratis via wa.me link. Upgrade ke Fonnte: ganti _openWALink()
-// ══════════════════════════════════════════════════════════════
-
-const WA_REPORT_PREFS_KEY = 'ukp_wa_report_cfg';
-const WA_LAST_DAILY_KEY   = 'ukp_wa_last_daily';
-const WA_LAST_WEEKLY_KEY  = 'ukp_wa_last_weekly';
-
-function getWAReportCfg(){
-  try{ return JSON.parse(localStorage.getItem(WA_REPORT_PREFS_KEY)||'{}'); }catch(e){ return {}; }
-}
-function saveWAReportCfg(cfg){
-  localStorage.setItem(WA_REPORT_PREFS_KEY, JSON.stringify(cfg));
-}
-
 
 // ── NOTIF CENTER — klik lonceng di beranda ──
 function showNotifCenter(){
-  const soon  = S.tagihan.filter(t=>{if(t.lunas)return false;const d=(_parseLocalDate(t.tgl)-new Date())/(86400000);return d<=7&&d>=-2;});
-  const _now  = new Date(); _now.setHours(0,0,0,0);
-  const overdueH = S.hutang.filter(h=>h.tipe==='hutang'&&h.jatuhTempo&&new Date(h.jatuhTempo+'T00:00:00')<_now&&h.sisa>0);
-  const items = [];
-
-  // Hutang jatuh tempo
-  overdueH.forEach(h=>items.push({ico:'💸',color:'var(--exp)',title:'Hutang Jatuh Tempo',body:esc(h.nama)+' — '+rps(h.sisa),onclick:"showHutang()",urgent:true}));
-
-  // Tagihan mendekat
-  soon.forEach(t=>{
-    const diff = Math.ceil((_parseLocalDate(t.tgl)-new Date())/86400000);
-    const label = diff<0?'Lewat '+Math.abs(diff)+' hari':diff===0?'Hari ini':diff+' hari lagi';
-    items.push({ico:esc(t.emoji||'📅'),color:diff<0?'var(--exp)':'var(--gold)',title:'Tagihan: '+esc(t.nama),body:rps(t.jumlah)+' — '+label,onclick:"showTagihan()",urgent:diff<=0});
-  });
-
-  // Budget >80%
-  const {m:cm,y:cy} = getCurrentCycleMY();
-  const mn = txMonth(cm, cy);
-  S.budget.forEach(b=>{
-    const exp = mn.filter(t=>isRealExpense(t)&&_sameId(t.kat,b.katId)).reduce((s,t)=>s+(+t.jumlah||0),0);
-    const pct = b.amount>0?(exp/b.amount)*100:0;
-    if(pct>=80){
-      const katName = (S.kat.find(k=>_sameId(k.id,b.katId))||{}).nama||'Kategori';
-      items.push({ico:'🎯',color:pct>=100?'var(--exp)':'var(--gold)',title:'Budget '+esc(katName)+(pct>=100?' Terlampaui':' Hampir Habis'),body:Math.round(pct)+'% terpakai — sisa '+rps(b.amount-exp),onclick:"showBudget()",urgent:pct>=100});
-    }
-  });
-
-  // Storage warning
-  try{
-    let total=0;for(let k in localStorage){if(localStorage.hasOwnProperty(k))total+=((localStorage[k]||'').length+(k||'').length)*2;}
-    const pct=Math.round((total/1024/5120)*100);
-    if(pct>=75)items.push({ico:'💾',color:pct>=90?'var(--exp)':'var(--gold)',title:'Penyimpanan '+(pct>=90?'Hampir Penuh':'Perlu Diperhatikan'),body:'Terpakai '+pct+'% — disarankan backup data sekarang',onclick:"showBackupCenter()",urgent:pct>=90});
-  }catch(e){}
-
-  // Saldo minus
-  S.akun.forEach(a=>{
-    const s=hitungSaldoEfektif(a.id);
-    if(s<0)items.push({ico:'⚠️',color:'var(--exp)',title:'Saldo Minus: '+esc(a.nama),body:'Saldo: '+rps(s)+' — perlu perhatian',onclick:"showAkun()",urgent:true});
-  });
-
-  // Urutkan: urgent dulu
-  items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0));
+  const items = getActiveNotifications();
+  const np = 'Notification' in window ? Notification.permission : 'unsupported';
+  const npTxt = np==='granted'
+    ? '✅ Notifikasi browser aktif — tap untuk kelola'
+    : np==='denied'
+      ? '🚫 Diblokir browser — tap untuk cara mengaktifkan'
+      : np==='unsupported'
+        ? 'ℹ️ Pengingat dalam aplikasi aktif'
+        : '🔕 Belum diizinkan — tap untuk aktifkan';
 
   const sh = document.getElementById('genSheet');
   sh.innerHTML = '<div class="sheet-handle"></div>'
     + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">'
     + '<div class="sheet-title" style="margin-bottom:0">🔔 Notifikasi</div>'
-    + '<button onclick="closeSheet(\'ovGen\')" style="font-size:12px;font-weight:700;color:var(--txt3);background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;padding:5px 10px;cursor:pointer">✕ Tutup</button>'
+    + '<button type="button" onclick="closeSheet(\'ovGen\')" style="font-size:12px;font-weight:700;color:var(--txt3);background:var(--surf2);border:1px solid var(--bdr);border-radius:9px;padding:5px 10px;cursor:pointer">✕ Tutup</button>'
     + '</div>'
     + '<div style="font-size:12px;color:var(--txt3);margin-bottom:12px">'+items.length+' notifikasi aktif</div>'
     + (items.length === 0
       ? '<div style="text-align:center;padding:32px 0"><div style="font-size:40px;margin-bottom:10px">✅</div><div style="font-size:13px;font-weight:700;color:var(--txt)">Semua beres!</div><div style="font-size:12px;color:var(--txt3);margin-top:4px">Tidak ada hal yang perlu perhatian</div></div>'
-      : items.map(it=>'<div onclick="closeSheet(\'ovGen\');'+it.onclick+'" style="display:flex;align-items:flex-start;gap:12px;background:var(--surf);border:1.5px solid '+(it.urgent?it.color:'var(--bdr2)')+';border-radius:13px;padding:13px;margin-bottom:8px;cursor:pointer">'
+      : items.map(it=>'<button type="button" onclick="closeSheet(\'ovGen\');'+it.onclick+'" style="width:100%;text-align:left;font-family:inherit;display:flex;align-items:flex-start;gap:12px;background:var(--surf);border:1.5px solid '+(it.urgent?it.color:'var(--bdr2)')+';border-radius:13px;padding:13px;margin-bottom:8px;cursor:pointer">'
           + '<div style="width:38px;height:38px;border-radius:11px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">'+it.ico+'</div>'
           + '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;color:'+(it.urgent?it.color:'var(--txt)')+';margin-bottom:2px">'+it.title+'</div>'
           + '<div style="font-size:12px;color:var(--txt2)">'+it.body+'</div></div>'
-          + '<span style="color:var(--txt3);font-size:16px">›</span></div>').join('')
+          + '<span style="color:var(--txt3);font-size:16px">›</span></button>').join('')
     )
-    + '<div style="margin-top:8px;padding:12px;background:var(--surf2);border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="closeSheet(\'ovGen\');showWAReportSettings()">'
-    + '<div style="font-size:22px">📲</div>'
-    + '<div style="flex:1"><div style="font-size:12px;font-weight:700;color:var(--txt)">Laporan WA Otomatis</div>'
-    + '<div style="font-size:12px;color:var(--txt3);margin-top:1px">'+(getWAReportCfg().enabled?'✅ Aktif — laporan harian & mingguan':'Belum aktif — tap untuk setup')+'</div></div>'
-    + '<span style="color:var(--txt3)">›</span></div>';
+    + '<button type="button" onclick="closeSheet(\'ovGen\');showNotifSetupSheet()" style="width:100%;text-align:left;font-family:inherit;margin-top:8px;padding:12px;background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer">'
+    + '<div style="font-size:22px">'+(np==='granted'?'🔔':'🔕')+'</div>'
+    + '<div style="flex:1"><div style="font-size:12px;font-weight:700;color:var(--txt)">Pengaturan Notifikasi Browser</div>'
+    + '<div style="font-size:12px;color:var(--txt3);margin-top:1px">'+npTxt+'</div></div>'
+    + '<span style="color:var(--txt3)">›</span></button>';
   openSheet('ovGen');
-}
-
-// ── WA QUICK SEND dari beranda ──
-function showWAReportQuickSend(){
-  const cfg = getWAReportCfg();
-  if(!cfg.phone){
-    // Belum setup — arahkan ke settings
-    const sh = document.getElementById('genSheet');
-    sh.innerHTML = '<div class="sheet-handle"></div>'
-      + '<div style="text-align:center;padding:24px 20px">'
-      + '<div style="font-size:48px;margin-bottom:12px">📲</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--txt);margin-bottom:6px">Setup Laporan WA dulu</div>'
-      + '<div style="font-size:12px;color:var(--txt3);margin-bottom:20px">Masukkan nomor WA tujuan agar laporan bisa dikirim</div>'
-      + '<button onclick="closeSheet(\'ovGen\');showWAReportSettings()" class="btn btn-p" style="width:100%">⚙️ Setup Sekarang</button>'
-      + '<button onclick="closeSheet(\'ovGen\')" style="width:100%;margin-top:8px;padding:11px;background:none;border:none;color:var(--txt3);font-size:12px;cursor:pointer;font-family:inherit">Nanti</button>'
-      + '</div>';
-    openSheet('ovGen');
-    return;
-  }
-  // Sudah setup — tampilkan pilihan harian atau mingguan
-  const sh = document.getElementById('genSheet');
-  sh.innerHTML = '<div class="sheet-handle"></div>'
-    + '<div class="sheet-title">📲 Kirim Laporan ke WA</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">'
-    + '<div onclick="closeSheet(\'ovGen\');setTimeout(()=>kirimLaporanWAManual(\'daily\'),200)" class="ukp-grad-inc" style="border-radius:14px;padding:16px;text-align:center;cursor:pointer">'
-    + '<div style="font-size:32px;margin-bottom:8px">📊</div>'
-    + '<div style="font-size:13px;font-weight:800;color:var(--txt);margin-bottom:3px">Laporan Harian</div>'
-    + '<div style="font-size:12px;color:var(--txt3)">Ringkasan hari ini</div></div>'
-    + '<div onclick="closeSheet(\'ovGen\');setTimeout(()=>kirimLaporanWAManual(\'weekly\'),200)" class="ukp-grad-purp" style="border-radius:14px;padding:16px;text-align:center;cursor:pointer">'
-    + '<div style="font-size:32px;margin-bottom:8px">📈</div>'
-    + '<div style="font-size:13px;font-weight:800;color:var(--txt);margin-bottom:3px">Laporan Mingguan</div>'
-    + '<div style="font-size:12px;color:var(--txt3)">Rekap minggu ini</div></div>'
-    + '</div>'
-    + '<div style="font-size:12px;color:var(--txt3);text-align:center;margin-bottom:12px">Ke: <b>'+esc(cfg.phone)+'</b> · <span onclick="closeSheet(\'ovGen\');showWAReportSettings()" style="color:var(--p);cursor:pointer">Ganti</span></div>'
-    + '<button onclick="closeSheet(\'ovGen\')" style="width:100%;padding:11px;background:none;border:none;color:var(--txt3);font-size:12px;cursor:pointer;font-family:inherit">Tutup</button>';
-  openSheet('ovGen');
-}
-
-function initWAReportScheduler(){
-  _checkWAReportDue();
-  setInterval(_checkWAReportDue, 30 * 60 * 1000);
-}
-
-function _checkWAReportDue(){
-  const cfg = getWAReportCfg();
-  if(!cfg.phone) return;  // test bisa jalan meski belum aktif
-  const now   = new Date();
-  const hour  = now.getHours();
-  const day   = now.getDay();
-  const today2 = now.toDateString();
-  const lastDaily = localStorage.getItem(WA_LAST_DAILY_KEY) || '';
-  if(hour >= 21 && lastDaily !== today2){
-    localStorage.setItem(WA_LAST_DAILY_KEY, today2);
-    setTimeout(()=>_showWAReportPrompt('daily'), 1500);
-  }
-  const lastWeekly = localStorage.getItem(WA_LAST_WEEKLY_KEY) || '';
-  const thisWeek   = _getWeekKey(now);
-  if(day === 0 && hour >= 20 && lastWeekly !== thisWeek){
-    localStorage.setItem(WA_LAST_WEEKLY_KEY, thisWeek);
-    setTimeout(()=>_showWAReportPrompt('weekly'), 2000);
-  }
-}
-
-function _getWeekKey(date){
-  const d = new Date(date);
-  d.setHours(0,0,0,0);
-  d.setDate(d.getDate() + 4 - (d.getDay()||7));
-  const yearStart = new Date(d.getFullYear(),0,1);
-  const weekNo    = Math.ceil((((d-yearStart)/86400000)+1)/7);
-  return d.getFullYear() + '-W' + weekNo;
-}
-
-function _buildDailyReport(){
-  const now    = new Date();
-  const cfg    = getWACfg();
-  const prefix = cfg.prefix || 'UangKu Pro';
-  const dtStr  = now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const todayStr = today();
-  const txsToday = S.txs.filter(t => t.tgl === todayStr && (isRealIncome(t) || isRealExpense(t)));
-  const inc = txsToday.filter(t=>isRealIncome(t)).reduce((a,t)=>a+(+t.jumlah||0),0);
-  const exp = txsToday.filter(t=>isRealExpense(t)).reduce((a,t)=>a+(+t.jumlah||0),0);
-  const net = inc - exp;
-  const totalSaldo = totalSaldoEfektif();
-  const topExp = txsToday.filter(t=>isRealExpense(t)).sort((a,b)=>(+b.jumlah||0)-(+a.jumlah||0)).slice(0,3);
-  const NL = '\n';
-  let msg = '*' + prefix + ' \u2014 Laporan Harian*' + NL;
-  msg += '_' + dtStr + '_' + NL;
-  msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-  msg += '\uD83D\uDFE2 Pemasukan  : *' + rps(inc) + '*' + NL;
-  msg += '\uD83D\uDD34 Pengeluaran: *' + rps(exp) + '*' + NL;
-  msg += '\uD83D\uDCCA Selisih    : *' + (net>=0?'+':'') + rps(net) + '*' + NL;
-  msg += '\uD83D\uDCB0 Total Saldo: *' + rps(totalSaldo) + '*' + NL;
-  if(topExp.length){
-    msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-    msg += '\uD83D\uDCCB *Pengeluaran hari ini:*' + NL;
-    topExp.forEach(t=>{ msg += '  \u2022 ' + (t.desk||'-') + ' \u2014 ' + rps(t.jumlah) + NL; });
-  }
-  if(txsToday.length === 0){ msg += '\uD83D\uDCED _Belum ada transaksi hari ini_' + NL; }
-  msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-  msg += '_Dikirim otomatis oleh UangKu Pro_';
-  return msg;
-}
-
-function _buildWeeklyReport(){
-  const now    = new Date();
-  const cfg    = getWACfg();
-  const prefix = cfg.prefix || 'UangKu Pro';
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - (now.getDay()===0 ? 6 : now.getDay()-1));
-  startOfWeek.setHours(0,0,0,0);
-  const weekLabel = startOfWeek.toLocaleDateString('id-ID',{day:'numeric',month:'short'})
-    + ' \u2013 ' + now.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
-  const txsWeek = S.txs.filter(t=>{
-    const d = _parseLocalDate(t.tgl);
-    return d >= startOfWeek && d <= now && (isRealIncome(t) || isRealExpense(t));
-  });
-  const inc  = txsWeek.filter(t=>isRealIncome(t)).reduce((a,t)=>a+(+t.jumlah||0),0);
-  const exp  = txsWeek.filter(t=>isRealExpense(t)).reduce((a,t)=>a+(+t.jumlah||0),0);
-  const net  = inc - exp;
-  const total= totalSaldoEfektif();
-  const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
-  const perHari  = {};
-  txsWeek.forEach(t=>{
-    const key = _parseLocalDate(t.tgl).getDay();
-    if(!perHari[key]) perHari[key]={inc:0,exp:0};
-    if(isRealIncome(t))  perHari[key].inc+=(+t.jumlah||0);
-    if(isRealExpense(t)) perHari[key].exp+=(+t.jumlah||0);
-  });
-  const NL = '\n';
-  let msg = '*' + prefix + ' \u2014 Laporan Mingguan*' + NL;
-  msg += '_' + weekLabel + '_' + NL;
-  msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-  msg += '\uD83D\uDFE2 Total Pemasukan  : *' + rps(inc) + '*' + NL;
-  msg += '\uD83D\uDD34 Total Pengeluaran : *' + rps(exp) + '*' + NL;
-  msg += '\uD83D\uDCCA Selisih           : *' + (net>=0?'+':'') + rps(net) + '*' + NL;
-  msg += '\uD83D\uDCB0 Saldo Sekarang    : *' + rps(total) + '*' + NL;
-  const days = [1,2,3,4,5,6,0].filter(d=>perHari[d]);
-  if(days.length){
-    msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-    msg += '\uD83D\uDCC5 *Rekap per hari:*' + NL;
-    days.forEach(d=>{
-      const h=perHari[d];
-      msg += '  ' + dayNames[d] + ': +' + rps(h.inc) + ' / -' + rps(h.exp) + NL;
-    });
-  }
-  msg += '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501' + NL;
-  msg += '\uD83D\uDCC8 Total transaksi minggu ini: *' + txsWeek.length + '*' + NL;
-  msg += '_Dikirim otomatis oleh UangKu Pro_';
-  return msg;
-}
-
-function _showWAReportPrompt(type){
-  const cfg  = getWAReportCfg();
-  if(!cfg.phone) return;  // test bisa jalan meski belum aktif
-  const isDaily = type === 'daily';
-  const title   = isDaily ? '\uD83D\uDCCA Laporan Harian Siap' : '\uD83D\uDCC8 Laporan Mingguan Siap';
-  const msg     = isDaily ? _buildDailyReport() : _buildWeeklyReport();
-  const phone   = '62' + cfg.phone.replace(/^0/,'').replace(/[^0-9]/g,'');
-  const url     = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
-  const preview = esc(msg);
-  const sh = document.getElementById('genSheet');
-  sh.innerHTML = '<div class="sheet-handle"></div>'
-    + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">'
-    + '<div style="font-size:28px">' + (isDaily?'\uD83D\uDCCA':'\uD83D\uDCC8') + '</div>'
-    + '<div><div class="sheet-title" style="margin-bottom:2px">' + title + '</div>'
-    + '<div style="font-size:12px;color:var(--txt2)">' + (isDaily?'Ringkasan hari ini':'Rekap minggu ini') + '</div></div></div>'
-    + '<div style="background:var(--surf2);border:1px solid var(--bdr);border-radius:12px;padding:13px;margin-bottom:14px;font-size:12px;color:var(--txt2);white-space:pre-line;max-height:180px;overflow-y:auto;line-height:1.7;font-family:monospace">' + preview + '</div>'
-    + '<a href="' + url + '" id="_waRptLink" style="display:block;width:100%;padding:14px;background:#25D366;color:#fff;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box;margin-bottom:10px">\uD83D\uDCAC Kirim ke WhatsApp</a>'
-    + '<button onclick="_waCopyLink(\'' + encodeURIComponent(url) + '\')" style="width:100%;padding:12px;background:var(--surf2);color:var(--txt);border:1.5px solid var(--bdr2);border-radius:13px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px">\uD83D\uDCCB Salin Link</button>'
-    + '<button onclick="closeSheet(\'ovGen\')" style="width:100%;padding:11px;background:none;border:none;color:var(--txt3);font-size:12px;cursor:pointer;font-family:inherit">Lewati</button>';
-  openSheet('ovGen');
-  setTimeout(()=>{ const a=document.getElementById('_waRptLink'); if(a) a.click(); }, 400);
-}
-
-function kirimLaporanWAManual(type){
-  // Coba ambil nomor dari input yg sedang terbuka (jika user belum klik Simpan)
-  const inputEl = document.getElementById('waRptPhone');
-  if(inputEl && inputEl.value.trim()){
-    const livePhone = inputEl.value.trim().replace(/[^0-9]/g,'');
-    if(livePhone){
-      // Simpan sementara agar prompt bisa baca
-      const cur = getWAReportCfg();
-      saveWAReportCfg({...cur, phone: livePhone});
-    }
-  }
-  const cfg = getWAReportCfg();
-  if(!cfg.phone){ toast('\u26A0\uFE0F Isi nomor WA dulu lalu test'); return; }
-  _showWAReportPrompt(type || 'daily');
-}
-
-function showWAReportSettings(){
-  const cfg   = getWAReportCfg();
-  const waCfg = getWACfg();
-  const phone = cfg.phone || waCfg.phone || '';
-  const en    = !!cfg.enabled;
-  const lastD = localStorage.getItem(WA_LAST_DAILY_KEY) || 'Belum pernah';
-  const lastW = localStorage.getItem(WA_LAST_WEEKLY_KEY) || 'Belum pernah';
-  const sh    = document.getElementById('genSheet');
-  sh.innerHTML = '<div class="sheet-handle"></div>'
-    + '<div class="sheet-title">\uD83D\uDCF2 Laporan WA Otomatis</div>'
-    + '<div class="ukp-grad-inc" style="border-radius:14px;padding:14px;margin-bottom:14px">'
-    + '<div style="font-size:12px;font-weight:800;margin-bottom:6px">\uD83D\uDCC5 Jadwal Kirim</div>'
-    + '<div style="font-size:12px;line-height:1.8">'
-    + '\uD83D\uDD59 <b>Harian:</b> Setiap malam jam 21:00<br>'
-    + '\uD83D\uDDD3\uFE0F <b>Mingguan:</b> Setiap Minggu malam jam 20:00<br>'
-    + '<span style="color:var(--txt3);font-size:12px">Muncul saat buka app di waktu tersebut</span></div></div>'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surf2);border:1px solid var(--bdr);border-radius:13px;padding:14px;margin-bottom:12px">'
-    + '<div><div style="font-size:13px;font-weight:800;color:var(--txt)">Aktifkan Laporan WA</div>'
-    + '<div style="font-size:12px;color:var(--txt2);margin-top:2px">Prompt kirim saat buka app</div></div>'
-    + '<div id="waRptToggle" onclick="document.getElementById(\'waRptToggle\').classList.toggle(\'on\')" class="toggle ' + ((en||!cfg.phone)?'on':'') + '" style="cursor:pointer"></div></div>'
-    + '<div style="margin-bottom:12px"><label style="font-size:12px;font-weight:700;color:var(--txt2);display:block;margin-bottom:6px">Nomor WA Tujuan</label>'
-    + '<input id="waRptPhone" type="tel" placeholder="08xxxxxxxxxx" value="' + esc(phone) + '" style="width:100%;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:13px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit;box-sizing:border-box">'
-    + '<div style="font-size:12px;color:var(--txt3);margin-top:4px">Nomor sendiri atau nomor grup keluarga</div></div>'
-    + '<div style="font-size:12px;color:var(--txt3);margin-bottom:14px">Terakhir harian: ' + lastD + ' \u00B7 Mingguan: ' + lastW + '</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
-    + '<button onclick="kirimLaporanWAManual(\'daily\')" style="padding:11px;background:var(--surf2);border:1.5px solid var(--bdr2);border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--txt)">\uD83D\uDCCA Test Harian</button>'
-    + '<button onclick="kirimLaporanWAManual(\'weekly\')" style="padding:11px;background:var(--surf2);border:1.5px solid var(--bdr2);border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--txt)">\uD83D\uDCC8 Test Mingguan</button>'
-    + '</div>'
-    + '<button onclick="saveWAReportCfg_UI()" class="btn btn-p" style="width:100%">\uD83D\uDCBE Simpan Pengaturan</button>';
-  openSheet('ovGen');
-}
-
-function saveWAReportCfg_UI(){
-  const phone = (document.getElementById('waRptPhone')?.value||'').trim().replace(/[^0-9]/g,'');
-  const en    = document.getElementById('waRptToggle')?.classList.contains('on');
-  if(en && !phone){ toast('\u26A0\uFE0F Masukkan nomor WA tujuan'); return; }
-  saveWAReportCfg({ enabled: en, phone });
-  closeSheet('ovGen');
-  toast(en ? '\u2705 Laporan WA otomatis aktif!' : 'Laporan WA dimatikan');
-  renderMore();
-}
-
-function saveWACfg(){
-  const phone=document.getElementById('waPhone').value.trim().replace(/[^0-9]/g,'');
-  const sendOn=document.getElementById('waSendOn').value;
-  const enabled=document.getElementById('waTgl').classList.contains('on');
-  if(enabled&&!phone){toast('Masukkan nomor WhatsApp');return;}
-  LS.s('waCfg',{enabled,phone,sendOn});
-  closeSheet('ovGen');
-  renderMore();
-  toast(enabled?'&#x1F4F1; Notifikasi WA aktif! Coba catat transaksi':'Notifikasi WA dimatikan');
-}
-
-function buildWAMsg(tx){
-  var cfg=getWACfg();
-  var prefix=cfg.prefix||'UangKu Pro';
-  var isInc=tx.tipe==='pemasukan';
-  var tipeLabel=tx.subTipe==='tabungan'?'Tabungan':isInc?'Pemasukan':'Pengeluaran';
-  var tipeIco=isInc?'[+]':'[-]';
-  var now=new Date();
-  var dtStr=now.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-  var timeStr=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-  var cur=getCurrentCycleMY();
-  var net=calcS(txMonth(cur.m,cur.y));
-  var NL='\n';
-  var SEP='------------';
-  return '*'+prefix+'*'+NL
-    +SEP+NL
-    +tipeIco+' *'+tipeLabel+'*'+NL
-    +'Ket: '+(tx.desk||'-')+NL
-    +'Jumlah: *'+rps(tx.jumlah||0)+'*'+NL
-    +'Kategori: '+kn(tx.kat)+NL
-    +'Akun: '+an(tx.akun)+NL
-    +'Waktu: '+dtStr+' '+timeStr+NL
-    +SEP+NL
-    +(getStartDay()>1?'Siklus ini: ':'Bulan ini: ')+'Masuk '+rps(net.inc)+' | Keluar '+rps(net.exp)+NL
-    +'Saldo: '+rps(totalSaldoEfektif());
-}
-function sendWANotif(tx){
-  const cfg=getWACfg();
-  if(!cfg.enabled||!cfg.phone)return;
-  // Check filter
-  if(cfg.sendOn==='pengeluaran'&&tx.tipe!=='pengeluaran')return;
-  if(cfg.sendOn==='pemasukan'&&tx.tipe!=='pemasukan')return;
-  if(cfg.sendOn==='big'&&(+tx.jumlah||0)<getCurrencyCfg().bigLimit)return;
-  const msg=buildWAMsg(tx);
-  const phone='62'+cfg.phone.replace(/^0/,'');
-  const url='https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
-  // v43 FIX Bug#6: window.open diblokir browser di PWA/standalone mode.
-  // Solusi: tampilkan sheet dengan <a href> yang bisa di-tap + tombol salin sebagai fallback.
-  setTimeout(()=>{
-    const sh=document.getElementById('genSheet');
-    const escapedMsg=msg.replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    sh.innerHTML=`<div class="sheet-handle"></div>
-    <div class="sheet-title">📱 Kirim Notifikasi WhatsApp</div>
-    <div class="ukp-box-inc" style="border-radius:13px;padding:13px;margin-bottom:14px;font-size:13px;line-height:1.6">
-      Siap kirim ke <strong>${esc(cfg.phone)}</strong>
-    </div>
-    <div style="background:var(--surf2);border-radius:12px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--txt2);white-space:pre-line;max-height:110px;overflow-y:auto;line-height:1.7">${escapedMsg}</div>
-    <a href="${url}" id="_waDeepLink"
-      style="display:block;width:100%;padding:13px;background:#25D366;color:#fff;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:10px;text-align:center;text-decoration:none;box-sizing:border-box">
-      💬 Buka WhatsApp
-    </a>
-    <button onclick="_waCopyLink('${encodeURIComponent(url)}')" style="width:100%;padding:12px;background:var(--surf2);color:var(--txt);border:1.5px solid var(--bdr2);border-radius:13px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px">
-      📋 Salin Link (jika WA tidak terbuka)
-    </button>
-    <button onclick="closeSheet('ovGen')" style="width:100%;padding:11px;background:none;border:none;color:var(--txt3);font-size:12px;cursor:pointer;font-family:inherit">Tutup</button>`;
-    openSheet('ovGen');
-    // Coba auto-klik link (berhasil di Chrome & Safari; sheet tetap tampil sebagai fallback)
-    setTimeout(()=>{ const a=document.getElementById('_waDeepLink'); if(a) a.click(); }, 400);
-  },300);
-}
-
-// v43 FIX Bug#6: helper salin link WA ke clipboard
-function _waCopyLink(encodedUrl){
-  const url=decodeURIComponent(encodedUrl);
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(()=>toast('\u2713 Link WA disalin! Buka browser lalu tempel.'))
-      .catch(()=>_waCopyFallback(url));
-  } else {
-    _waCopyFallback(url);
-  }
-}
-function _waCopyFallback(url){
-  try{
-    const ta=document.createElement('textarea');
-    ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
-    document.body.appendChild(ta); ta.select(); document.execCommand('copy');
-    document.body.removeChild(ta);
-    toast('\u2713 Link WA disalin! Buka browser lalu tempel.');
-  }catch(e){ toast('Buka manual: wa.me/...'); }
 }
 
 function showPWAStatus(){
@@ -13663,14 +13458,52 @@ document.addEventListener('input',function(e){
 });
 
 // ── v17: Enhanced toast with icons ──
-let _toastTimer=null;
-function toast(msg,duration=2500){
+let _toastTimer=null,_toastGapTimer=null,_toastActive=false,_toastCurrentMsg='';
+const _toastQueue=[];
+function _displayToast(msg,duration){
+  const el=document.getElementById('toast');
+  if(!el){_toastActive=false;return;}
+  _toastActive=true;
+  _toastCurrentMsg=msg;
+  if(_toastTimer)clearTimeout(_toastTimer);
+  el.innerHTML=msg.replace(/</g,'&lt;').replace(/>/g,'&gt;'); // XSS: toast hanya teks
+  el.classList.add('show');
+  _toastTimer=setTimeout(()=>{
+    el.classList.remove('show');
+    _toastCurrentMsg='';
+    if(_toastQueue.length){
+      _toastGapTimer=setTimeout(()=>{
+        const next=_toastQueue.shift();
+        if(next)_displayToast(next.msg,next.duration);
+        else _toastActive=false;
+      },160);
+    }else{
+      _toastActive=false;
+    }
+  },duration);
+}
+function toast(msg,durationOrOpts=2500){
   const el=document.getElementById('toast');
   if(!el)return;
-  if(_toastTimer)clearTimeout(_toastTimer);
-  el.innerHTML=String(msg).replace(/</g,'&lt;').replace(/>/g,'&gt;'); // XSS: toast hanya teks
-  el.classList.add('show');
-  _toastTimer=setTimeout(()=>{el.classList.remove('show');},duration);
+  const text=String(msg||'');
+  const opts=typeof durationOrOpts==='object'&&durationOrOpts!==null
+    ? durationOrOpts
+    : {duration:Number(durationOrOpts)||2500};
+  const duration=Number(opts.duration)||2500;
+  if(opts.immediate){
+    if(_toastTimer)clearTimeout(_toastTimer);
+    if(_toastGapTimer)clearTimeout(_toastGapTimer);
+    _toastQueue.length=0;
+    _displayToast(text,duration);
+    return;
+  }
+  if(_toastActive){
+    if(_toastCurrentMsg===text||_toastQueue.some(q=>q.msg===text))return;
+    if(_toastQueue.length>=3)_toastQueue.shift();
+    _toastQueue.push({msg:text,duration});
+    return;
+  }
+  _displayToast(text,duration);
 }
 
 
@@ -13801,8 +13634,7 @@ function doQuickSave(){
   const tx={id:luid(),tgl:tglVal,jumlah,desk,kat,akun,note:'',anggotaId:null,tipe,tags:[],fotoUrl:'',fotoId:'',updatedAt:new Date().toISOString(),createdAt:Date.now()};
   S.txs.push(tx);
   LS.s('txs',S.txs);
-  if(typeof sendWANotif==='function')sendWANotif(tx);
-  else if(typeof ukpPushNotify==='function'){try{ukpPushNotify(tx);}catch(e){}} // hindari duplikat push krn push-client.js membungkus sendWANotif
+  if(typeof ukpPushNotify==='function'){try{ukpPushNotify(tx);}catch(e){}}
   closeSheet('ovGen');
   renderAll();
   haptic('medium');
@@ -15005,32 +14837,14 @@ window.openEditAset = openEditAset;
 window.updateHargaAset = updateHargaAset;
 window.doUpdateHargaAset = doUpdateHargaAset;
 window.delAset = delAset;
-window.getWACfg = getWACfg;
-window.showWASetting = showWASetting;
-window.escHtml = escHtml;
-window.toggleWA = toggleWA;
+window.getActiveNotifications = getActiveNotifications;
 window.requestNotifPermission = requestNotifPermission;
 window.sendLocalNotif = sendLocalNotif;
+window._ensureTagihanNotifScheduler = _ensureTagihanNotifScheduler;
 window.checkTagihanNotif = checkTagihanNotif;
 window.setupTagihanNotif = setupTagihanNotif;
-window.getWAReportCfg = getWAReportCfg;
-window.saveWAReportCfg = saveWAReportCfg;
+window.testBrowserNotif = testBrowserNotif;
 window.showNotifCenter = showNotifCenter;
-window.showWAReportQuickSend = showWAReportQuickSend;
-window.initWAReportScheduler = initWAReportScheduler;
-window._checkWAReportDue = _checkWAReportDue;
-window._getWeekKey = _getWeekKey;
-window._buildDailyReport = _buildDailyReport;
-window._buildWeeklyReport = _buildWeeklyReport;
-window._showWAReportPrompt = _showWAReportPrompt;
-window.kirimLaporanWAManual = kirimLaporanWAManual;
-window.showWAReportSettings = showWAReportSettings;
-window.saveWAReportCfg_UI = saveWAReportCfg_UI;
-window.saveWACfg = saveWACfg;
-window.buildWAMsg = buildWAMsg;
-window.sendWANotif = sendWANotif;
-window._waCopyLink = _waCopyLink;
-window._waCopyFallback = _waCopyFallback;
 window.showPWAStatus = showPWAStatus;
 window.showExportOptions = showExportOptions;
 window.exportExcelRange = exportExcelRange;
