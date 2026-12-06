@@ -5863,7 +5863,7 @@ async function exportPDFLaporan(){
   doc.setFillColor(63,102,220);doc.circle(pw-20,10,28,'F');
   txt('LAPORAN KEUANGAN',pw/2,13,17,'#FFFFFF',true,'center');
   txt(mn.toUpperCase(),pw/2,21,10,'#C7D2FE',false,'center');
-  txt('UangKu App',mg,25,8,'#A5B4FC',false,'left');
+  txt(S.config.appNama||'UangKu Pro',mg,25,8,'#A5B4FC',false,'left');
   txt('Dibuat: '+new Date().toLocaleDateString('id-ID'),pw-mg,25,8,'#A5B4FC',false,'right');
   y=38;
 
@@ -5944,7 +5944,7 @@ async function exportPDFLaporan(){
   for(let p=1;p<=np;p++){
     doc.setPage(p);
     hline(ph-12,'#E5E7EB',0.3);
-    txt('UangKu — Laporan Keuangan '+mn,mg,ph-7,7,'#9CA3AF');
+    txt((S.config.appNama||'UangKu Pro')+' — Laporan Keuangan '+mn,mg,ph-7,7,'#9CA3AF');
     txt('Hal '+p+'/'+np,pw-mg,ph-7,7,'#9CA3AF',false,'right');
   }
 
@@ -10259,14 +10259,14 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     const auth = verifyToken(body);
     if (!auth.ok) return err(auth.reason);
-    if (body.action === 'ping')    return ok({ message: 'UangKu v74 aktif ✅' });
+    if (body.action === 'ping')    return ok({ message: 'UangKu Pro v74 aktif ✅' });
     if (body.action === 'backup')  return handleBackup(body);
     if (body.action === 'list')    return handleList(body);
     if (body.action === 'getData') return handleGetData(body);
     return err('Unknown action');
   } catch(ex) { return err(ex.message); }
 }
-function doGet(e) { return ok({ message: 'UangKu v74 aktif (gunakan POST dengan UKP_TOKEN)' }); }
+function doGet(e) { return ok({ message: 'UangKu Pro v74 aktif (gunakan POST dengan UKP_TOKEN)' }); }
 
 // ─── BACKUP ─────────────────────────────────────────────────
 function handleBackup(body) {
@@ -10829,7 +10829,7 @@ function showImport(){
     ondrop="event.preventDefault();this.style.borderColor='var(--bdr2)';this.style.background='var(--surf2)';handleImportDrop(event)">
     <div style="font-size:32px;margin-bottom:8px">📁</div>
     <div style="font-size:13px;font-weight:700;color:var(--txt);margin-bottom:4px">Tap atau seret file ke sini</div>
-    <div style="font-size:12px;color:var(--txt3)">Format: .json (backup UangKu) · Maks 50MB</div>
+    <div style="font-size:12px;color:var(--txt3)">Format: .json (backup UangKu Pro) · Maks 50MB</div>
   </div>
   <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="_previewImportFile()">
   <div id="importPreview" style="display:none;background:var(--surf2);border:1.5px solid var(--bdr2);border-radius:13px;padding:13px 14px;margin-bottom:14px">
@@ -10886,7 +10886,7 @@ function _previewImportFile(){
       const d = JSON.parse(ev.target.result);
       const nTx=(Array.isArray(d.txs)?d.txs:[]).length, nAkun=(Array.isArray(d.akun)?d.akun:[]).length, nKat=(Array.isArray(d.kat)?d.kat:[]).length;
       const exported = d._exported ? new Date(d._exported).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
-      const appVer = d._app || 'UangKu';
+      const appVer = d._app || 'UangKu Pro';
       previewContent.innerHTML='<div style="font-size:12px;font-weight:800;color:var(--txt);margin-bottom:8px">✅ Preview Backup Valid</div>'
         +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px">'
         +'<div style="color:var(--txt2)">Versi:</div><div style="color:var(--txt);font-weight:700">'+esc(appVer)+'</div>'
@@ -10935,7 +10935,7 @@ async function doImport(){
     catch(parseErr){ throw new Error('File JSON tidak valid / rusak: ' + parseErr.message); }
 
     if(!d.txs && !d.akun){
-      throw new Error('File bukan backup UangKu yang valid (tidak ada data txs/akun)');
+      throw new Error('File bukan backup UangKu Pro yang valid (tidak ada data txs/akun)');
     }
 
     // Safety backup data saat ini sebelum ditimpa

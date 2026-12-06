@@ -92,7 +92,7 @@ export default defineConfig({
       manifest: {
         id: './',
         name: 'UangKu Pro',
-        short_name: 'UangKu',
+        short_name: 'UangKu Pro',
         description: 'Aplikasi Keuangan Keluarga - Catat, Analisa, Kelola Keuangan',
         lang: 'id',
         start_url: './',
