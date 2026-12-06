@@ -5,6 +5,11 @@ import {
   mergeDocLWW,
   shouldAllowInitialPush,
   shouldKeepDeletedTombstone,
+  dedupeRecordsById,
+  isDefaultSeedRecord,
+  shouldKeepLocalOnRemoteDelete,
+  mergeDocWithDirtyState,
+  reconcileCollectionAgainstServer,
 } from '../src/sync/syncEngine';
 import { HybridStorage } from '../src/storage/idb';
 import {
@@ -49,6 +54,85 @@ describe('syncEngine LWW & timeout safety', () => {
     expect(shouldAllowInitialPush({ initialSnapshotsComplete: false, timedOut: true })).toBe(false);
     expect(shouldAllowInitialPush({ initialSnapshotsComplete: true, timedOut: true })).toBe(false);
     expect(shouldAllowInitialPush({ initialSnapshotsComplete: true, timedOut: false })).toBe(true);
+  });
+
+  it('deduplicates records with matching string/numeric IDs keeping the newer updatedAt', () => {
+    const res = dedupeRecordsById([
+      { id: 1, nama: 'Lama', updatedAt: 1000 },
+      { id: '1', nama: 'Baru', updatedAt: 2000 },
+      { id: 2, nama: 'Dua', updatedAt: 1500 },
+    ]);
+    expect(res.changed).toBe(true);
+    expect(res.items).toHaveLength(2);
+    expect(res.items[0].nama).toBe('Baru');
+  });
+
+  it('applies remote updates when previously synced and not locally dirtied even with clock skew', () => {
+    const localSkewed = { id: 'tx1', jumlah: 10000, updatedAt: 9999999999999 };
+    const remoteUpdate = { id: 'tx1', jumlah: 25000, updatedAt: 1700000001000 };
+
+    expect(
+      mergeDocWithDirtyState({
+        localItem: localSkewed,
+        remoteItem: remoteUpdate,
+        isLocallyDirty: false,
+        wasPreviouslySynced: true,
+      }).action
+    ).toBe('apply_remote');
+
+    expect(
+      mergeDocWithDirtyState({
+        localItem: localSkewed,
+        remoteItem: remoteUpdate,
+        isLocallyDirty: true,
+        wasPreviouslySynced: true,
+      }).action
+    ).toBe('keep_local');
+  });
+
+  it('only preserves locally deleted doc against remote removal if locally dirtied after last sync', () => {
+    expect(shouldKeepLocalOnRemoteDelete({ dirtyAt: undefined, syncedAt: 5000 })).toBe(false);
+    expect(shouldKeepLocalOnRemoteDelete({ dirtyAt: 4000, syncedAt: 5000 })).toBe(false);
+    expect(shouldKeepLocalOnRemoteDelete({ dirtyAt: 6000, syncedAt: 5000 })).toBe(true);
+  });
+
+  it('reconciles offline deletions and deleted room defaults without resurrecting them', () => {
+    const akunResult = reconcileCollectionAgainstServer({
+      col: 'akun',
+      localItems: [
+        { id: 1, nama: 'Kas Tunai', updatedAt: 0 },
+        { id: 4, nama: 'OVO', updatedAt: 0 }, // deleted default on existing room
+        { id: 'custom1', nama: 'BCA Lama', updatedAt: 1000 }, // previously synced, deleted by peer
+        { id: 'offline1', nama: 'Dompet Baru', updatedAt: 3000 }, // created offline
+      ],
+      remoteIds: new Set(['1']),
+      syncedIds: { custom1: 1000 },
+      dirtyIds: { offline1: 3000 },
+      hasRemoteRoomData: true,
+    });
+
+    expect(akunResult.changed).toBe(true);
+    expect(akunResult.removedIds).toEqual(['4', 'custom1']);
+    expect(akunResult.items.map((x) => String(x.id))).toEqual(['1', 'offline1']);
+    expect(isDefaultSeedRecord('akun', { id: 4, updatedAt: 0 })).toBe(true);
+    expect(isDefaultSeedRecord('akun', { id: 4, updatedAt: 1234 })).toBe(false);
+  });
+
+  it('keeps initial default seed records when creating a brand-new empty room', () => {
+    const newRoomResult = reconcileCollectionAgainstServer({
+      col: 'akun',
+      localItems: [
+        { id: 1, nama: 'Kas Tunai', updatedAt: 0 },
+        { id: 4, nama: 'OVO', updatedAt: 0 },
+      ],
+      remoteIds: new Set(),
+      syncedIds: {},
+      dirtyIds: {},
+      hasRemoteRoomData: false,
+    });
+
+    expect(newRoomResult.changed).toBe(false);
+    expect(newRoomResult.items).toHaveLength(2);
   });
 });
 

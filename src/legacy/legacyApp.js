@@ -16,6 +16,10 @@ import {
   mergeDocLWW as _mergeDocLWW,
   shouldAllowInitialPush as _shouldAllowInitialPush,
   shouldKeepDeletedTombstone as _shouldKeepDeletedTombstone,
+  dedupeRecordsById as _dedupeRecordsById,
+  shouldKeepLocalOnRemoteDelete as _shouldKeepLocalOnRemoteDelete,
+  mergeDocWithDirtyState as _mergeDocWithDirtyState,
+  reconcileCollectionAgainstServer as _reconcileCollectionAgainstServer,
 } from '../sync/syncEngine';
 import {
   isStandaloneMode as _isStandaloneMode,
@@ -211,15 +215,33 @@ function setSyncStatus(status,txt,opts){
 //  Data: rooms/{roomId}/{txs|akun|kat|...|fotos}/{id}  · 1 dokumen per item
 //  Offline: Firestore persistence = antrean tulis. Konflik: per dokumen (server menang terakhir).
 // ════════════════════════════════════════════════════════
-let _fs=null,_auth=null,_fsReady=false,_fsUnsubs=[],_snapMap={},_fotoSync={},_fotoBusy={},_delMap={},_bhMeta={},_pushPending=false,_renderT=null,_persistTried=false;
+let _fs=null,_auth=null,_fsReady=false,_fsUnsubs=[],_snapMap={},_fotoSync={},_fotoBusy={},_delMap={},_dirtyMap={},_syncedIds={},_bhMeta={},_aksiMeta={dirty:false,updatedAt:0},_pushPending=false,_pushInFlight=null,_pushQueued=false,_listenGen=0,_renderT=null,_persistTried=false,_syncPermDenied=false,_permRecoverTried=false;
 try{_fotoSync=JSON.parse(localStorage.getItem('ukp_fotoSync')||'{}')||{};}catch(e){}
 try{_delMap=JSON.parse(localStorage.getItem('ukp_tombstones')||'{}')||{};}catch(e){}
+try{_dirtyMap=JSON.parse(localStorage.getItem('ukp_dirtyMap')||'{}')||{};}catch(e){}
 try{_bhMeta=JSON.parse(localStorage.getItem('ukp_bhMeta')||'{}')||{};}catch(e){}
+try{_aksiMeta=Object.assign({dirty:false,updatedAt:0},JSON.parse(localStorage.getItem('ukp_aksiMeta')||'{}')||{});}catch(e){}
 const FS_COLS=[..._FS_COLS_IMPORT];
 const _TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 function _saveFotoSync(){try{localStorage.setItem('ukp_fotoSync',JSON.stringify(_fotoSync));}catch(e){}}
 function _saveDelMap(){try{localStorage.setItem('ukp_tombstones',JSON.stringify(_delMap));}catch(e){}}
+function _saveDirtyMap(){try{localStorage.setItem('ukp_dirtyMap',JSON.stringify(_dirtyMap));}catch(e){}}
 function _saveBhMeta(){try{localStorage.setItem('ukp_bhMeta',JSON.stringify(_bhMeta));}catch(e){}}
+function _saveAksiMeta(){try{localStorage.setItem('ukp_aksiMeta',JSON.stringify(_aksiMeta));}catch(e){}}
+function _loadSyncedIds(rid){
+  if(!rid)return {};
+  try{return JSON.parse(localStorage.getItem('ukp_syncedIds_'+rid)||'{}')||{};}catch(e){return {};}
+}
+function _saveSyncedIds(rid){
+  if(!rid)return;
+  try{localStorage.setItem('ukp_syncedIds_'+rid,JSON.stringify(_syncedIds||{}));}catch(e){}
+}
+function _dedupeCol(k){
+  if(!Array.isArray(S[k]))return false;
+  const res=_dedupeRecordsById(S[k]);
+  if(res.changed)S[k]=res.items;
+  return res.changed;
+}
 function _cfgOk(){return !!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);}
 function _rc(){return _fs.collection('rooms').doc(ROOM_ID);}
 function _devId(){return (S.config&&S.config.deviceId)||getOrCreateDeviceId();}
@@ -227,7 +249,7 @@ function _clean(o){return JSON.parse(JSON.stringify(o,(k,v)=>v===undefined?null:
 function _cj(o){return JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);}
 function _strip(t){const {fotoUrl,foto,_u,_by,...r}=t;return r;}
 function _rand(n,al){const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>al[x%al.length]).join('');}
-function _ensureIds(k){if(!Array.isArray(S[k]))return;let ch=false;S[k].forEach(it=>{if(it&&typeof it==='object'&&(it.id===undefined||it.id===null||it.id==='')){it.id='i'+Date.now().toString(36)+_rand(5,'abcdefghijklmnopqrstuvwxyz0123456789');ch=true;}});if(ch)_origLSs(k,S[k]);}
+function _ensureIds(k){if(!Array.isArray(S[k]))return;let ch=_dedupeCol(k);S[k].forEach(it=>{if(it&&typeof it==='object'){const rawId=it.id===undefined||it.id===null?'':String(it.id);if(!rawId||rawId.length>128||/[\/\\]/.test(rawId)){it.id='i'+Date.now().toString(36)+_rand(5,'abcdefghijklmnopqrstuvwxyz0123456789');ch=true;}}});if(ch)_origLSs(k,S[k]);}
 let _lastRemoteToastAt=0,_pendingSyncCols=new Set();
 function _scheduleRender(sourceCol){
   if(sourceCol)_pendingSyncCols.add(sourceCol);
@@ -235,7 +257,7 @@ function _scheduleRender(sourceCol){
   _renderT=setTimeout(()=>{
     const cols=Array.from(_pendingSyncCols);
     _pendingSyncCols.clear();
-    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();renderAll();}catch(e){console.warn(e);}
+    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();_cycleTxCache.invalidate();renderAll();}catch(e){console.warn(e);}
     const now=Date.now();
     if(now-_lastRemoteToastAt>=5000){
       _lastRemoteToastAt=now;
@@ -293,83 +315,133 @@ function _shrink(src){return new Promise(res=>{
 async function _doPush(reason){
   if(!syncEnabled||!_fs||!ROOM_ID||_syncDestroyed)return;
   if(!_fsReady){_pushPending=true;return;}
-  const ops=[];
-  FS_COLS.forEach(k=>{
-    const m=_snapMap[k]||(_snapMap[k]={}),seen={};
-    if(k==='budgetHistory'){
-      const bh=(S.budgetHistory&&typeof S.budgetHistory==='object'&&!Array.isArray(S.budgetHistory))?S.budgetHistory:{};
-      Object.keys(bh).forEach(ym=>{
-        if(!ym||!Array.isArray(bh[ym]))return;
-        const id=String(ym);seen[id]=1;
-        const payload=_clean({id,items:bh[ym]});
-        const j=_cj(payload);
-        if(m[id]!==j){
-          const updAt=_bhMeta[id]||Date.now();
-          _bhMeta[id]=updAt;
-          ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},payload,{updatedAt:updAt,_u:_TS(),_by:_devId()})});
-        }
+  if(_pushInFlight){_pushQueued=true;return _pushInFlight;}
+  clearTimeout(_pushDebounceTimer);
+  const run=(async()=>{
+    const pushRoomId=ROOM_ID;
+    const ops=[];
+    FS_COLS.forEach(k=>{
+      const m=_snapMap[k]||(_snapMap[k]={}),seen={};
+      if(k==='budgetHistory'){
+        const bh=(S.budgetHistory&&typeof S.budgetHistory==='object'&&!Array.isArray(S.budgetHistory))?S.budgetHistory:{};
+        Object.keys(bh).forEach(ym=>{
+          if(!ym||!Array.isArray(bh[ym]))return;
+          const id=String(ym);seen[id]=1;
+          const payload=_clean({id,items:bh[ym]});
+          const j=_cj(payload);
+          if(m[id]!==j){
+            const updAt=_bhMeta[id]||Date.now();
+            _bhMeta[id]=updAt;
+            ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},payload,{updatedAt:updAt,_u:_TS(),_by:_devId()})});
+          }
+        });
+        Object.keys(m).forEach(id=>{if(!seen[id])ops.push({k,id,del:true,ref:_rc().collection(k).doc(id)});});
+        return;
+      }
+      _ensureIds(k);
+      (S[k]||[]).forEach(it=>{
+        if(!it||typeof it!=='object')return;
+        const id=String(it.id);seen[id]=1;
+        const d=_clean(_strip(it)),j=_cj(d);
+        if(m[id]!==j)ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},d,{_u:_TS(),_by:_devId()})});
       });
-      Object.keys(m).forEach(id=>{if(!seen[id])ops.push({k,id,del:true,ref:_rc().collection(k).doc(id)});});
-      return;
-    }
-    _ensureIds(k);
-    (S[k]||[]).forEach(it=>{
-      if(!it||typeof it!=='object')return;
-      const id=String(it.id);seen[id]=1;
-      const d=_clean(_strip(it)),j=_cj(d);
-      if(m[id]!==j)ops.push({k,id,j,ref:_rc().collection(k).doc(id),data:Object.assign({},d,{_u:_TS(),_by:_devId()})});
+      Object.keys(m).forEach(id=>{if(!seen[id]){
+        ops.push({k,id,del:true,ref:_rc().collection(k).doc(id)});
+        if(k==='txs'&&_fotoSync[id]){ops.push({k:'_f',id,del:true,ref:_rc().collection('fotos').doc(id)});delete _fotoSync[id];_saveFotoSync();}
+      }});
     });
-    Object.keys(m).forEach(id=>{if(!seen[id]){
-      ops.push({k,id,del:true,ref:_rc().collection(k).doc(id)});
-      if(k==='txs'&&_fotoSync[id]){ops.push({k:'_f',id,del:true,ref:_rc().collection('fotos').doc(id)});delete _fotoSync[id];_saveFotoSync();}
-    }});
-  });
-  const aj=_cj(S.aksiCepatAktif||[]);
-  if(_snapMap._aksi!==aj)ops.push({k:'_aksi',j:aj,ref:_rc().collection('settings').doc('aksiCepat'),data:{list:_clean(S.aksiCepatAktif||[]),_u:_TS(),_by:_devId()}});
+    const aj=_cj(S.aksiCepatAktif||[]);
+    const shouldPushAksi=_snapMap._aksi!==aj&&(_aksiMeta.dirty||!_snapMap._aksiHasServerDoc);
+    if(shouldPushAksi){
+      const aksiUpdAt=_aksiMeta.updatedAt||Date.now();
+      _aksiMeta.updatedAt=aksiUpdAt;
+      ops.push({k:'_aksi',j:aj,ref:_rc().collection('settings').doc('aksiCepat'),data:{list:_clean(S.aksiCepatAktif||[]),updatedAt:aksiUpdAt,_u:_TS(),_by:_devId()}});
+    }
 
-  // foto: upload yang baru/berubah (async, tidak memblokir)
-  (S.txs||[]).forEach(t=>{
-    const id=String(t.id),f=t.fotoUrl||LS.loadFoto(t.id);
-    if(!f||!f.startsWith('data:'))return;
-    const sig=f.length+':'+f.slice(-24);
-    if(_fotoSync[id]===sig||_fotoBusy[id]===sig)return;
-    _fotoBusy[id]=sig;
-    (async()=>{try{
-      const data=await _shrink(f);if(!data){toast('⚠️ Foto terlalu besar untuk disinkronkan');return;}
-      await _rc().collection('fotos').doc(id).set({data,_u:_TS(),_by:_devId()});
-      _fotoSync[id]=sig;_saveFotoSync();
-    }catch(e){console.warn('[Sync] foto gagal',id,e.message);}finally{delete _fotoBusy[id];}})();
-  });
+    // foto: upload yang baru/berubah (async, tidak memblokir)
+    (S.txs||[]).forEach(t=>{
+      const id=String(t.id),f=t.fotoUrl||LS.loadFoto(t.id);
+      if(!f||!f.startsWith('data:'))return;
+      const sig=f.length+':'+f.slice(-24);
+      if(_fotoSync[id]===sig||_fotoBusy[id]===sig)return;
+      _fotoBusy[id]=sig;
+      (async()=>{try{
+        const data=await _shrink(f);if(!data){toast('⚠️ Foto terlalu besar untuk disinkronkan');return;}
+        await _rc().collection('fotos').doc(id).set({data,_u:_TS(),_by:_devId()});
+        _fotoSync[id]=sig;_saveFotoSync();
+      }catch(e){console.warn('[Sync] foto gagal',id,e.message);}finally{delete _fotoBusy[id];}})();
+    });
 
-  if(!ops.length){return;}
-  const jobs=[];
-  for(let i=0;i<ops.length;i+=450){
-    const ch=ops.slice(i,i+450),b=_fs.batch();
-    ch.forEach(o=>o.del?b.delete(o.ref):b.set(o.ref,o.data));
-    ch.forEach(o=>{ // optimistik: tandai sudah terkirim
-      if(o.k==='_aksi')_snapMap._aksi=o.j;else if(o.k==='_f')return;
-      else if(o.del){delete _snapMap[o.k][o.id];if(_delMap[o.k]&&_delMap[o.k][o.id])delete _delMap[o.k][o.id];}
-      else _snapMap[o.k][o.id]=o.j;});
-    jobs.push(b.commit().catch(e=>{
-      ch.forEach(o=>{if(o.k==='_aksi')_snapMap._aksi=null;else if(o.k==='_f')return;else if(o.del)_snapMap[o.k][o.id]='?';else delete _snapMap[o.k][o.id];});
-      throw e;}));
-  }
-  _saveDelMap();
-  _saveBhMeta();
-  setSyncStatus('syncing');
+    if(!ops.length){return;}
+    const jobs=[];
+    for(let i=0;i<ops.length;i+=450){
+      const ch=ops.slice(i,i+450),b=_fs.batch();
+      ch.forEach(o=>o.del?b.delete(o.ref):b.set(o.ref,o.data));
+      ch.forEach(o=>{ // optimistik untuk diff berikutnya; tombstone/dirtyMap dibersihkan hanya setelah server commit!
+        if(o.k==='_aksi'){_snapMap._aksi=o.j;_snapMap._aksiHasServerDoc=true;}
+        else if(o.k==='_f')return;
+        else if(o.del){delete _snapMap[o.k][o.id];}
+        else _snapMap[o.k][o.id]=o.j;
+      });
+      jobs.push(b.commit().then(()=>{
+        if(ROOM_ID!==pushRoomId)return;
+        const committedAt=Date.now();
+        let dirtyChanged=false,delChanged=false,syncedChanged=false,aksiChanged=false;
+        ch.forEach(o=>{
+          if(o.k==='_aksi'){
+            _aksiMeta.dirty=false;aksiChanged=true;
+            return;
+          }
+          if(o.k==='_f')return;
+          if(o.del){
+            if(_delMap[o.k]&&_delMap[o.k][o.id]){delete _delMap[o.k][o.id];delChanged=true;}
+            if(_dirtyMap[o.k]&&_dirtyMap[o.k][o.id]){delete _dirtyMap[o.k][o.id];dirtyChanged=true;}
+            if(_syncedIds[o.k]&&_syncedIds[o.k][o.id]){delete _syncedIds[o.k][o.id];syncedChanged=true;}
+          }else{
+            if(_dirtyMap[o.k]&&_dirtyMap[o.k][o.id]){delete _dirtyMap[o.k][o.id];dirtyChanged=true;}
+            (_syncedIds[o.k]||(_syncedIds[o.k]={}))[o.id]=committedAt;syncedChanged=true;
+          }
+        });
+        if(delChanged)_saveDelMap();
+        if(dirtyChanged)_saveDirtyMap();
+        if(syncedChanged)_saveSyncedIds(pushRoomId);
+        if(aksiChanged)_saveAksiMeta();
+      }).catch(e=>{
+        ch.forEach(o=>{if(o.k==='_aksi')_snapMap._aksi=null;else if(o.k==='_f')return;else if(o.del)_snapMap[o.k][o.id]='?';else delete _snapMap[o.k][o.id];});
+        throw e;}));
+    }
+    _saveBhMeta();
+    setSyncStatus('syncing');
+    try{
+      const r=await Promise.race([Promise.all(jobs),new Promise(res=>setTimeout(()=>res('queued'),8000))]);
+      const now=Date.now();lastSyncAt=now;_lastLocalChange=now;
+      try{localStorage.setItem('ukp_lastSync',String(now));}catch(e){}
+      const jam=new Date(now).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      if(r==='queued'){setSyncStatus('ok','⏳ Diantre (offline) '+jam);}
+      else{setSyncStatus('ok','✓ Tersinkron '+jam);showSyncSuccessBadge('✓ Berhasil di Sync');}
+      console.log('[Sync v85] push',reason,ops.length,'op');
+    }catch(e){
+      console.error('[Sync v85] push gagal:',e.code,e.message);
+      if((e.code||'').includes('permission')){
+        _syncPermDenied=true;
+        if(typeof renderMore==='function'&&document.getElementById('pMore')?.classList.contains('active'))renderMore();
+      }
+      setSyncStatus('err',_errMsg(e));
+      if(!(e.code||'').includes('permission'))setTimeout(()=>{if(syncEnabled&&_fsReady)_doPush('retry').catch(()=>{});},10000);
+      throw e;
+    }
+  })();
+  _pushInFlight=run;
   try{
-    const r=await Promise.race([Promise.all(jobs),new Promise(res=>setTimeout(()=>res('queued'),8000))]);
-    const now=Date.now();lastSyncAt=now;_lastLocalChange=now;
-    try{localStorage.setItem('ukp_lastSync',String(now));}catch(e){}
-    const jam=new Date(now).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-    if(r==='queued'){setSyncStatus('ok','⏳ Diantre (offline) '+jam);}
-    else{setSyncStatus('ok','✓ Tersinkron '+jam);showSyncSuccessBadge('✓ Berhasil di Sync');}
-    console.log('[Sync v85] push',reason,ops.length,'op');
-  }catch(e){
-    console.error('[Sync v85] push gagal:',e.code,e.message);
-    setSyncStatus('err',_errMsg(e));
-    if(!(e.code||'').includes('permission'))setTimeout(()=>{if(syncEnabled&&_fsReady)_doPush('retry').catch(()=>{});},10000);
-    throw e;
+    return await run;
+  }finally{
+    if(_pushInFlight===run)_pushInFlight=null;
+    if(_pushQueued&&syncEnabled&&_fsReady&&!_syncDestroyed){
+      _pushQueued=false;
+      setTimeout(()=>{if(syncEnabled&&_fsReady&&!_syncDestroyed)_doPush('queued-followup').catch(()=>{});},50);
+    }else{
+      _pushQueued=false;
+    }
   }
 }
 function cloudPush(reason){return _doPush(reason);}
@@ -379,6 +451,7 @@ function _listenErr(e){
   const code=(e&&e.code)||'';
   if(code.includes('permission-denied')){
     console.warn('[Sync v85] listener permission-denied:',e.message);
+    _syncPermDenied=true;
     setSyncStatus('err',_errMsg(e));
     return;
   }
@@ -386,7 +459,31 @@ function _listenErr(e){
   setSyncStatus('err',_errMsg(e));
 }
 function _applyCol(k,snap){
-  const m=_snapMap[k]||(_snapMap[k]={});let ch=false;
+  const m=_snapMap[k]||(_snapMap[k]={});
+  const isFromCache=!!(snap.metadata&&snap.metadata.fromCache);
+  let ch=false,dirtyChanged=false,syncedChanged=false,delChanged=false;
+  if(!isFromCache&&Array.isArray(snap.docs)){
+    const fresh={};
+    snap.docs.forEach(d=>{
+      if(!d.metadata.hasPendingWrites){
+        const raw=d.data()||{};
+        if(k==='budgetHistory'){
+          const items=Array.isArray(raw.items)?_clean(raw.items):[];
+          fresh[d.id]=_cj(_clean({id:d.id,items}));
+        }else{
+          const item=_clean(_strip(raw));
+          if(item.id===undefined||item.id===null||item.id===''){
+            item.id=/^\d+$/.test(d.id)&&Number.isSafeInteger(Number(d.id))?Number(d.id):d.id;
+          }
+          fresh[d.id]=_cj(item);
+        }
+      }else if(m[d.id]){
+        fresh[d.id]=m[d.id];
+      }
+    });
+    _snapMap[k]=fresh;
+  }
+  const snapMapRef=_snapMap[k];
   if(k==='budgetHistory'){
     if(!S.budgetHistory||typeof S.budgetHistory!=='object'||Array.isArray(S.budgetHistory))S.budgetHistory={};
     let bhKeepLocal=false;
@@ -394,27 +491,45 @@ function _applyCol(k,snap){
       const d=c.doc;if(d.metadata.hasPendingWrites)return;
       const id=d.id;
       if(c.type==='removed'){
-        if(S.budgetHistory[id]!==undefined&&!_shouldKeepDeletedTombstone(_delMap.budgetHistory?.[id],0)){
-          delete S.budgetHistory[id];delete _bhMeta[id];ch=true;
+        if(S.budgetHistory[id]!==undefined&&!_shouldKeepLocalOnRemoteDelete({dirtyAt:_dirtyMap.budgetHistory?.[id],syncedAt:_syncedIds.budgetHistory?.[id]})){
+          delete S.budgetHistory[id];delete _bhMeta[id];
+          if(_syncedIds.budgetHistory&&_syncedIds.budgetHistory[id]){delete _syncedIds.budgetHistory[id];syncedChanged=true;}
+          ch=true;
         }
-        delete m[id];return;
+        delete snapMapRef[id];return;
       }
       const raw=d.data()||{};
-      const merged=_mergeDocLWW({updatedAt:_bhMeta[id]||0},{updatedAt:raw.updatedAt||0},raw._u);
+      const merged=_mergeDocWithDirtyState({
+        localItem:S.budgetHistory[id]!==undefined?{updatedAt:_bhMeta[id]||0}:null,
+        remoteItem:{updatedAt:raw.updatedAt||0},
+        remoteServerTs:raw._u,
+        isLocallyDirty:!!(_dirtyMap.budgetHistory&&_dirtyMap.budgetHistory[id]),
+        wasPreviouslySynced:!!(_syncedIds.budgetHistory&&_syncedIds.budgetHistory[id])
+      });
       if(merged.action==='keep_local'){bhKeepLocal=true;return;}
       const items=Array.isArray(raw.items)?_clean(raw.items):[];
       const payload=_clean({id,items});
-      const j=_cj(payload);m[id]=j;
-      const remoteTs=Math.max(Number(raw.updatedAt)||0,Date.now());
+      const j=_cj(payload);snapMapRef[id]=j;
+      const remoteTs=Math.max(_toEpochMs(raw.updatedAt),_toEpochMs(raw._u),1);
       _bhMeta[id]=remoteTs;
+      (_syncedIds.budgetHistory||(_syncedIds.budgetHistory={}))[id]=remoteTs;syncedChanged=true;
+      if(_dirtyMap.budgetHistory&&_dirtyMap.budgetHistory[id]){delete _dirtyMap.budgetHistory[id];dirtyChanged=true;}
       const cur=Array.isArray(S.budgetHistory[id])?_clean(S.budgetHistory[id]):null;
       if(!cur||_cj({id,items:cur})!==j){S.budgetHistory[id]=items;ch=true;}
     });
-    if(ch){_saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);if(_fsReady)_scheduleRender('budgetHistory');}
+    if(syncedChanged)_saveSyncedIds(ROOM_ID);
+    if(dirtyChanged)_saveDirtyMap();
+    if(ch){
+      lastSyncAt=Date.now();
+      try{localStorage.setItem('ukp_lastSync',String(lastSyncAt));}catch(e){}
+      _saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);
+      if(_fsReady)_scheduleRender('budgetHistory');
+    }
     if(bhKeepLocal&&_fsReady)schedulePush(k);
     return;
   }
   if(!Array.isArray(S[k]))S[k]=[];
+  if(_dedupeCol(k))ch=true;
   let keepLocalPushNeeded=false;
   snap.docChanges().forEach(c=>{
     const d=c.doc;if(d.metadata.hasPendingWrites)return;
@@ -422,18 +537,34 @@ function _applyCol(k,snap){
     const i=S[k].findIndex(x=>x&&String(x.id)===id);
     if(c.type==='removed'){
       if(i>=0){
-        const localTs=_toEpochMs(S[k][i]?.updatedAt);
-        if(lastSyncAt>0&&localTs>lastSyncAt){keepLocalPushNeeded=true;return;}
+        if(_shouldKeepLocalOnRemoteDelete({dirtyAt:_dirtyMap[k]?.[id],syncedAt:_syncedIds[k]?.[id]})){
+          keepLocalPushNeeded=true;return;
+        }
         S[k].splice(i,1);ch=true;
+        if(k==='txs')LS.delFoto(id);
       }
-      delete m[id];return;
+      if(_syncedIds[k]&&_syncedIds[k][id]){delete _syncedIds[k][id];syncedChanged=true;}
+      delete snapMapRef[id];return;
     }
     const raw=d.data()||{};
-    const item=_clean(_strip(raw)),j=_cj(item);m[id]=j;
+    const item=_clean(_strip(raw));
+    if(item.id===undefined||item.id===null||item.id===''){
+      item.id=/^\d+$/.test(id)&&Number.isSafeInteger(Number(id))?Number(id):id;
+    }
+    const j=_cj(item);snapMapRef[id]=j;
+    const syncStamp=Math.max(_toEpochMs(raw.updatedAt),_toEpochMs(raw._u),Date.now());
     if(i>=0){
       const old=S[k][i];
-      const merged=_mergeDocLWW(old,item,raw._u);
+      const merged=_mergeDocWithDirtyState({
+        localItem:old,
+        remoteItem:item,
+        remoteServerTs:raw._u,
+        isLocallyDirty:!!(_dirtyMap[k]&&_dirtyMap[k][id]),
+        wasPreviouslySynced:!!(_syncedIds[k]&&_syncedIds[k][id])
+      });
       if(merged.action==='keep_local'){keepLocalPushNeeded=true;return;}
+      (_syncedIds[k]||(_syncedIds[k]={}))[id]=syncStamp;syncedChanged=true;
+      if(_dirtyMap[k]&&_dirtyMap[k][id]){delete _dirtyMap[k][id];dirtyChanged=true;}
       if(_cj(_clean(_strip(old)))!==j){S[k][i]=(k==='txs'&&old.fotoUrl)?Object.assign({},item,{fotoUrl:old.fotoUrl}):item;ch=true;}
     }else{
       const delTs=_delMap[k]?.[id];
@@ -441,16 +572,70 @@ function _applyCol(k,snap){
         keepLocalPushNeeded=true;
         return;
       }
-      if(_delMap[k]&&_delMap[k][id]){delete _delMap[k][id];_saveDelMap();}
+      if(_delMap[k]&&_delMap[k][id]){delete _delMap[k][id];delChanged=true;}
+      (_syncedIds[k]||(_syncedIds[k]={}))[id]=syncStamp;syncedChanged=true;
+      if(_dirtyMap[k]&&_dirtyMap[k][id]){delete _dirtyMap[k][id];dirtyChanged=true;}
       S[k].push(item);ch=true;
     }
   });
+  if(delChanged)_saveDelMap();
+  if(dirtyChanged)_saveDirtyMap();
+  if(syncedChanged)_saveSyncedIds(ROOM_ID);
   if(ch){
     if(k==='txs')S.txs.forEach(t=>{if(!t.fotoUrl){const f=LS.loadFoto(t.id);if(f)t.fotoUrl=f;}});
+    lastSyncAt=Date.now();
+    try{localStorage.setItem('ukp_lastSync',String(lastSyncAt));}catch(e){}
     _origLSs(k,S[k]);
     if(_fsReady)_scheduleRender(k);
   }
   if(keepLocalPushNeeded&&_fsReady)schedulePush(k);
+}
+function _reconcileRoomAfterServerSnapshot(roomId){
+  if(!roomId||roomId!==ROOM_ID)return false;
+  const hasRemoteRoomData=FS_COLS.some(k=>Object.keys(_snapMap[k]||{}).length>0)||!!_snapMap._aksiHasServerDoc;
+  let anyChanged=false,syncedChanged=false;
+  FS_COLS.forEach(k=>{
+    const m=_snapMap[k]||{};
+    if(k==='budgetHistory'){
+      if(!S.budgetHistory||typeof S.budgetHistory!=='object'||Array.isArray(S.budgetHistory))return;
+      let bhChanged=false;
+      Object.keys(S.budgetHistory).forEach(ym=>{
+        if(m[ym]!==undefined)return;
+        const syncedAt=_syncedIds.budgetHistory&&_syncedIds.budgetHistory[ym];
+        const dirtyAt=_dirtyMap.budgetHistory&&_dirtyMap.budgetHistory[ym];
+        if(syncedAt&&!_shouldKeepLocalOnRemoteDelete({dirtyAt,syncedAt})){
+          delete S.budgetHistory[ym];delete _bhMeta[ym];
+          delete _syncedIds.budgetHistory[ym];
+          bhChanged=true;syncedChanged=true;anyChanged=true;
+        }
+      });
+      if(bhChanged){_saveBhMeta();_origLSs('budgetHistory',S.budgetHistory);}
+      return;
+    }
+    const remoteIds=new Set(Object.keys(m));
+    const rec=_reconcileCollectionAgainstServer({
+      col:k,
+      localItems:Array.isArray(S[k])?S[k]:[],
+      remoteIds,
+      syncedIds:_syncedIds[k]||{},
+      dirtyIds:_dirtyMap[k]||{},
+      hasRemoteRoomData
+    });
+    if(rec.changed){
+      S[k]=rec.items;
+      rec.removedIds.forEach(rid=>{
+        if(_syncedIds[k]&&_syncedIds[k][rid]){delete _syncedIds[k][rid];syncedChanged=true;}
+        if(k==='txs')LS.delFoto(rid);
+      });
+      _origLSs(k,S[k]);
+      anyChanged=true;
+    }
+  });
+  if(syncedChanged)_saveSyncedIds(roomId);
+  if(anyChanged){
+    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();_cycleTxCache.invalidate();}catch(e){}
+  }
+  return anyChanged;
 }
 function _applyFotos(snap){
   let ch=false;
@@ -465,14 +650,19 @@ function _applyFotos(snap){
   _saveFotoSync();if(ch&&_fsReady)_scheduleRender('fotos');
 }
 function cloudListen(){
-  _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];_fsReady=false;_listenerActive=false;
+  _listenGen++;
+  const gen=_listenGen;
+  const listenRoomId=ROOM_ID;
+  _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];_fsReady=false;_listenerActive=false;_syncPermDenied=false;
   const firsts=[];
   let fatalPermErr=null;
   const handleErr=(e,onResolveFirst)=>{
+    if(gen!==_listenGen)return;
     const code=(e&&e.code)||'';
     if(code.includes('permission-denied')){
       if(!fatalPermErr){
         fatalPermErr=e;
+        _syncPermDenied=true;
         _listenErr(e);
         _fsUnsubs.forEach(u=>{try{u();}catch(_){}});
         _fsUnsubs=[];
@@ -485,55 +675,106 @@ function cloudListen(){
   };
   const watch=(ref,fn)=>firsts.push(new Promise(res=>{let first=true;
     const done=()=>{if(first){first=false;res();}};
-    _fsUnsubs.push(ref.onSnapshot(s=>{fn(s);done();},e=>handleErr(e,done)));}));
+    _fsUnsubs.push(ref.onSnapshot({includeMetadataChanges:true},s=>{
+      if(gen!==_listenGen)return;
+      fn(s);
+      if(!s.metadata||!s.metadata.fromCache)done();
+    },e=>handleErr(e,done)));}));
   FS_COLS.forEach(k=>watch(_rc().collection(k),s=>_applyCol(k,s)));
   watch(_rc().collection('settings').doc('aksiCepat'),d=>{
-    if(!d.exists||d.metadata.hasPendingWrites)return;
-    const l=d.data().list||[],j=_cj(l);_snapMap._aksi=j;
+    if(d.metadata&&d.metadata.hasPendingWrites)return;
+    if(!d.metadata||!d.metadata.fromCache)_snapMap._aksiHasServerDoc=d.exists;
+    if(!d.exists)return;
+    const raw=d.data()||{};
+    const l=raw.list||[],j=_cj(l);_snapMap._aksi=j;
+    const remoteTs=Math.max(_toEpochMs(raw.updatedAt),_toEpochMs(raw._u),1);
+    const localTs=_aksiMeta.updatedAt||0;
+    if(_aksiMeta.dirty&&localTs>remoteTs)return;
+    _aksiMeta.dirty=false;_aksiMeta.updatedAt=remoteTs;_saveAksiMeta();
     if(j!==_cj(S.aksiCepatAktif||[])){S.aksiCepatAktif=l;_origLSs('aksiCepatAktif',l);if(_fsReady)_scheduleRender('aksiCepat');}});
   _fsUnsubs.push(_rc().collection('fotos').onSnapshot(_applyFotos,e=>handleErr(e)));
   let timedOut=false;
   let initialSnapshotsComplete=false;
   const allFirstsPromise=Promise.all(firsts).then(()=>{initialSnapshotsComplete=true;});
-  return Promise.race([
-    allFirstsPromise.then(()=>'ready'),
-    new Promise(r=>setTimeout(()=>{timedOut=true;r('timeout');},12000))
-  ]).then(async(res)=>{
-    if(fatalPermErr){
-      _fsReady=false;_listenerActive=false;syncEnabled=false;
-      setSyncStatus('err',_errMsg(fatalPermErr));
-      return;
-    }
-    if(res==='timeout'){
-      setSyncStatus('err','⚠️ Koneksi lambat — menunggu sinkronisasi cloud selesai...');
-      await allFirstsPromise;
-      timedOut=false;
-      if(fatalPermErr){
-        _fsReady=false;_listenerActive=false;syncEnabled=false;
-        setSyncStatus('err',_errMsg(fatalPermErr));
+  const handleFatalPerm=async()=>{
+    if(gen!==_listenGen)return;
+    const u=_auth&&_auth.currentUser;
+    if(u&&ROOM_ID&&!_permRecoverTried){
+      _permRecoverTried=true;
+      try{await u.getIdToken(true);}catch(_){}
+      const access=await _verifyRoomAccessDetailed(u,ROOM_ID);
+      if(gen!==_listenGen)return;
+      if(access.status==='ok'){
+        syncEnabled=true;_syncDestroyed=false;_syncPermDenied=false;
+        return cloudListen();
+      }
+      if(access.status==='denied'){
+        _stopSync();
+        _origLSs('cloudCfg',null);
+        _syncPermDenied=true;
+        setSyncStatus('err','⛔ Akses room ditolak server — buka Sinkronisasi untuk gabung ulang');
+        if(typeof renderMore==='function'&&document.getElementById('pMore')?.classList.contains('active'))renderMore();
         return;
       }
     }
+    _fsReady=false;_listenerActive=false;syncEnabled=false;_syncPermDenied=true;
+    setSyncStatus('err',_errMsg(fatalPermErr));
+    if(typeof renderMore==='function'&&document.getElementById('pMore')?.classList.contains('active'))renderMore();
+  };
+  const waitMs=(navigator.onLine===false)?1500:12000;
+  return Promise.race([
+    allFirstsPromise.then(()=>'ready'),
+    new Promise(r=>setTimeout(()=>{timedOut=true;r('timeout');},waitMs))
+  ]).then(async(res)=>{
+    if(gen!==_listenGen||_syncDestroyed||ROOM_ID!==listenRoomId)return;
+    if(fatalPermErr){
+      return handleFatalPerm();
+    }
+    if(res==='timeout'){
+      _fsReady=true;_listenerActive=true;
+      try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();_cycleTxCache.invalidate();renderAll();}catch(e){}
+      setSyncStatus('err',_isOnline?'⚠️ Koneksi lambat — menunggu sinkronisasi server...':'📡 Offline — perubahan diantre');
+      allServerCatchup();
+      return;
+    }
+    _reconcileRoomAfterServerSnapshot(listenRoomId);
+    _permRecoverTried=false;_syncPermDenied=false;
     _fsReady=true;_listenerActive=true;
-    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();renderAll();}catch(e){}
+    try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();_cycleTxCache.invalidate();renderAll();}catch(e){}
     const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
     setSyncStatus('ok','✓ Tersinkron '+jam);
     if(_shouldAllowInitialPush({initialSnapshotsComplete,timedOut})){
       return _doPush('listen-ready').catch(()=>{});
     }
   });
+  function allServerCatchup(){
+    allFirstsPromise.then(()=>{
+      if(gen!==_listenGen||_syncDestroyed||ROOM_ID!==listenRoomId||fatalPermErr)return;
+      timedOut=false;
+      _reconcileRoomAfterServerSnapshot(listenRoomId);
+      _permRecoverTried=false;_syncPermDenied=false;
+      _fsReady=true;_listenerActive=true;
+      try{if(typeof _clearSaldoCache==='function')_clearSaldoCache();_cycleTxCache.invalidate();renderAll();}catch(e){}
+      const jam=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      setSyncStatus('ok','✓ Tersinkron '+jam);
+      if(_shouldAllowInitialPush({initialSnapshotsComplete:true,timedOut:false})){
+        _doPush('server-catchup').catch(()=>{});
+      }
+    }).catch(()=>{});
+  }
 }
 
 // ── BOOT / START / STOP ───────────────────────────────
 function _startSync(roomId){
-  ROOM_ID=roomId;_syncDestroyed=false;syncEnabled=true;_snapMap={};
+  ROOM_ID=roomId;_syncDestroyed=false;syncEnabled=true;_snapMap={};_syncedIds=_loadSyncedIds(roomId);_syncPermDenied=false;_permRecoverTried=false;
   return cloudListen();
 }
 function _stopSync(){
-  _syncDestroyed=true;syncEnabled=false;_fsReady=false;_listenerActive=false;
+  _listenGen++;
+  _syncDestroyed=true;syncEnabled=false;_fsReady=false;_listenerActive=false;_syncPermDenied=false;_permRecoverTried=false;
   clearTimeout(_pushDebounceTimer);
   _fsUnsubs.forEach(u=>{try{u();}catch(e){}});_fsUnsubs=[];
-  ROOM_ID='';lastSyncAt=0;_snapMap={};
+  ROOM_ID='';lastSyncAt=0;_snapMap={};_syncedIds={};
 }
 function _getLocalUserRooms(uid){
   if(!uid)return [];
@@ -554,20 +795,35 @@ function _addLocalUserRoom(uid,roomId){
 }
 async function _verifyRoomAccessDetailed(u,rid){
   if(!u||!_fs||!rid||/[\/\\]/.test(rid))return {status:'denied'};
+  const getServerOrDefault=async(ref)=>{
+    try{return await ref.get({source:'server'});}
+    catch(e){
+      const code=(e&&e.code)||'';
+      if(code.includes('permission-denied')||code.includes('unauthenticated')){
+        try{await u.getIdToken(true);return await ref.get({source:'server'});}
+        catch(e2){throw e2;}
+      }
+      if(code.includes('unavailable')||code.includes('network')||code.includes('deadline-exceeded')||navigator.onLine===false){
+        throw e;
+      }
+      throw e;
+    }
+  };
   let lastErr=null;
   try{
-    const memSnap=await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid).get();
+    const memSnap=await getServerOrDefault(_fs.collection('rooms').doc(rid).collection('members').doc(u.uid));
     if(memSnap.exists){
       const d=memSnap.data()||{};
       return {status:'ok',id:rid,role:d.role||'member'};
     }
   }catch(e){lastErr=e;}
   try{
-    const roomSnap=await _fs.collection('rooms').doc(rid).get();
+    const roomSnap=await getServerOrDefault(_fs.collection('rooms').doc(rid));
     if(roomSnap.exists&&roomSnap.data()&&roomSnap.data().ownerUid===u.uid){
-      await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid)
-        .set({role:'owner',uid:u.uid,email:u.email||'',joinedAt:_TS()})
-        .catch(()=>{});
+      try{
+        await _fs.collection('rooms').doc(rid).collection('members').doc(u.uid)
+          .set({role:'owner',uid:u.uid,email:u.email||'',joinedAt:_TS()});
+      }catch(_){}
       return {status:'ok',id:rid,role:'owner'};
     }
   }catch(e){lastErr=e;}
@@ -639,11 +895,14 @@ async function bootCloud(){
   let u;try{u=await initFirebase();}catch(e){setSyncStatus('err','❌ '+e.message);return;}
   if(!u){setSyncStatus('err','🔑 Login diperlukan — buka ☁️ Sinkronisasi');return;}
   if(cfg.uid&&cfg.uid!==u.uid){_origLSs('cloudCfg',null);setSyncStatus('offline');return;}
+  try{await u.getIdToken(true);}catch(_){}
   const access=await _verifyRoomAccessDetailed(u,cfg.roomId);
   if(access.status==='denied'){
     _stopSync();
     _origLSs('cloudCfg',null);
+    _syncPermDenied=true;
     setSyncStatus('err','⛔ Room tidak valid / bukan anggota — pilih room di Sinkronisasi');
+    if(typeof renderMore==='function')renderMore();
     return;
   }
   if(access.status==='ok'&&access.role&&cfg.role!==access.role){
@@ -654,8 +913,37 @@ async function bootCloud(){
   _startSync(cfg.roomId);  // tidak di-await: UI tidak menunggu
 }
 async function refreshSync(){
-  if(!ROOM_ID){toast('⚠️ Sync belum aktif');return;}
-  setSyncStatus('syncing');await cloudListen();toast('✅ Sync disambungkan ulang');
+  const cfg=LS.g('cloudCfg');
+  const rid=ROOM_ID||(cfg&&cfg.roomId)||'';
+  if(!rid){toast('⚠️ Sync belum aktif');showCloudSetup();return;}
+  setSyncStatus('syncing');
+  const u=_auth&&_auth.currentUser;
+  if(!u){
+    setSyncStatus('err','🔑 Sesi berakhir — silakan login ulang');
+    toast('⚠️ Silakan login ulang');
+    showCloudSetup();
+    return;
+  }
+  try{await u.getIdToken(true);}catch(_){}
+  const access=await _verifyRoomAccessDetailed(u,rid);
+  if(access.status==='denied'){
+    _stopSync();
+    _origLSs('cloudCfg',null);
+    _syncPermDenied=true;
+    setSyncStatus('err','⛔ Akses room ditolak — gabung ulang pakai kode undangan');
+    if(typeof renderMore==='function')renderMore();
+    toast('⛔ Akses room ditolak — gabung ulang pakai kode undangan');
+    showCloudSetup();
+    return;
+  }
+  ROOM_ID=rid;_syncDestroyed=false;syncEnabled=true;_permRecoverTried=true;
+  await cloudListen();
+  if(_fsReady){
+    toast('✅ Sync disambungkan ulang');
+    if(typeof renderMore==='function')renderMore();
+  }else{
+    toast('⚠️ Gagal menyambungkan sync — cek koneksi atau gabung ulang room');
+  }
 }
 function disableCloud(){
   _confirm('Matikan sinkronisasi cloud di HP ini?\n\nData lokal & akun tetap aman.',()=>{
@@ -777,6 +1065,13 @@ function _saveRoomCfg(roomId,silent,role){
   const uid=u?u.uid:'';
   const email=u?(u.email||''):'';
   const resolvedRole=role||'owner';
+  let prevRoomId='';
+  try{prevRoomId=localStorage.getItem('ukp_lastRoomId')||'';}catch(e){}
+  if(prevRoomId&&prevRoomId!==roomId){
+    _delMap={};_dirtyMap={};_aksiMeta={dirty:false,updatedAt:0};
+    _saveDelMap();_saveDirtyMap();_saveAksiMeta();
+  }
+  try{if(roomId)localStorage.setItem('ukp_lastRoomId',roomId);}catch(e){}
   LS.s('cloudCfg',{apiKey:window.FIREBASE_CONFIG.apiKey,roomId,uid,email,role:resolvedRole,fs:2});
   if(uid){
     _addLocalUserRoom(uid,roomId);
@@ -860,7 +1155,7 @@ async function cloudJoinRoom(inputId){
           let memRole='member';
           let alreadyMember=false;
           try{
-            const memSnap=await memRef.get();
+            const memSnap=await memRef.get({source:'server'});
             if(memSnap.exists){alreadyMember=true;memRole=(memSnap.data()||{}).role||'member';}
           }catch(_){}
           if(!alreadyMember){
@@ -1246,30 +1541,82 @@ let _lastLocalChange=0;
 
 const _origLSs=LS.s.bind(LS);
 LS.s=function(k,v){
-  if(k==='budgetHistory'&&v&&typeof v==='object'&&!Array.isArray(v)){
+  const nowMs=Date.now();
+  if(k==='aksiCepatAktif'&&Array.isArray(v)){
+    const prevAksi=LS.g('aksiCepatAktif');
+    if(_cj(v)!==_cj(prevAksi||[])){
+      _aksiMeta={dirty:true,updatedAt:Math.max(nowMs,(_aksiMeta.updatedAt||0)+1)};
+      _saveAksiMeta();
+    }
+  }else if(k==='budgetHistory'&&v&&typeof v==='object'&&!Array.isArray(v)){
     const prevBh=LS.g('budgetHistory')||{};
-    const nowMs=Date.now();
-    let bhChanged=false;
+    let bhChanged=false,dirtyChanged=false,delChanged=false;
+    const dirtyBh=_dirtyMap.budgetHistory||(_dirtyMap.budgetHistory={});
+    const delBh=_delMap.budgetHistory||(_delMap.budgetHistory={});
     Object.keys(v).forEach(ym=>{
-      if(_cj(v[ym])!==_cj(prevBh[ym])){_bhMeta[ym]=nowMs;bhChanged=true;}
+      if(_cj(v[ym])!==_cj(prevBh[ym])){
+        const nextTs=Math.max(nowMs,(Number(_bhMeta[ym])||0)+1);
+        _bhMeta[ym]=nextTs;dirtyBh[ym]=nextTs;
+        bhChanged=true;dirtyChanged=true;
+      }
+      if(delBh[ym]){delete delBh[ym];delChanged=true;}
+    });
+    Object.keys(prevBh).forEach(ym=>{
+      if(v[ym]===undefined){
+        delBh[ym]=nowMs;delChanged=true;
+        if(dirtyBh[ym]){delete dirtyBh[ym];dirtyChanged=true;}
+      }
     });
     if(bhChanged)_saveBhMeta();
+    if(dirtyChanged)_saveDirtyMap();
+    if(delChanged)_saveDelMap();
   }else if(Array.isArray(v)&&FS_COLS.includes(k)&&k!=='budgetHistory'){
     const prevArr=LS.g(k);
-    if(Array.isArray(prevArr)&&prevArr.length){
-      const nextIds=new Set(v.filter(x=>x&&x.id!=null).map(x=>String(x.id)));
-      const nowMs=Date.now();
-      let delChanged=false;
-      const km=_delMap[k]||(_delMap[k]={});
+    const prevById=new Map();
+    if(Array.isArray(prevArr)){
       prevArr.forEach(old=>{
-        if(old&&old.id!=null){
-          const id=String(old.id);
-          if(!nextIds.has(id)){km[id]=nowMs;delChanged=true;}
-        }
+        if(old&&typeof old==='object'&&old.id!=null)prevById.set(String(old.id),old);
       });
-      nextIds.forEach(id=>{if(km[id]){delete km[id];delChanged=true;}});
-      if(delChanged)_saveDelMap();
     }
+    const nextIds=new Set();
+    const km=_delMap[k]||(_delMap[k]={});
+    const dirtyK=_dirtyMap[k]||(_dirtyMap[k]={});
+    let delChanged=false,dirtyChanged=false;
+    v.forEach(it=>{
+      if(!it||typeof it!=='object')return;
+      if(it.id===undefined||it.id===null||it.id===''){
+        it.id=typeof luid==='function'?luid():('i'+nowMs.toString(36)+_rand(5,'abcdefghijklmnopqrstuvwxyz0123456789'));
+      }
+      const id=String(it.id);
+      nextIds.add(id);
+      if(km[id]){delete km[id];delChanged=true;}
+      const prev=prevById.get(id);
+      if(!prev){
+        if(it.updatedAt===undefined||it.updatedAt===null||it.updatedAt===''){
+          it.updatedAt=nowMs;
+        }
+        dirtyK[id]=Math.max(nowMs,_toEpochMs(it.updatedAt));
+        dirtyChanged=true;
+      }else{
+        if(_cj(_clean(_strip(prev)))!==_cj(_clean(_strip(it)))){
+          const prevTs=_toEpochMs(prev.updatedAt);
+          const nextTs=_toEpochMs(it.updatedAt);
+          if(nextTs<=prevTs){
+            it.updatedAt=Math.max(nowMs,prevTs+1);
+          }
+          dirtyK[id]=Math.max(nowMs,_toEpochMs(it.updatedAt));
+          dirtyChanged=true;
+        }
+      }
+    });
+    prevById.forEach((_,id)=>{
+      if(!nextIds.has(id)){
+        km[id]=nowMs;delChanged=true;
+        if(dirtyK[id]){delete dirtyK[id];dirtyChanged=true;}
+      }
+    });
+    if(delChanged)_saveDelMap();
+    if(dirtyChanged)_saveDirtyMap();
   }
   _origLSs(k,v);
   if(SYNC_KEYS.includes(k)){
@@ -1501,39 +1848,40 @@ function luid(){
 
 // ── MIGRASI DATA: jalankan sekali untuk upgrade data lama ──
 function migrateData(){
-  // Migrasi: tambah kategori tabungan jika belum ada sama sekali
+  // Migrasi: tambah kategori tabungan jika belum ada sama sekali (pakai updatedAt:0 agar tidak menimpa data room)
   const hasTabKat=S.kat.some(k=>k.tipe==='tabungan');
   if(!hasTabKat){
     const defaultTabKats=[
-      {id:luid(),nama:'Dana Darurat',tipe:'tabungan',ico:'🛡️'},
-      {id:luid(),nama:'Tabungan Rumah',tipe:'tabungan',ico:'🏠'},
-      {id:luid(),nama:'Tabungan Liburan',tipe:'tabungan',ico:'✈️'},
-      {id:luid(),nama:'Tabungan Pendidikan',tipe:'tabungan',ico:'📚'},
-      {id:luid(),nama:'Tabungan Umum',tipe:'tabungan',ico:'🎯'},
-      {id:luid(),nama:'Investasi Rutin',tipe:'tabungan',ico:'📈'},
-      {id:luid(),nama:'Lainnya',tipe:'tabungan',ico:'💰'}
+      {id:luid(),nama:'Dana Darurat',tipe:'tabungan',ico:'🛡️',updatedAt:0},
+      {id:luid(),nama:'Tabungan Rumah',tipe:'tabungan',ico:'🏠',updatedAt:0},
+      {id:luid(),nama:'Tabungan Liburan',tipe:'tabungan',ico:'✈️',updatedAt:0},
+      {id:luid(),nama:'Tabungan Pendidikan',tipe:'tabungan',ico:'📚',updatedAt:0},
+      {id:luid(),nama:'Tabungan Umum',tipe:'tabungan',ico:'🎯',updatedAt:0},
+      {id:luid(),nama:'Investasi Rutin',tipe:'tabungan',ico:'📈',updatedAt:0},
+      {id:luid(),nama:'Lainnya',tipe:'tabungan',ico:'💰',updatedAt:0}
     ];
     S.kat=S.kat.concat(defaultTabKats);
-    LS.s('kat',S.kat); // v44 FIX: simpan kat default ke LS
+    _origLSs('kat',S.kat);
   }
   // Migrasi: ubah kategori id:15 'Tabungan' dari tipe pengeluaran → tabungan jika masih ada
   const oldTabKat=S.kat.find(k=>_sameId(k.id,15)&&k.tipe==='pengeluaran'&&k.nama==='Tabungan');
   if(oldTabKat){
     oldTabKat.tipe='tabungan';
-    LS.s('kat',S.kat);
+    _origLSs('kat',S.kat);
     // B6 FIX: update transaksi lama yang masih bertipe 'pengeluaran' dengan kat:15
     let txUpdated=false;
     S.txs.forEach(t=>{if(_sameId(t.kat,15)&&t.tipe==='pengeluaran'){t.tipe='tabungan';txUpdated=true;}});
-    if(txUpdated)LS.s('txs',S.txs);
+    if(txUpdated)_origLSs('txs',S.txs);
   }
-  // v58 FIX: tambah updatedAt ke transaksi lama yang belum punya (untuk LWW conflict resolution)
+  // v58 FIX: tambah updatedAt historis ke transaksi lama yang belum punya (jangan pakai Date.now agar tidak kalahkan edit baru di room)
   let needsSave=false;
-  const fallbackTs=new Date().toISOString();
   S.txs.forEach(t=>{
-    if(!t.updatedAt){ t.updatedAt=fallbackTs; needsSave=true; }
-    if(!t.createdAt){ t.createdAt=Date.now(); needsSave=true; }
+    const parsedTgl=t.tgl?_parseLocalDate(t.tgl).getTime():0;
+    const baseTs=_toEpochMs(t.createdAt)||(Number.isFinite(parsedTgl)&&parsedTgl>0?parsedTgl:1);
+    if(!t.createdAt){ t.createdAt=baseTs; needsSave=true; }
+    if(!t.updatedAt){ t.updatedAt=baseTs; needsSave=true; }
   });
-  if(needsSave) LS.s('txs',S.txs);
+  if(needsSave) _origLSs('txs',S.txs);
 }
 
 // ── BOOT ──
@@ -1553,7 +1901,9 @@ async function boot(){
     S.belanja=LS.g('belanja')||[];
     S.tagihan=LS.g('tagihan')||[];
     S.aset=LS.g('aset')||[];
+    S.aksiCepatAktif=LS.g('aksiCepatAktif')||[];
     S.budgetHistory=LS.g('budgetHistory')||{};
+    FS_COLS.forEach(k=>{if(k!=='budgetHistory'&&_dedupeCol(k))_origLSs(k,S[k]);});
     try{
       let bhChanged=false;
       for(let i=localStorage.length-1;i>=0;i--){
@@ -1565,7 +1915,7 @@ async function boot(){
           localStorage.removeItem(lk);
         }
       }
-      if(bhChanged)LS.s('budgetHistory',S.budgetHistory);
+      if(bhChanged)_origLSs('budgetHistory',S.budgetHistory);
     }catch(e){}
     S.config=LS.g('cfg')||{pin:'',password:'',dark:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'true':'false',nama:'Pengguna'}; // v86: pengguna baru mengikuti tema sistem
     S.config.deviceId=getOrCreateDeviceId();
@@ -3226,10 +3576,13 @@ function changeLogo(){
     <div class="fld"><label>Nama Aplikasi</label><input id="cfgAppNama" value="${esc(S.config.appNama||'UangKu Pro')}" style="width:100%;padding:12px 14px;border:2px solid var(--bdr);border-radius:12px;font-size:14px;background:var(--surf2);color:var(--txt);outline:none;font-family:inherit"></div>
     <div class="fld" style="margin-top:12px"><label>Logo (tap untuk pilih gambar)</label>
       <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
-        <div id="logoPreviewBox" style="width:64px;height:64px;border-radius:14px;border:2px dashed var(--bdr2);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden;cursor:pointer;flex-shrink:0" onclick="document.getElementById('logoFileInput').click()">${(_safeImgUrl(S.config.logoUrl)?`<img src="${esc(_safeImgUrl(S.config.logoUrl))}" alt="Logo aplikasi" style="width:100%;height:100%;object-fit:cover">`:(S.config.logoUrl&&S.config.logoUrl.startsWith('emoji:')?esc(S.config.logoUrl.slice(6)):'&#x1F4B0;'))}</div>
+        <div id="logoPreviewBox" style="width:64px;height:64px;border-radius:14px;border:2px dashed var(--bdr2);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden;cursor:pointer;flex-shrink:0" onclick="document.getElementById('logoFileInput').click()">${(_safeImgUrl(S.config.logoUrl)?`<img src="${esc(_safeImgUrl(S.config.logoUrl))}" alt="Logo aplikasi" style="width:100%;height:100%;object-fit:cover">`:(S.config.logoUrl&&S.config.logoUrl.startsWith('emoji:')?esc(S.config.logoUrl.slice(6)):'<svg viewBox="0 0 48 48" width="52" height="52"><use href="#ico-app"/></svg>'))}</div>
         <div>
           <input type="file" id="logoFileInput" accept="image/*" style="display:none" onchange="onLogoSel(event)">
-          <button onclick="document.getElementById('logoFileInput').click()" class="btn btn-g" style="margin-bottom:8px;padding:9px 14px;font-size:12px">&#x1F4F7; Pilih Gambar</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" onclick="document.getElementById('logoFileInput').click()" class="btn btn-g" style="padding:9px 14px;font-size:12px">&#x1F4F7; Pilih Gambar</button>
+            <button type="button" onclick="window._logoUrl='';var b=document.getElementById('logoPreviewBox');if(b)b.innerHTML='<svg viewBox=\\'0 0 48 48\\' width=\\'52\\' height=\\'52\\'><use href=\\'#ico-app\\'/></svg>';" class="btn btn-g" style="padding:9px 12px;font-size:12px">Reset Default</button>
+          </div>
           <div style="font-size:12px;color:var(--txt3)">JPG, PNG, GIF, WEBP &middot; Maks 2MB<br>Atau pilih emoji sebagai logo:</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
             ${['💰','🏦','💵','💎','🌟','🎯','🏆','🌈','🌙','☀️','🦁','🐬','🚀','🔥','✨','💫','🌺','🦋','🐯','🦊','🐉','🍀','🌻','🎪','🧩','🎸','⚡','🌊','🏔️','🎨','🛸','🔮','🌴','🦅','🎭','💡'].map(e=>`<button onclick="setLogoEmoji('${e}')" style="font-size:20px;padding:4px 6px;border:1.5px solid var(--bdr);border-radius:8px;background:var(--surf2);cursor:pointer">${e}</button>`).join('')}
@@ -3970,9 +4323,10 @@ function showManageAksi(){
   <div class="ac-manage-grid" id="acManageGrid">`;
   AC_ALL.forEach(a=>{
     const on=aktif.includes(a.id);
+    const ic=AC_ICONS[a.id];
     h+=`<div class="ac-manage-item${on?' active':''}" id="acItem_${a.id}" onclick="toggleAksi('${a.id}')">
       <div class="ac-manage-check">${on?'✓':''}</div>
-      <div class="ac-manage-ico">${a.ico}</div>
+      <div class="ac-manage-ico" style="${ic?`background:${ic.bg};color:${ic.color}`:''}">${ic?ic.svg:a.ico}</div>
       <div class="ac-manage-lbl">${a.lbl}</div>
     </div>`;
   });
@@ -4354,17 +4708,18 @@ function renderChartHomePeriod(){
 // ══════════════════════════════════════════════════════
 function getBankLogo(namaAkun){
   const n=(namaAkun||'').toLowerCase();
+  const ff=`'Plus Jakarta Sans',system-ui,sans-serif`;
   // BCA
   if(n.includes('bca')||n.includes('central asia'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#005BAA"/>
-      <text x="24" y="20" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">BANK</text>
-      <text x="24" y="33" font-size="13" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">BCA</text>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".8">BCA</text>
       <line x1="8" y1="23" x2="40" y2="23" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
     </svg>`;
   // Mandiri
   if(n.includes('mandiri'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#003D8F"/>
       <rect x="7" y="16" width="5" height="17" rx="1.5" fill="#F5A623"/>
       <rect x="14" y="12" width="5" height="21" rx="1.5" fill="#F5A623"/>
@@ -4374,122 +4729,166 @@ function getBankLogo(namaAkun){
     </svg>`;
   // BRI
   if(n.includes('bri')||n.includes('rakyat indonesia'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#00529B"/>
-      <text x="24" y="20" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">BANK</text>
-      <text x="24" y="33" font-size="13" font-weight="900" fill="#F5A623" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">BRI</text>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="13" font-weight="800" fill="#F5A623" text-anchor="middle" font-family="${ff}" letter-spacing=".8">BRI</text>
       <line x1="8" y1="23" x2="40" y2="23" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
     </svg>`;
   // BNI
   if(n.includes('bni')||n.includes('negara indonesia'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#FF6600"/>
-      <text x="24" y="20" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">BANK</text>
-      <text x="24" y="33" font-size="13" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">BNI</text>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".8">BNI</text>
+      <line x1="8" y1="23" x2="40" y2="23" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+    </svg>`;
+  // BSI (Bank Syariah Indonesia)
+  if(n.includes('bsi')||n.includes('syariah indonesia'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#00A39D"/>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="13" font-weight="800" fill="#FDE047" text-anchor="middle" font-family="${ff}" letter-spacing=".8">BSI</text>
       <line x1="8" y1="23" x2="40" y2="23" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
     </svg>`;
   // CIMB Niaga
   if(n.includes('cimb')||n.includes('niaga'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#C8102E"/>
-      <text x="24" y="21" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing=".5">CIMB</text>
-      <text x="24" y="34" font-size="9.5" font-weight="700" fill="rgba(255,255,255,.8)" text-anchor="middle" font-family="Arial,sans-serif">Niaga</text>
+      <text x="24" y="22" font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".4">CIMB</text>
+      <text x="24" y="34" font-size="9" font-weight="700" fill="rgba(255,255,255,.86)" text-anchor="middle" font-family="${ff}">Niaga</text>
     </svg>`;
   // Danamon
   if(n.includes('danamon'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#EE2E24"/>
-      <text x="24" y="29" font-size="10" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing=".5">Danamon</text>
+      <text x="24" y="28" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Danamon</text>
     </svg>`;
   // BTN
   if(n.includes('btn')||n.includes('tabungan negara'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#F37021"/>
-      <text x="24" y="20" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">BANK</text>
-      <text x="24" y="33" font-size="13" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">BTN</text>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".8">BTN</text>
       <line x1="8" y1="23" x2="40" y2="23" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
     </svg>`;
   // Permata
   if(n.includes('permata'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#01426A"/>
-      <text x="24" y="22" font-size="9.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">BANK</text>
-      <text x="24" y="34" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Permata</text>
+      <text x="24" y="22" font-size="9" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="34" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Permata</text>
+    </svg>`;
+  // OCBC
+  if(n.includes('ocbc')||n.includes('nisp'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#E60012"/>
+      <text x="24" y="29" font-size="11.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".4">OCBC</text>
+    </svg>`;
+  // Bank Mega
+  if(n.includes('mega'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#1D3C6A"/>
+      <text x="24" y="20" font-size="8.5" font-weight="800" fill="#F59E0B" text-anchor="middle" font-family="${ff}">BANK</text>
+      <text x="24" y="33" font-size="11.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">MEGA</text>
     </svg>`;
   // Panin
   if(n.includes('panin'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#003087"/>
-      <text x="24" y="29" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing=".5">Panin</text>
+      <text x="24" y="29" font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".4">Panin</text>
     </svg>`;
   // Maybank
   if(n.includes('maybank'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#FFCD00"/>
-      <text x="24" y="29" font-size="9" font-weight="900" fill="#003087" text-anchor="middle" font-family="Arial,sans-serif">Maybank</text>
+      <text x="24" y="28" font-size="8.5" font-weight="800" fill="#003087" text-anchor="middle" font-family="${ff}">Maybank</text>
+    </svg>`;
+  // Blu by BCA Digital
+  if(n.includes('blu'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#0070FF"/>
+      <text x="24" y="30" font-size="14" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">blu</text>
+    </svg>`;
+  // Neobank / BNC
+  if(n.includes('neobank')||n.includes('neo bank')||n.includes('bnc'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#FFD100"/>
+      <text x="24" y="29" font-size="12" font-weight="800" fill="#1E293B" text-anchor="middle" font-family="${ff}">NEO</text>
+    </svg>`;
+  // Allo Bank
+  if(n.includes('allo'))
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="14" fill="#6D28D9"/>
+      <text x="24" y="29" font-size="12" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Allo</text>
     </svg>`;
   // GoPay / Gopay
   if(n.includes('gopay'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#00AED6"/>
-      <text x="24" y="21" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Go</text>
-      <text x="24" y="34" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Pay</text>
+      <text x="24" y="22" font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Go</text>
+      <text x="24" y="34" font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Pay</text>
     </svg>`;
   // OVO
   if(n.includes('ovo'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#4C3494"/>
-      <text x="24" y="30" font-size="14" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">OVO</text>
+      <text x="24" y="30" font-size="14" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".8">OVO</text>
     </svg>`;
   // DANA
   if(n.includes('dana'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#108EE9"/>
-      <text x="24" y="30" font-size="13" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="1">DANA</text>
+      <text x="24" y="30" font-size="12.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}" letter-spacing=".6">DANA</text>
     </svg>`;
   // ShopeePay
   if(n.includes('shopee'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#EE4D2D"/>
-      <text x="24" y="21" font-size="8.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Shopee</text>
-      <text x="24" y="33" font-size="8.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Pay</text>
+      <text x="24" y="22" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Shopee</text>
+      <text x="24" y="33" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Pay</text>
     </svg>`;
   // LinkAja
   if(n.includes('linkaja')||n.includes('link aja'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#E3272D"/>
-      <text x="24" y="21" font-size="8.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Link</text>
-      <text x="24" y="33" font-size="8.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Aja!</text>
+      <text x="24" y="22" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Link</text>
+      <text x="24" y="33" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Aja!</text>
     </svg>`;
   // SeaBank / Seabank
   if(n.includes('seabank')||n.includes('sea bank'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#2B6CB0"/>
-      <text x="24" y="29" font-size="9.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">SeaBank</text>
+      <text x="24" y="29" font-size="9" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">SeaBank</text>
     </svg>`;
   // Jago
   if(n.includes('jago'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#00C48C"/>
-      <text x="24" y="30" font-size="13" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Jago</text>
+      <text x="24" y="30" font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Jago</text>
     </svg>`;
   // Jenius / BTPN
   if(n.includes('jenius')||n.includes('btpn'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#00A3E0"/>
-      <text x="24" y="30" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">Jenius</text>
+      <text x="24" y="29" font-size="10.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="${ff}">Jenius</text>
     </svg>`;
-  // Kas / Dompet / Tunai / Cash
+  // Kas / Dompet / Tunai / Cash (vektor tanpa emoji)
   if(n.includes('kas')||n.includes('tunai')||n.includes('cash')||n.includes('dompet'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#059669"/>
-      <text x="24" y="31" font-size="22" text-anchor="middle" font-family="Arial,sans-serif">💵</text>
+      <rect x="11" y="16" width="26" height="17" rx="3.5" stroke="#fff" stroke-width="2.4"/>
+      <path d="M11 21h26" stroke="rgba(255,255,255,.55)" stroke-width="2"/>
+      <circle cx="24" cy="27" r="2.6" fill="#fff"/>
+      <path d="M15 16v-2a6 6 0 0 1 12 0v2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
     </svg>`;
-  // Investasi / Saham
+  // Investasi / Saham (vektor tanpa emoji)
   if(n.includes('investasi')||n.includes('saham')||n.includes('reksadana'))
-    return `<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+    return `<svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect width="48" height="48" rx="14" fill="#7C3AED"/>
-      <text x="24" y="31" font-size="22" text-anchor="middle" font-family="Arial,sans-serif">📈</text>
+      <polyline points="12,31 19,24 24,28 35,17" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="28,17 35,17 35,24" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="12" y1="35" x2="36" y2="35" stroke="rgba(255,255,255,.45)" stroke-width="2" stroke-linecap="round"/>
     </svg>`;
   return null; // null = pakai emoji kategori biasa
 }
@@ -9267,7 +9666,7 @@ function showSetting(){
   const cloudStatusTxt=_cloudCfg&&_cloudCfg.roomId?('Aktif · Room: '+esc(_cloudCfg.roomId)):'Belum dikonfigurasi';
   const autoLockTxt=S.config.autoLock==='off'?'Nonaktif':S.config.autoLock?(S.config.autoLock+' menit'):'5 menit';
   // SVG helper untuk set-ico
-  const sico=(id,clr)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
+  const sico=(id,clr)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" style="color:${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
   let h=`<div class="inner"><div class="inner-hdr"><button class="inner-back" onclick="renderMore()">‹ Kembali</button><div class="inner-tit" style="display:flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><use href="#ico-settings"/></svg>Pengaturan</div></div>
 
   <div class="set-sec"><div class="set-tit">Profil</div>
@@ -9376,7 +9775,7 @@ function showSetting(){
     <div class="set-item" onclick="exportJSON();toast('✅ Backup tersimpan!')"><div class="set-ico ic-p">${sico('backup','#4338CA')}</div><div class="set-inf"><div class="set-name">Backup Sekarang</div><div class="set-sub">${(()=>{const lb=localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Simpan data ke Spreadsheet Backup';})()}</div></div><span class="set-arrow">›</span></div>
     <div class="set-item" onclick="toggleAutoBackup();showSetting()"><div class="set-ico ic-o">${sico('bell','#D97706')}</div><div class="set-inf"><div class="set-name">Backup Otomatis Harian</div><div class="set-sub">${cfg.autoBackup!==false?'Aktif · Pengingat backup harian':'Nonaktif'}</div></div><div class="sw ${cfg.autoBackup!==false?'on':''}"></div></div>
     <div class="set-item" onclick="showBackupCenter()"><div class="set-ico ic-y">${sico('backup','#B45309')}</div><div class="set-inf"><div class="set-name">Backup & Restore Data</div><div class="set-sub">Simpan & pulihkan salinan data lengkap</div></div><span class="set-arrow">›</span></div>
-    ${!_isStandaloneMode()?'<div class="set-item" onclick="triggerInstall()"><div class="set-ico ic-p">📲</div><div class="set-inf"><div class="set-name">Pasang Aplikasi (PWA)</div><div class="set-sub">Pasang di layar utama untuk akses offline penuh</div></div><span class="set-arrow">›</span></div>':''}
+    ${!_isStandaloneMode()?'<div class="set-item" onclick="triggerInstall()"><div class="set-ico ic-p">'+sico('install','#4338CA')+'</div><div class="set-inf"><div class="set-name">Pasang Aplikasi (PWA)</div><div class="set-sub">Pasang di layar utama untuk akses offline penuh</div></div><span class="set-arrow">›</span></div>':''}
   </div>
 
   <div class="set-sec"><div class="set-tit" style="color:var(--exp)">Zona Berbahaya</div>
@@ -12589,11 +12988,11 @@ function renderMore(){
   }
 
   const backupSub=(()=>{const lb=localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup');return lb?'Terakhir: '+new Date(+lb).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'⚠️ Belum pernah backup';})();
-  const cloudSub=_cc&&_cc.roomId?'✅ Aktif · '+esc(_cc.roomId||''):'Belum terhubung';
+  const cloudSub=_cc&&_cc.roomId?(_syncPermDenied?'⚠️ Akses ditolak · '+esc(_cc.roomId||''):'✅ Aktif · '+esc(_cc.roomId||'')):'Belum terhubung';
   const pushConfigured=typeof ukpPushConfigured==='function'&&ukpPushConfigured();
   const pushActive=typeof ukpPushIsActive==='function'&&ukpPushIsActive();
   const pushBadge=pushActive?mTag('✅ AKTIF','var(--inc)'):(!pushConfigured?mTag('INFO'):'');
-  const icoSvg=(id,clr,bg)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
+  const icoSvg=(id,clr,bg)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${clr}" style="color:${clr}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-${id}"/></svg>`;
 
   // Icon bg yang adaptif: di Neon Dark pakai alpha dari warna asli, tema lain pakai warna terang
   const _body=document.body;
@@ -12614,7 +13013,7 @@ function renderMore(){
 
   <!-- ── KEUANGAN ── -->
   <div style="margin:16px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('💰 Keuangan')}
+    ${mSec('Keuangan')}
     ${mRow(icoSvg('budget','#7C3AED','')       ,_mkBg('#EDE9FE','124,58,237')  ,'','Budget Bulanan',S.budget.length?`${S.budget.length} kategori aktif`:'Atur batas pengeluaran','showBudget()',budgetPct||mTag('Mulai'))}
     ${mRow(icoSvg('hutang','#DC2626','')        ,_mkBg('#FFCDD2','220,38,38')   ,'','Hutang & Piutang','Pantau & kelola jatuh tempo','showHutang()',overdueH>0?mBadge(overdueH+' !!','var(--exp)'):'')}
     ${mRow(icoSvg('tagihan','#D97706','')       ,_mkBg('#FFE8CC','217,119,6')   ,'','Tagihan Rutin','Listrik, air, internet & lainnya','showTagihan()',soon>0?mBadge(soon,'var(--gold)'):'')}
@@ -12624,30 +13023,30 @@ function renderMore(){
 
   <!-- ── PERENCANAAN ── -->
   <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('🎯 Perencanaan')}
+    ${mSec('Perencanaan')}
     ${mRow(icoSvg('goal','#0369A1','')         ,_mkBg('#E0F2FE','3,105,161')    ,'','Tabungan & Goals',S.tabungan.length?S.tabungan.length+' goal aktif':'Buat target & pantau progress',"goTab('tab')",'',true)}
   </div>
 
   <!-- ── KELUARGA ── -->
   <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('👨‍👩‍👧 Keluarga')}
+    ${mSec('Keluarga')}
     ${mRow(icoSvg('lapanggota','#1565C0','')    ,_mkBg('#CCE5FF','21,101,192')   ,'','Laporan per Anggota','Pantau pengeluaran tiap orang','showLapAnggota()','')}
     ${mRow(icoSvg('cart','#065F46','')          ,_mkBg('#D1FAE5','6,95,70')      ,'','Daftar Belanja','Buat & kelola list belanja','showBelanja()','')}
-    ${mRow('👨‍👩‍👧',_mkBg('#EFF6FF','59,130,246'),'','Kelola Anggota',S.anggota.length+' anggota keluarga','showAnggota()','',true)}
+    ${mRow(icoSvg('family','#2563EB',''),_mkBg('#EFF6FF','59,130,246'),'','Kelola Anggota',S.anggota.length+' anggota keluarga','showAnggota()','',true)}
   </div>
 
   <!-- ── PENGATURAN & DATA ── -->
   <div style="margin:12px 14px 0;background:var(--surf);border-radius:18px;border:1px solid var(--bdr);overflow:hidden;box-shadow:var(--sh)">
-    ${mSec('⚙️ Pengaturan & Data')}
+    ${mSec('Pengaturan & Data')}
     ${mRow(icoSvg('akun','#173B7A','')          ,_mkBg('#E0E7FF','55,48,163')    ,'','Akun Keuangan',S.akun.length+' akun aktif','showAkun()','')}
     ${mRow(icoSvg('kategori','#5B21B6','')      ,_mkBg('#EDE9FE','91,33,182')    ,'','Kategori',S.kat.length+' kategori tersedia','showKat()','')}
-    ${mRow('👤',_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?(esc(_auth.currentUser.email||'')+(_cc&&_cc.roomId?'':' · belum pilih room')):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
-    ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('☁️ SYNC'))}
-    ${mRow('🔔',_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',pushBadge)}
+    ${mRow(icoSvg('user','#4338CA',''),_mkBg('#E0E7FF','55,48,163'),'','Akun & Login',(_auth&&_auth.currentUser)?(esc(_auth.currentUser.email||'')+(_cc&&_cc.roomId?'':' · belum pilih room')):(_cc&&_cc.email?esc(_cc.email)+' · sesi berakhir, masuk lagi':'Belum masuk · data hanya di HP ini'),'accountRowTap()',(_auth&&_auth.currentUser)?mTag('✅ MASUK','var(--inc)'):'')}
+    ${mRow(icoSvg('cloud','#5B21B6','')         ,_mkBg('#EDE9FE','91,33,182')    ,'','Sinkronisasi Multi-HP',cloudSub,'showCloudSetup()',mTag('SYNC'))}
+    ${mRow(icoSvg('bell','#D97706',''),_mkBg('#FEF3C7','234,179,8'),'','Notifikasi Transaksi',(typeof ukpPushSub==='function'?ukpPushSub():'Belum tersedia'),'ukpPushToggle()',pushBadge)}
     ${mRow(icoSvg('backup','#065F46','')        ,_mkBg('#D1FAE5','6,95,70')      ,'','Backup & Restore',backupSub,'showBackupCenter()','')}
     ${mRow(icoSvg('export','#1565C0','')        ,_mkBg('#DBEAFE','21,101,192')   ,'','Export Data','Unduh Excel atau file backup','openExportMenu()','')}
-    ${!_isStandaloneMode()?mRow('📲',_mkBg('#DBEAFE','49,88,212'),'','Pasang Aplikasi (PWA)','Akses offline cepat dari layar utama','triggerInstall()',mTag('OFFLINE')):''}
-    ${mRow('⚙️',_mkBg('#FEF3C7','234,179,8'),'','Pengaturan Lengkap','PIN, tema, notifikasi & keamanan','showSetting()','',true)}
+    ${!_isStandaloneMode()?mRow(icoSvg('install','#2563EB',''),_mkBg('#DBEAFE','49,88,212'),'','Pasang Aplikasi (PWA)','Akses offline cepat dari layar utama','triggerInstall()',mTag('OFFLINE')):''}
+    ${mRow(icoSvg('settings','#B45309',''),_mkBg('#FEF3C7','234,179,8'),'','Pengaturan Lengkap','PIN, tema, notifikasi & keamanan','showSetting()','',true)}
   </div>
 
   <!-- ── FOOTER ── -->

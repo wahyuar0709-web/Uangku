@@ -12,6 +12,7 @@ service cloud.firestore {
     }
     function isOwner(rid) {
       return signedIn() && isValidId(rid)
+        && exists(/databases/$(db)/documents/rooms/$(rid))
         && get(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == request.auth.uid;
     }
 
@@ -22,7 +23,7 @@ service cloud.firestore {
     // Room
     match /rooms/{rid} {
       allow get: if isMember(rid)
-        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+        || (signedIn() && resource != null && resource.data.ownerUid == request.auth.uid);
       allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn() && isValidId(rid)
         && request.resource.data.ownerUid == request.auth.uid
@@ -38,7 +39,10 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == uid && (
           (
             request.resource.data.role == 'owner'
-            && getAfter(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == uid
+            && (
+              isOwner(rid)
+              || getAfter(/databases/$(db)/documents/rooms/$(rid)).data.ownerUid == uid
+            )
           )
           || (
             request.resource.data.role == 'member'

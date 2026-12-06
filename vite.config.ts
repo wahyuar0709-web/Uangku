@@ -83,6 +83,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'icon.svg',
         'icons/apple-touch-icon.png',
         'icons/icon-192.png',
         'icons/icon-512.png',
@@ -134,18 +135,21 @@ export default defineConfig({
             short_name: 'Catat Cepat',
             description: 'Catat transaksi dengan 2 tap',
             url: './?tab=quick',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: 'Catat Transaksi',
             short_name: 'Catat',
             description: 'Catat pengeluaran baru',
             url: './?tab=tx',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: 'Lihat Laporan',
             short_name: 'Laporan',
             description: 'Lihat laporan keuangan',
             url: './?tab=lap',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
           },
         ],
       },
