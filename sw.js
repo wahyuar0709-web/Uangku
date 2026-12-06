@@ -1,5 +1,5 @@
 // UangKu Pro — Service Worker. Naikkan VERSION setiap deploy agar cache ter-refresh.
-const VERSION = 'v100';
+const VERSION = 'v102';
 const CACHE = 'uangku-' + VERSION;
 const CORE = ['./', './index.html', './manifest.json', './firebase-config.js', './push-client.js', './voice-tx.js', './icons/icon-192.png', './icons/icon-512.png'];
 // API/backend: jangan pernah di-cache

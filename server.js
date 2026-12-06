@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 const BLOCKED_PATHS = new Set([
   '/server.js',
@@ -21,17 +22,20 @@ const BLOCKED_PATHS = new Set([
   '/bun.lock',
   '/firebase.json',
   '/firestore.rules',
+  '/readme.md',
+  '/walkthrough.md',
   '/.env',
   '/.env.example',
 ]);
 
 app.use((req, res, next) => {
+  const normPath = req.path.toLowerCase();
   if (
-    BLOCKED_PATHS.has(req.path) ||
-    req.path.startsWith('/.') ||
-    req.path.startsWith('/AUDIT_REPORT') ||
-    req.path === '/games' ||
-    req.path.startsWith('/games/')
+    BLOCKED_PATHS.has(normPath) ||
+    normPath.startsWith('/.') ||
+    normPath.startsWith('/audit_report') ||
+    normPath === '/games' ||
+    normPath.startsWith('/games/')
   ) {
     return res.status(404).end();
   }
@@ -39,10 +43,38 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  res.setHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'");
   next();
 });
 
 app.use('/api', express.json({ limit: '6mb' }));
+
+// Lightweight in-memory per-IP rate limiter for AI scan endpoint
+const _scanRateMap = new Map();
+const SCAN_WINDOW_MS = 60_000;
+const SCAN_MAX_REQ = 20;
+function checkScanRateLimit(req, res, next) {
+  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
+  const now = Date.now();
+  let entry = _scanRateMap.get(ip);
+  if (!entry || now - entry.start >= SCAN_WINDOW_MS) {
+    entry = { start: now, count: 0 };
+  }
+  entry.count += 1;
+  _scanRateMap.set(ip, entry);
+  if (_scanRateMap.size > 1000) {
+    for (const [k, v] of _scanRateMap) {
+      if (now - v.start >= SCAN_WINDOW_MS) _scanRateMap.delete(k);
+    }
+  }
+  if (entry.count > SCAN_MAX_REQ) {
+    return res.status(429).json({
+      ok: false,
+      error: 'Terlalu banyak permintaan scan struk. Coba lagi dalam 1 menit.',
+    });
+  }
+  next();
+}
 
 let _aiClient = null;
 let _aiClientKey = '';
@@ -70,7 +102,7 @@ const ALLOWED_IMAGE_MIMES = new Set([
   'image/gif',
 ]);
 
-app.post('/api/gemini/scan-receipt', async (req, res) => {
+app.post('/api/gemini/scan-receipt', checkScanRateLimit, async (req, res) => {
   const ai = getAiClient();
   if (!ai) {
     return res.status(503).json({

@@ -187,7 +187,7 @@
   let rec = null;
   const $ = (id) => document.getElementById(id);
   const rupiah = (n) => 'Rp ' + (+n).toLocaleString('id-ID');
-  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const ICON_MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
   const ICON_STOP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
@@ -255,7 +255,7 @@
     const want = tipe === 'masuk' ? 'pemasukan' : 'pengeluaran';
     const cur = el.value;
     el.innerHTML = S.kat.filter((k) => k.tipe === want || (!k.tipe && want === 'pengeluaran'))
-      .map((k) => '<option value="' + k.id + '">' + esc(k.nama) + '</option>').join('');
+      .map((k) => '<option value="' + esc(k.id) + '">' + esc(k.nama) + '</option>').join('');
     if (selectId != null) el.value = String(selectId); else if ([...el.options].some((o) => o.value === cur)) el.value = cur;
   }
 
@@ -282,6 +282,7 @@
     if ($('qaAutoKatHint')) $('qaAutoKatHint').style.display = 'none';
     if (r.akunId != null && $('qaAkun')) $('qaAkun').value = String(r.akunId);
     window._qaTgl = r.tgl || null;
+    if (r.tgl && $('qaTgl')) $('qaTgl').value = r.tgl;
     const akunNama = r.akunId != null ? (S.akun.find((a) => a.id == r.akunId) || {}).nama : null;
     const masuk = r.tipe === 'masuk';
     const bits = [katNama, akunNama, r.tgl ? 'tgl ' + r.tgl : null].filter(Boolean).map(esc).join(' · ');
