@@ -135,25 +135,45 @@ export function initPwaLifecycle(): void {
   w.getPwaInstallStatus = getPwaInstallStatus;
 
   if (!isAndroidWebView() && 'serviceWorker' in navigator) {
-    const updateSW = registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        const busy = ['ovTx', 'ovGen'].some((id) =>
-          document.getElementById(id)?.classList.contains('open')
-        );
-        if (busy) {
-          w._swPendingReload = true;
-          const toast = w.toast as ((m: string) => void) | undefined;
-          toast?.('🔄 Pembaruan siap — akan diterapkan setelah form ditutup');
-          return;
-        }
-        updateSW(true);
-      },
-      onOfflineReady() {
-        console.log('[PWA] Offline cache siap digunakan');
-      },
-    });
-    w._swUpdate = updateSW;
+    const isDev = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
+    if (isDev) {
+      const hadController = !!navigator.serviceWorker.controller;
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then(async (regs) => {
+          if (!regs.length) return;
+          await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+          if ('caches' in window) {
+            const keys = await caches.keys().catch(() => []);
+            await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+          }
+          if (hadController && sessionStorage.getItem('ukp_dev_sw_cleaned') !== '1') {
+            sessionStorage.setItem('ukp_dev_sw_cleaned', '1');
+            window.location.reload();
+          }
+        })
+        .catch(() => {});
+    } else {
+      const updateSW = registerSW({
+        immediate: true,
+        onNeedRefresh() {
+          const busy = ['ovTx', 'ovGen'].some((id) =>
+            document.getElementById(id)?.classList.contains('open')
+          );
+          if (busy) {
+            w._swPendingReload = true;
+            const toast = w.toast as ((m: string) => void) | undefined;
+            toast?.('🔄 Pembaruan siap — akan diterapkan setelah form ditutup');
+            return;
+          }
+          updateSW(true);
+        },
+        onOfflineReady() {
+          console.log('[PWA] Offline cache siap digunakan');
+        },
+      });
+      w._swUpdate = updateSW;
+    }
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {

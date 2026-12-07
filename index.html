@@ -85,8 +85,49 @@ function _isAnyPrimaryScreenVisible(){
     (hb && hb.innerHTML.trim().length>0)
   );
 }
+function _clearSwCachesAndReload(){
+  try{
+    var tasks=[];
+    if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+      tasks.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+        return Promise.all(regs.map(function(r){ return r.unregister().catch(function(){}); }));
+      }).catch(function(){}));
+    }
+    if(window.caches && caches.keys){
+      tasks.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k).catch(function(){}); }));
+      }).catch(function(){}));
+    }
+    Promise.all(tasks).finally(function(){ location.reload(); });
+  }catch(e){
+    location.reload();
+  }
+}
+function _showAssetLoadError(msg){
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.controller && sessionStorage.getItem('ukp_asset_recover')!=='1'){
+      sessionStorage.setItem('ukp_asset_recover','1');
+      _clearSwCachesAndReload();
+      return;
+    }
+  }catch(e){}
+  try{
+    var s=document.getElementById('errorScreen');
+    var d=document.getElementById('errorDetail');
+    var l=document.getElementById('loading');
+    if(l)l.style.display='none';
+    if(d && !d.textContent.trim()){
+      d.innerHTML='<b>'+msg+'</b><br>Pastikan koneksi internet lancar lalu tekan <b>Coba Lagi</b>.';
+    }
+    if(s)s.style.display='flex';
+  }catch(e){}
+}
 function _forceHideLoading(isEmergency){
   try{
+    if(!window.__appModuleLoaded){
+      _showAssetLoadError('Script atau tampilan aplikasi gagal dimuat (kemungkinan cache lama).');
+      return;
+    }
     var el = document.getElementById('loading');
     var pending = !!(window.__loginGatePending || window.__cloudBootPending);
     if(!isEmergency && pending && !_isAnyPrimaryScreenVisible()){
@@ -119,6 +160,11 @@ window.__emergencyTimeout = setTimeout(function(){
 }, 5000);
 window.addEventListener('load', function(){
   setTimeout(function(){
+    if(!window.__appModuleLoaded){
+      clearTimeout(window.__emergencyTimeout);
+      _showAssetLoadError('Script atau tampilan aplikasi gagal dimuat (kemungkinan cache lama).');
+      return;
+    }
     if(!window.__loginGatePending && !window.__cloudBootPending){
       clearTimeout(window.__emergencyTimeout);
       _forceHideLoading(false);
@@ -372,7 +418,7 @@ window.addEventListener('load', function(){
   <div style="font-size:18px;font-weight:bold;color:#E8445A;margin-bottom:8px">Aplikasi Gagal Memuat</div>
   <div style="font-size:13px;color:#666;margin-bottom:20px">Detail error (screenshot ini dan kirim ke developer):</div>
   <div id="errorDetail" style="background:#FFF5F5;border:1px solid #FCA5A5;border-radius:12px;padding:14px;font-size:12px;color:#7F1D1D;text-align:left;word-break:break-all;max-height:200px;overflow-y:auto;margin-bottom:20px"></div>
-  <button onclick="location.reload()" style="background:#3158D4;color:#fff;border:none;border-radius:12px;padding:14px 32px;font-size:15px;font-weight:700;cursor:pointer;width:100%">🔄 Coba Lagi</button>
+  <button type="button" onclick="_clearSwCachesAndReload()" style="background:#3158D4;color:#fff;border:none;border-radius:12px;padding:14px 32px;font-size:15px;font-weight:700;cursor:pointer;width:100%">🔄 Coba Lagi</button>
   <!-- S7-01 FIX: Konfirmasi inline tanpa window.prompt/alert agar aman di iframe/PWA -->
   <button type="button" onclick="var r=document.getElementById('errResetConfirm');if(r)r.style.display='block';" style="background:#E8445A;color:#fff;border:none;border-radius:12px;padding:12px 24px;font-size:13px;font-weight:700;cursor:pointer;margin-top:10px;width:100%">🗑️ Reset Data & Coba Lagi</button>
   <div id="errResetConfirm" style="display:none;margin-top:12px;padding:12px;border-radius:12px;background:#FFF5F5;border:1px solid #FCA5A5;text-align:left">
@@ -424,7 +470,7 @@ window.onunhandledrejection=function(e){
 };
 </script>
 <!-- Loading -->
-<div class="loading" id="loading">
+<div class="loading" id="loading" style="position:fixed;inset:0;z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#3158D4 0%,#173B7A 100%);color:#fff;font-family:'Plus Jakarta Sans',sans-serif">
   <div style="position:absolute;top:-80px;right:-80px;width:280px;height:280px;background:rgba(255,255,255,.06);border-radius:50%"></div>
   <div style="position:absolute;bottom:-60px;left:-60px;width:220px;height:220px;background:rgba(255,120,80,.12);border-radius:50%"></div>
   <div class="loading-ico"><svg viewBox="0 0 48 48" width="64" height="64" style="border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3)"><use href="#ico-app"/></svg></div>

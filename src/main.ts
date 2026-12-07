@@ -13,8 +13,11 @@ initVoiceBridge();
 initPushClient();
 
 const w = window as unknown as {
+  __appModuleLoaded?: boolean;
   boot?: () => Promise<void> | void;
 };
+
+w.__appModuleLoaded = true;
 
 if (typeof w.boot === 'function') {
   void w.boot();

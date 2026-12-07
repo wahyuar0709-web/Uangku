@@ -71,8 +71,11 @@ function disableDisabledHmrClientPlugin() {
   };
 }
 
+const useRelativeBase =
+  process.env.GITHUB_ACTIONS === 'true' || process.env.VITE_RELATIVE_BASE === 'true';
+
 export default defineConfig({
-  base: './',
+  base: useRelativeBase ? './' : '/',
   server: {
     hmr: false,
     ws: false,
@@ -83,6 +86,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'push-sw.js',
         'icon.svg',
         'icons/apple-touch-icon.png',
         'icons/icon-192.png',
@@ -154,11 +158,28 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globIgnores: ['**/firebase-config.js', '**/assets/aistudio/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\/api\//, /firebase-config\.js$/],
+        navigateFallback: useRelativeBase ? 'index.html' : '/index.html',
+        navigateFallbackDenylist: [/\/api\//, /firebase-config\.js$/, /\/assets\//, /\.[a-z0-9]{1,8}$/i],
         runtimeCaching: [
+          {
+            urlPattern: /\/firebase-config\.js$/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'firebase-config-cache',
+              networkTimeoutSeconds: 3,
+              expiration: {
+                maxEntries: 2,
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -190,8 +211,7 @@ export default defineConfig({
         ],
       },
       devOptions: {
-        enabled: true,
-        type: 'module',
+        enabled: false,
       },
     }),
   ],

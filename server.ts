@@ -624,14 +624,31 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(__dirname, 'dist');
-    app.use(express.static(distDir, { dotfiles: 'deny' }));
-    app.get('*', async (_req: Request, res: Response) => {
+    app.use(
+      express.static(distDir, {
+        dotfiles: 'deny',
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (base === 'index.html' || base === 'sw.js' || base === 'push-sw.js' || base === 'manifest.webmanifest') {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+    app.get('*', async (req: Request, res: Response) => {
+      if (req.path.startsWith('/assets/') || /\.[a-z0-9]{1,8}$/i.test(req.path)) {
+        res.status(404).end();
+        return;
+      }
       const distIndex = path.join(distDir, 'index.html');
       try {
         await fs.access(distIndex);
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(distIndex);
       } catch {
-        res.sendFile(path.join(__dirname, 'index.html'));
+        res.status(503).type('text/plain; charset=utf-8').send('Aplikasi belum dibuild (dist/index.html tidak ditemukan).');
       }
     });
   }

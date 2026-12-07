@@ -109,6 +109,12 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     w.goTab?.('home');
     expect(errors).toEqual([]);
 
+    expect(w.__appModuleLoaded).toBe(true);
+    expect(rawHtml).toContain('window.__appModuleLoaded');
+    const viteCfg = fs.readFileSync(path.resolve(process.cwd(), 'vite.config.ts'), 'utf8');
+    expect(viteCfg).toContain("importScripts: ['push-sw.js']");
+    expect(viteCfg).toContain("'**/firebase-config.js'");
+
     const errScreen = document.getElementById('errorScreen');
     expect(errScreen?.style.display).not.toBe('flex');
 
