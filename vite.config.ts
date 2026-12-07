@@ -9,13 +9,22 @@ function copyFirebaseConfigPlugin() {
     apply: 'build' as const,
     generateBundle(this: { emitFile: (asset: { type: 'asset'; fileName: string; source: string }) => void }) {
       const cfgPath = path.resolve(process.cwd(), 'firebase-config.js');
-      if (fs.existsSync(cfgPath)) {
-        this.emitFile({
-          type: 'asset',
-          fileName: 'firebase-config.js',
-          source: fs.readFileSync(cfgPath, 'utf8'),
-        });
+      if (!fs.existsSync(cfgPath)) return;
+      let source = fs.readFileSync(cfgPath, 'utf8');
+      const vapidKey = (process.env.PUSH_VAPID_KEY || '').trim();
+      const apiUrl = (process.env.PUSH_API_URL || '').trim();
+      if (vapidKey || apiUrl) {
+        const pushCfg = {
+          vapidKey,
+          apiUrl,
+        };
+        source = `${source.trimEnd()}\nwindow.PUSH_CONFIG = ${JSON.stringify(pushCfg, null, 2)};\n`;
       }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'firebase-config.js',
+        source,
+      });
     },
   };
 }

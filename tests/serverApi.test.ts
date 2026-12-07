@@ -266,6 +266,27 @@ describe('Express server security & API routes', () => {
       await new Promise<void>((resolve) => mockServer.close(() => resolve()));
     }
   });
+
+  it('allows CORS for GitHub Pages origins and blocks untrusted origins on /api/push/*', async () => {
+    const preflightGh = await fetch(`${baseUrl}/api/push/notify`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://keluargaku.github.io' },
+    });
+    expect(preflightGh.status).toBe(204);
+    expect(preflightGh.headers.get('access-control-allow-origin')).toBe('https://keluargaku.github.io');
+    expect(preflightGh.headers.get('vary')).toContain('Origin');
+
+    const statusGh = await fetch(`${baseUrl}/api/push/status`, {
+      headers: { Origin: 'https://keluargaku.github.io' },
+    });
+    expect(statusGh.status).toBe(200);
+    expect(statusGh.headers.get('access-control-allow-origin')).toBe('https://keluargaku.github.io');
+
+    const statusEvil = await fetch(`${baseUrl}/api/push/status`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    expect(statusEvil.headers.get('access-control-allow-origin')).toBeNull();
+  });
 });
 
 

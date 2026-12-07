@@ -30,6 +30,9 @@ jobs:
             npm install
           fi
       - name: Build
+        env:
+          PUSH_VAPID_KEY: ${{ secrets.PUSH_VAPID_KEY || vars.PUSH_VAPID_KEY || 'BE5Fasx6FRF_8-XVN6T7LthRPIt9jb6TGf6LhA7FAOVVMSi4es5W06z1VkZ_p7kNQyTd56mm3aUQCRlsj3tVXXI' }}
+          PUSH_API_URL: ${{ secrets.PUSH_API_URL || vars.PUSH_API_URL || 'https://ais-pre-p7h3znommnqukmd7vrdcvg-913904143815.asia-northeast1.run.app/api/push/notify' }}
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

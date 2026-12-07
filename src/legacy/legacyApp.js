@@ -576,6 +576,26 @@ function _applyCol(k,snap){
       (_syncedIds[k]||(_syncedIds[k]={}))[id]=syncStamp;syncedChanged=true;
       if(_dirtyMap[k]&&_dirtyMap[k][id]){delete _dirtyMap[k][id];dirtyChanged=true;}
       S[k].push(item);ch=true;
+      if(_fsReady&&k==='txs'&&raw._by&&raw._by!==_devId()&&typeof window._onPartnerTxSynced==='function'){
+        const txEpoch=Math.max(_toEpochMs(raw.createdAt),_toEpochMs(raw._u));
+        if(!txEpoch||(Date.now()-txEpoch)<5*60*1000){
+          const actor=(item.anggotaId&&S.anggota.find(a=>_sameId(a.id,item.anggotaId))?.nama)||'Pasangan';
+          const jenis=item.tipe==='pemasukan'?'masuk':'keluar';
+          const jumlahNum=Math.max(0,Math.round(Number(item.jumlah)||0));
+          const formattedRp='Rp '+new Intl.NumberFormat('id-ID').format(jumlahNum);
+          const deskTxt=String(item.desk||'').replace(/[\r\n]+/g,' ').trim().slice(0,80);
+          window._onPartnerTxSynced({
+            notification:{
+              title:`${actor} mencatat ${jenis==='masuk'?'pemasukan':'pengeluaran'}`,
+              body:deskTxt?`${deskTxt} · ${formattedRp}`:formattedRp,
+            },
+            data:{
+              senderDevice:String(raw._by),
+              source:'firestore_rt',
+            },
+          });
+        }
+      }
     }
   });
   if(delChanged)_saveDelMap();
@@ -13052,14 +13072,16 @@ function renderMore(){
   const pushConfigured=typeof ukpPushConfigured==='function'&&ukpPushConfigured();
   const pushActive=typeof ukpPushIsActive==='function'&&ukpPushIsActive();
   const notifPerm='Notification' in window?Notification.permission:'unsupported';
-  const pushSub=pushActive
-    ?'Aktif di perangkat ini · ketuk untuk atur'
-    :(!pushConfigured
-      ?'Server push belum aktif · notif lokal tetap berjalan'
-      :(notifPerm==='denied'?'Izin notifikasi diblokir di browser':'Dapat notif saat pasangan catat transaksi'));
+  const pushSub=typeof ukpPushSub==='function'
+    ?ukpPushSub()
+    :(pushActive
+      ?'Aktif di perangkat ini · ketuk untuk atur'
+      :(!pushConfigured
+        ?'Ketuk untuk aktifkan notif real-time (GitHub/web)'
+        :(notifPerm==='denied'?'Izin notifikasi diblokir di browser':'Dapat notif saat pasangan catat transaksi')));
   const pushRight=pushActive
     ?mStatus('Aktif','ok')
-    :(notifPerm==='denied'&&pushConfigured?mAlert('Diblokir'):(!pushConfigured?mStatus('Lokal','info'):''));
+    :(notifPerm==='denied'?mAlert('Diblokir'):(!pushConfigured?mStatus('Real-time','info'):''));
 
   const backupSub=(()=>{
     const lb=localStorage.getItem('ukp_lastAutoBackup')||localStorage.getItem('ukp_lastManualBackup');

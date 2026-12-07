@@ -1,6 +1,6 @@
 interface PushMessagePayload {
   notification?: { title?: string; body?: string };
-  data?: { title?: string; body?: string; senderDevice?: string };
+  data?: { title?: string; body?: string; senderDevice?: string; source?: string };
 }
 
 interface PushGlobal {
@@ -29,9 +29,11 @@ interface PushGlobal {
   ukpPushDisable?: () => Promise<void>;
   ukpPushToggle?: () => Promise<void>;
   ukpPushNotify?: (tx: { tipe?: string; jumlah?: number; desk?: string }) => Promise<void>;
+  _onPartnerTxSynced?: (payload: PushMessagePayload) => void;
 }
 
 const TOK = 'ukp_pushTok';
+const RT_KEY = 'ukp_rt_notif';
 
 export function initPushClient(): void {
   const w = window as unknown as PushGlobal;
@@ -53,7 +55,33 @@ export function initPushClient(): void {
     return !!(CFG().vapidKey && CFG().apiUrl);
   }
 
-  function isActive(): boolean {
+  function getStatusUrl(): string {
+    const raw = (CFG().apiUrl || '').trim();
+    if (!raw) return './api/push/status';
+    try {
+      const target = new URL(raw, window.location.href);
+      if (target.pathname.endsWith('/notify')) {
+        target.pathname = target.pathname.slice(0, -'/notify'.length) + '/status';
+      } else if (!target.pathname.endsWith('/status')) {
+        target.pathname = target.pathname.replace(/\/+$/, '') + '/status';
+      }
+      target.search = '';
+      target.hash = '';
+      return target.toString();
+    } catch {
+      return './api/push/status';
+    }
+  }
+
+  function isCrossOriginUrl(targetUrl: string): boolean {
+    try {
+      return new URL(targetUrl, window.location.href).origin !== window.location.origin;
+    } catch {
+      return false;
+    }
+  }
+
+  function isFcmActive(): boolean {
     if (!configured()) return false;
     const permGranted = 'Notification' in window && Notification.permission === 'granted';
     if (!permGranted) {
@@ -69,24 +97,63 @@ export function initPushClient(): void {
     return !!localStorage.getItem(TOK);
   }
 
+  function isRealtimeActive(): boolean {
+    if (localStorage.getItem(RT_KEY) !== '1') return false;
+    if ('Notification' in window && Notification.permission === 'denied') {
+      try {
+        localStorage.removeItem(RT_KEY);
+      } catch {
+        // ignore
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function isActive(): boolean {
+    return isFcmActive() || isRealtimeActive();
+  }
+
   let swListenerAttached = false;
   let lastNotifSignature = '';
   let lastNotifAt = 0;
+
+  async function showBrowserNotification(title: string, body: string): Promise<void> {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, {
+            body,
+            icon: './icons/icon-192.png',
+            badge: './icons/icon-192.png',
+            tag: 'ukp-rt-' + Date.now(),
+            data: { url: './?tab=tx' },
+          });
+          return;
+        }
+      }
+    } catch {
+      // fall back to window.Notification
+    }
+    w.sendLocalNotif?.(title, body);
+  }
 
   function handleIncomingPayload(payload: PushMessagePayload): void {
     const sender = payload?.data?.senderDevice;
     if (sender && w._devId && sender === w._devId()) return;
     const title = payload?.notification?.title || payload?.data?.title || 'Transaksi Keluarga Baru';
     const body = payload?.notification?.body || payload?.data?.body || '';
-    const sig = `${title}|${body}|${sender || ''}`;
+    const sig = sender && body ? `${sender}|${body}` : `${title}|${body}|${sender || ''}`;
     const now = Date.now();
-    if (sig === lastNotifSignature && now - lastNotifAt < 4000) return;
+    if (sig === lastNotifSignature && now - lastNotifAt < 8000) return;
     lastNotifSignature = sig;
     lastNotifAt = now;
     if (body) w.toast?.(`🔔 ${title}: ${body}`, 3500);
     else w.toast?.(`🔔 ${title}`, 3500);
-    if (typeof w.sendLocalNotif === 'function' && document.hidden) {
-      w.sendLocalNotif(title, body);
+    if (document.hidden) {
+      void showBrowserNotification(title, body);
     }
   }
 
@@ -121,10 +188,12 @@ export function initPushClient(): void {
     httpStatus?: number;
     errorMsg?: string;
   }> {
+    const statusUrl = getStatusUrl();
+    const crossOrigin = isCrossOriginUrl(statusUrl);
     try {
-      const res = await fetch('./api/push/status', {
+      const res = await fetch(statusUrl, {
         cache: 'no-store',
-        credentials: 'same-origin',
+        credentials: crossOrigin ? 'omit' : 'same-origin',
       });
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.includes('application/json')) {
@@ -145,10 +214,18 @@ export function initPushClient(): void {
       };
       const prevConfigured = configured();
       if (data.vapidKey && data.apiUrl) {
+        let resolvedApiUrl = data.apiUrl;
+        if (crossOrigin) {
+          try {
+            resolvedApiUrl = new URL(data.apiUrl, statusUrl).toString();
+          } catch {
+            resolvedApiUrl = CFG().apiUrl || data.apiUrl;
+          }
+        }
         w.PUSH_CONFIG = {
           ...(w.PUSH_CONFIG || {}),
           vapidKey: data.vapidKey,
-          apiUrl: data.apiUrl,
+          apiUrl: resolvedApiUrl,
         };
       }
       if (!prevConfigured && configured() && typeof w.renderAll === 'function') {
@@ -222,55 +299,105 @@ export function initPushClient(): void {
     }
   }
 
+  async function enableRealtimeFallback(reasonHint?: string): Promise<boolean> {
+    if (!w.ROOM_ID || !w._auth || !w._auth.currentUser) {
+      w.toast?.('⚠️ Masuk dan gabung room keluarga dulu');
+      return false;
+    }
+    if ('Notification' in window) {
+      if (Notification.permission === 'denied') {
+        w.toast?.('🔕 Izin notifikasi diblokir browser — aktifkan di pengaturan situs');
+        return false;
+      }
+      if (Notification.permission !== 'granted') {
+        const p = await Notification.requestPermission();
+        if (p !== 'granted') {
+          w.toast?.('🔕 Izin notifikasi ditolak browser');
+          return false;
+        }
+      }
+    }
+    try {
+      localStorage.setItem(RT_KEY, '1');
+    } catch {
+      // ignore
+    }
+    w.toast?.(
+      reasonHint ||
+        '🔔 Notif real-time aktif saat app terbuka. Untuk push saat app ditutup total, hubungkan PUSH_API_URL & PUSH_VAPID_KEY di GitHub.',
+      5500
+    );
+    return true;
+  }
+
   w.ukpPushConfigured = configured;
   w.ukpPushIsActive = isActive;
 
+  w._onPartnerTxSynced = function (payload: PushMessagePayload) {
+    if (!isActive()) return;
+    handleIncomingPayload(payload);
+  };
+
   w.ukpPushSub = function () {
-    if (!configured()) return 'Server push belum diaktifkan · Sync & notif lokal tetap aktif';
     if ('Notification' in window && Notification.permission === 'denied') {
       return 'Izin notifikasi diblokir browser — aktifkan di pengaturan situs';
     }
-    if (isActive()) return 'Aktif di HP ini · ketuk untuk mematikan';
+    if (isFcmActive()) return 'Aktif penuh (FCM) · ketuk untuk mematikan';
+    if (isRealtimeActive()) return 'Aktif real-time (saat app terbuka) · ketuk untuk mematikan';
+    if (!configured()) return 'Ketuk untuk aktifkan notif real-time (GitHub/web)';
     return 'Dapat notif saat HP pasangan mencatat transaksi';
   };
 
   w.ukpPushEnable = async function () {
     const status = await refreshPushConfigFromServer();
-    if (!configured()) {
-      const host = window.location.hostname || 'server ini';
-      if (status.reachable && status.vapidConfigured && !status.serverReady) {
-        w.toast?.('ℹ️ PUSH_VAPID_KEY aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di Secrets server.', 4500);
-      } else if (status.reachable && !status.vapidConfigured && status.serverReady) {
-        w.toast?.('ℹ️ Service Account aktif, tinggal isi PUSH_VAPID_KEY di Secrets server.', 4500);
-      } else if (status.reachable) {
-        w.toast?.(`ℹ️ Server (${host}) belum menerima PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON. Pastikan sudah disimpan di Secrets lalu Share/Publish ulang app.`, 5000);
-      } else if (status.httpStatus === 404 || (status.errorMsg && status.errorMsg.includes('text/html'))) {
-        w.toast?.(`ℹ️ Alamat ${host} hanya hosting statis (tanpa backend Node.js). Buka lewat URL aplikasi server untuk push antar-HP.`, 5000);
-      } else {
-        w.toast?.(`ℹ️ Server push belum terjangkau (${status.errorMsg || 'cek koneksi atau refresh halaman'}).`, 4500);
+
+    if (configured() && status.reachable && status.serverReady) {
+      if (!supported()) {
+        return enableRealtimeFallback(
+          '🔔 Notif real-time diaktifkan (browser belum mendukung FCM latar belakang).'
+        );
       }
-      return false;
+      if (!w.ROOM_ID || !w._auth || !w._auth.currentUser) {
+        w.toast?.('⚠️ Masuk dan gabung room keluarga dulu');
+        return false;
+      }
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') {
+        w.toast?.('🔕 Izin notifikasi ditolak browser');
+        return false;
+      }
+      const ok = await register();
+      if (ok) {
+        try {
+          localStorage.removeItem(RT_KEY);
+        } catch {
+          // ignore
+        }
+        w.toast?.('🔔 Notifikasi push aktif untuk transaksi dari HP pasangan');
+        return true;
+      }
+      return enableRealtimeFallback(
+        '🔔 Notif real-time aktif saat app terbuka (registrasi FCM sedang bermasalah).'
+      );
     }
-    if (status.reachable && !status.serverReady) {
-      w.toast?.('ℹ️ Endpoint push aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di Secrets server.', 4500);
-      return false;
+
+    if (status.reachable && status.vapidConfigured && !status.serverReady) {
+      return enableRealtimeFallback(
+        '🔔 Notif real-time aktif saat app terbuka. Isi FIREBASE_SERVICE_ACCOUNT_JSON di server untuk FCM saat app ditutup.'
+      );
     }
-    if (!supported()) {
-      w.toast?.('⚠️ Browser ini belum mendukung notifikasi push');
-      return false;
+    if (status.reachable && !status.vapidConfigured && status.serverReady) {
+      return enableRealtimeFallback(
+        '🔔 Notif real-time aktif saat app terbuka. Isi PUSH_VAPID_KEY di server untuk FCM saat app ditutup.'
+      );
     }
-    if (!w.ROOM_ID || !w._auth || !w._auth.currentUser) {
-      w.toast?.('⚠️ Masuk dan gabung room keluarga dulu');
-      return false;
+    if (status.reachable) {
+      return enableRealtimeFallback(
+        '🔔 Notif real-time aktif saat app terbuka. Isi PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON di server untuk push latar belakang.'
+      );
     }
-    const p = await Notification.requestPermission();
-    if (p !== 'granted') {
-      w.toast?.('🔕 Izin notifikasi ditolak browser');
-      return false;
-    }
-    const ok = await register();
-    w.toast?.(ok ? '🔔 Notifikasi aktif untuk transaksi dari HP pasangan' : '⚠️ Gagal mengaktifkan notifikasi push');
-    return ok;
+
+    return enableRealtimeFallback();
   };
 
   w.ukpPushDisable = async function () {
@@ -288,24 +415,14 @@ export function initPushClient(): void {
     }
     try {
       localStorage.removeItem(TOK);
+      localStorage.removeItem(RT_KEY);
     } catch {
       // ignore
     }
-    w.toast?.('🔕 Notifikasi push dimatikan di HP ini');
+    w.toast?.('🔕 Notifikasi transaksi dimatikan di HP ini');
   };
 
   w.ukpPushToggle = async function () {
-    if (!configured()) {
-      const ok = await w.ukpPushEnable?.();
-      if (ok && typeof w.renderAll === 'function') {
-        try {
-          w.renderAll();
-        } catch {
-          // ignore
-        }
-      }
-      return;
-    }
     if (isActive()) await w.ukpPushDisable?.();
     else await w.ukpPushEnable?.();
     if (typeof w.renderAll === 'function') {
@@ -321,11 +438,14 @@ export function initPushClient(): void {
     try {
       if (!configured()) return;
       if (!w.ROOM_ID || !w._auth || !w._auth.currentUser || !navigator.onLine) return;
+      const targetApiUrl = CFG().apiUrl!;
+      const crossOrigin = isCrossOriginUrl(targetApiUrl);
       const idToken = await w._auth.currentUser.getIdToken();
       const u = w._auth.currentUser;
       const label = u.displayName || (u.email || '').split('@')[0] || 'Anggota';
-      fetch(CFG().apiUrl!, {
+      fetch(targetApiUrl, {
         method: 'POST',
+        credentials: crossOrigin ? 'omit' : 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,

@@ -240,6 +240,58 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     await new Promise((r) => setTimeout(r, 360));
     expect(toastEl?.textContent).toBe('Pesan Kedua');
 
+    // GitHub Pages / static hosting real-time notification fallback & dedup
+    expect(legacyText).toContain('_onPartnerTxSynced');
+    const origFetch = globalThis.fetch;
+    const origNotification = (window as unknown as Record<string, unknown>).Notification;
+    const origAuth = w._auth;
+    const origRoom = w.ROOM_ID;
+    const origPushCfg = w.PUSH_CONFIG;
+    try {
+      w.PUSH_CONFIG = {};
+      w.ROOM_ID = 'Rfam12345';
+      w._auth = { currentUser: { uid: 'uid-u1', email: 'suami@example.com', getIdToken: async () => 't' } };
+      delete (window as unknown as Record<string, unknown>).Notification;
+      globalThis.fetch = (async () => new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } })) as typeof fetch;
+
+      await (w.ukpPushToggle as () => Promise<void>)();
+      expect((w.ukpPushIsActive as () => boolean)()).toBe(true);
+      expect((w.ukpPushSub as () => string)()).toContain('Aktif real-time');
+
+      // Flush the 5500ms setup toast before testing partner notification toast
+      toastFn('Ready', { duration: 20, immediate: true });
+      await new Promise((r) => setTimeout(r, 260));
+
+      // Partner transaction triggers notification; duplicate within dedup window is suppressed
+      const onPartner = w._onPartnerTxSynced as (p: { notification: { title: string; body: string }; data: { senderDevice: string } }) => void;
+      onPartner({
+        notification: { title: 'Pasangan mencatat pengeluaran', body: 'Beli Susu · Rp 45.000' },
+        data: { senderDevice: 'dev-partner-999' },
+      });
+      await new Promise((r) => setTimeout(r, 120));
+      expect(toastEl?.textContent).toContain('Beli Susu · Rp 45.000');
+
+      toastFn('Cleared', { duration: 20, immediate: true });
+      await new Promise((r) => setTimeout(r, 260));
+      onPartner({
+        notification: { title: 'Istri mencatat pengeluaran', body: 'Beli Susu · Rp 45.000' },
+        data: { senderDevice: 'dev-partner-999' },
+      });
+      await new Promise((r) => setTimeout(r, 60));
+      expect(toastEl?.textContent).toBe('Cleared');
+
+      // Toggling again turns real-time notifications off
+      await (w.ukpPushToggle as () => Promise<void>)();
+      expect((w.ukpPushIsActive as () => boolean)()).toBe(false);
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origNotification !== undefined) (window as unknown as Record<string, unknown>).Notification = origNotification;
+      w._auth = origAuth;
+      w.ROOM_ID = origRoom;
+      w.PUSH_CONFIG = origPushCfg;
+      localStorage.removeItem('ukp_rt_notif');
+    }
+
     // Restore original state cleanly
     S.akun = origAkun;
     S.budget = origBudget;

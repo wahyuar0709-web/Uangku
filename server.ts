@@ -374,6 +374,44 @@ export function createApp(options?: CreateAppOptions) {
 
   const resolvePushAdmin = options?.getPushAdmin || defaultGetPushAdmin;
 
+  function isAllowedPushCorsOrigin(origin: string): boolean {
+    if (!origin) return false;
+    const rawExtra = (process.env.ALLOWED_ORIGINS || '').trim();
+    if (rawExtra) {
+      const allowed = rawExtra.split(',').map((s) => s.trim()).filter(Boolean);
+      if (allowed.includes('*') || allowed.includes(origin)) return true;
+    }
+    try {
+      const u = new URL(origin);
+      if (u.protocol === 'https:' && u.hostname.endsWith('.github.io')) return true;
+      if (
+        (u.protocol === 'http:' || u.protocol === 'https:') &&
+        (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
+  app.use('/api/push', (req: Request, res: Response, next: NextFunction) => {
+    const origin = String(req.headers.origin || '').trim();
+    if (origin && isAllowedPushCorsOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   app.get('/api/push/status', (_req: Request, res: Response) => {
     const fileCfg = readLocalClientConfig();
     const vapidKey = (process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '').trim();

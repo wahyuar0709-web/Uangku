@@ -13,12 +13,24 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const scopeUrl = (self.registration && self.registration.scope) || '/';
+  const resolveInScope = (u) => {
+    try {
+      const s = String(u || '');
+      if (/^https?:\/\//i.test(s)) return s;
+      return new URL(s.replace(/^\/+/, ''), scopeUrl).toString();
+    } catch {
+      return u || './';
+    }
+  };
+
   const notif = (payload && payload.notification) || {};
   const data = (payload && payload.data) || {};
-  const fcmLink =
+  const rawLink =
     (payload && payload.fcmOptions && payload.fcmOptions.link) ||
     data.url ||
-    '/?tab=tx';
+    './?tab=tx';
+  const fcmLink = resolveInScope(rawLink);
 
   const title = String(notif.title || data.title || 'Transaksi Keluarga Baru');
   const body = String(notif.body || data.body || '');
@@ -47,8 +59,8 @@ self.addEventListener('push', (event) => {
         }
         return self.registration.showNotification(title, {
           body,
-          icon: notif.icon || '/icons/icon-192.png',
-          badge: notif.badge || '/icons/icon-192.png',
+          icon: resolveInScope(notif.icon || 'icons/icon-192.png'),
+          badge: resolveInScope(notif.badge || 'icons/icon-192.png'),
           tag,
           renotify: true,
           data: { url: fcmLink },
@@ -59,7 +71,15 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || '/?tab=tx';
+  const scopeUrl = (self.registration && self.registration.scope) || '/';
+  let defaultUrl = './?tab=tx';
+  try {
+    defaultUrl = new URL('./?tab=tx', scopeUrl).toString();
+  } catch {
+    // ignore
+  }
+  const targetUrl =
+    (event.notification && event.notification.data && event.notification.data.url) || defaultUrl;
 
   event.waitUntil(
     self.clients
