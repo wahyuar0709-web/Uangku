@@ -137,17 +137,22 @@ export function initPwaLifecycle(): void {
   if (!isAndroidWebView() && 'serviceWorker' in navigator) {
     const isDev = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
     if (isDev) {
-      const hadController = !!navigator.serviceWorker.controller;
+      const ctrlUrl = navigator.serviceWorker.controller?.scriptURL || '';
+      const hadStaleController = !!ctrlUrl && !ctrlUrl.endsWith('/push-sw.js');
       void navigator.serviceWorker
         .getRegistrations()
         .then(async (regs) => {
-          if (!regs.length) return;
-          await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+          const stale = regs.filter((r) => {
+            const url = r.active?.scriptURL || r.waiting?.scriptURL || r.installing?.scriptURL || '';
+            return !url.endsWith('/push-sw.js');
+          });
+          if (!stale.length) return;
+          await Promise.all(stale.map((r) => r.unregister().catch(() => false)));
           if ('caches' in window) {
             const keys = await caches.keys().catch(() => []);
             await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
           }
-          if (hadController && sessionStorage.getItem('ukp_dev_sw_cleaned') !== '1') {
+          if (hadStaleController && sessionStorage.getItem('ukp_dev_sw_cleaned') !== '1') {
             sessionStorage.setItem('ukp_dev_sw_cleaned', '1');
             window.location.reload();
           }

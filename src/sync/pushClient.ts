@@ -114,11 +114,76 @@ export function initPushClient(): void {
     }
   }
 
+  async function refreshPushConfigFromServer(): Promise<{
+    reachable: boolean;
+    vapidConfigured: boolean;
+    serverReady: boolean;
+  }> {
+    try {
+      const res = await fetch('/api/push/status', { cache: 'no-store' });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !ct.includes('application/json')) {
+        return { reachable: false, vapidConfigured: false, serverReady: false };
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        vapidConfigured?: boolean;
+        serverReady?: boolean;
+        vapidKey?: string;
+        apiUrl?: string;
+      };
+      const prevConfigured = configured();
+      if (data.vapidKey && data.apiUrl) {
+        w.PUSH_CONFIG = {
+          ...(w.PUSH_CONFIG || {}),
+          vapidKey: data.vapidKey,
+          apiUrl: data.apiUrl,
+        };
+      }
+      if (!prevConfigured && configured() && typeof w.renderAll === 'function') {
+        try {
+          w.renderAll();
+        } catch {
+          // ignore
+        }
+      }
+      return {
+        reachable: true,
+        vapidConfigured: !!data.vapidConfigured,
+        serverReady: !!data.serverReady,
+      };
+    } catch {
+      return { reachable: false, vapidConfigured: false, serverReady: false };
+    }
+  }
+
+  async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+    if (!('serviceWorker' in navigator)) return null;
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (existing?.active) return existing;
+    const isDev = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
+    if (isDev || !existing) {
+      const reg = await navigator.serviceWorker.register('./push-sw.js');
+      if (reg.active) return reg;
+      const ready = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<null>((r) => setTimeout(() => r(null), 4000)),
+      ]);
+      return ready || reg;
+    }
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((r) => setTimeout(() => r(null), 4000)),
+    ]);
+    return ready || existing;
+  }
+
   async function register(): Promise<boolean> {
     try {
       if (!supported() || !configured() || Notification.permission !== 'granted') return false;
       if (!w._fsReady || !w.ROOM_ID || !w._auth || !w._auth.currentUser) return false;
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await ensurePushServiceWorker();
+      if (!reg) return false;
       const token = await w.firebase!.messaging!().getToken({
         vapidKey: CFG().vapidKey!,
         serviceWorkerRegistration: reg,
@@ -153,23 +218,22 @@ export function initPushClient(): void {
   };
 
   w.ukpPushEnable = async function () {
+    const status = await refreshPushConfigFromServer();
     if (!configured()) {
-      w.toast?.('ℹ️ Push antar-HP belum diaktifkan. Isi PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON di server.', 4000);
+      if (status.reachable && status.vapidConfigured && !status.serverReady) {
+        w.toast?.('ℹ️ PUSH_VAPID_KEY aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di Secrets server.', 4500);
+      } else if (status.reachable && !status.vapidConfigured && status.serverReady) {
+        w.toast?.('ℹ️ Service Account aktif, tinggal isi PUSH_VAPID_KEY di Secrets server.', 4500);
+      } else if (status.reachable) {
+        w.toast?.('ℹ️ Server ini belum menerima PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON. Pastikan sudah disimpan di Secrets lalu Share/Publish ulang app.', 5000);
+      } else {
+        w.toast?.('ℹ️ Push antar-HP butuh server backend aktif (tidak tersedia di hosting statis). Sync & notif lokal tetap jalan.', 4500);
+      }
       return false;
     }
-    if (CFG().apiUrl === '/api/push/notify') {
-      try {
-        const st = await fetch('/api/push/status', { cache: 'no-store' });
-        if (st.ok) {
-          const data = (await st.json()) as { serverReady?: boolean };
-          if (!data.serverReady) {
-            w.toast?.('ℹ️ Endpoint server aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di environment server.', 4000);
-            return false;
-          }
-        }
-      } catch {
-        // lanjutkan bila offline check gagal
-      }
+    if (status.reachable && !status.serverReady) {
+      w.toast?.('ℹ️ Endpoint push aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di Secrets server.', 4500);
+      return false;
     }
     if (!supported()) {
       w.toast?.('⚠️ Browser ini belum mendukung notifikasi push');
@@ -212,7 +276,14 @@ export function initPushClient(): void {
 
   w.ukpPushToggle = async function () {
     if (!configured()) {
-      await w.ukpPushEnable?.();
+      const ok = await w.ukpPushEnable?.();
+      if (ok && typeof w.renderAll === 'function') {
+        try {
+          w.renderAll();
+        } catch {
+          // ignore
+        }
+      }
       return;
     }
     if (isActive()) await w.ukpPushDisable?.();
@@ -254,12 +325,14 @@ export function initPushClient(): void {
     }
   };
 
+  void refreshPushConfigFromServer();
+
   let tries = 0;
   const t = setInterval(() => {
     if (++tries > 40) return clearInterval(t);
     if (w._fsReady && w.ROOM_ID) {
       clearInterval(t);
-      void register();
+      void refreshPushConfigFromServer().then(() => register());
     }
   }, 3000);
 }

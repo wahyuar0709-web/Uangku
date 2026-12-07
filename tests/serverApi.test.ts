@@ -116,9 +116,16 @@ describe('Express server security & API routes', () => {
 
       const stRes = await fetch(`${baseUrl}/api/push/status`);
       expect(stRes.status).toBe(200);
-      const stJson = (await stRes.json()) as { vapidConfigured: boolean; serverReady: boolean };
+      const stJson = (await stRes.json()) as {
+        vapidConfigured: boolean;
+        serverReady: boolean;
+        vapidKey?: string;
+        apiUrl?: string;
+      };
       expect(stJson.vapidConfigured).toBe(true);
       expect(stJson.serverReady).toBe(false);
+      expect(stJson.vapidKey).toBe('BTestVapidKey123');
+      expect(stJson.apiUrl).toBe('/api/push/notify');
     } finally {
       if (prevVapid === undefined) delete process.env.PUSH_VAPID_KEY;
       else process.env.PUSH_VAPID_KEY = prevVapid;

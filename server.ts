@@ -377,11 +377,16 @@ export function createApp(options?: CreateAppOptions) {
   app.get('/api/push/status', (_req: Request, res: Response) => {
     const fileCfg = readLocalClientConfig();
     const vapidKey = (process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '').trim();
+    const explicitApiUrl = (process.env.PUSH_API_URL || fileCfg.push.apiUrl || '').trim();
+    const apiUrl = explicitApiUrl || (vapidKey ? '/api/push/notify' : '');
     const serverReady = !!options?.getPushAdmin || !!getAdminConfigFromEnv();
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       vapidConfigured: !!vapidKey,
       serverReady,
+      vapidKey,
+      apiUrl,
     });
   });
 
