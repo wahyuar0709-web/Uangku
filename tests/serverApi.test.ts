@@ -100,5 +100,165 @@ describe('Express server security & API routes', () => {
       await vite.close();
     }
   });
+
+  it('defaults PUSH_CONFIG.apiUrl to /api/push/notify when PUSH_VAPID_KEY is set and reports /api/push/status', async () => {
+    const prevVapid = process.env.PUSH_VAPID_KEY;
+    const prevUrl = process.env.PUSH_API_URL;
+    const prevSvc = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    delete process.env.PUSH_API_URL;
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    process.env.PUSH_VAPID_KEY = 'BTestVapidKey123';
+    try {
+      const cfgRes = await fetch(`${baseUrl}/firebase-config.js`);
+      const cfgBody = await cfgRes.text();
+      expect(cfgBody).toContain('"vapidKey": "BTestVapidKey123"');
+      expect(cfgBody).toContain('"apiUrl": "/api/push/notify"');
+
+      const stRes = await fetch(`${baseUrl}/api/push/status`);
+      expect(stRes.status).toBe(200);
+      const stJson = (await stRes.json()) as { vapidConfigured: boolean; serverReady: boolean };
+      expect(stJson.vapidConfigured).toBe(true);
+      expect(stJson.serverReady).toBe(false);
+    } finally {
+      if (prevVapid === undefined) delete process.env.PUSH_VAPID_KEY;
+      else process.env.PUSH_VAPID_KEY = prevVapid;
+      if (prevUrl === undefined) delete process.env.PUSH_API_URL;
+      else process.env.PUSH_API_URL = prevUrl;
+      if (prevSvc === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSvc;
+    }
+  });
+
+  it('enforces auth, room membership, device exclusion, and dead token cleanup on /api/push/notify', async () => {
+    const deletedDocs: string[] = [];
+    const sentPayloads: Array<{ tokens: string[]; title?: string; body?: string }> = [];
+
+    const mockApp = createApp({
+      getPushAdmin: async () => ({
+        auth: {
+          verifyIdToken: async (tok: string) => {
+            if (tok === 'valid-member-tok') {
+              return { uid: 'uid-istri', name: 'Istri', email: 'istri@example.com' } as never;
+            }
+            if (tok === 'intruder-tok') {
+              return { uid: 'uid-intruder', name: 'Intruder' } as never;
+            }
+            throw new Error('invalid token');
+          },
+        },
+        db: {
+          doc: (docPath: string) => ({
+            get: async () => {
+              if (docPath === 'rooms/Rfam1') {
+                return { exists: true, data: () => ({ ownerUid: 'uid-suami' }) } as never;
+              }
+              if (docPath === 'rooms/Rfam1/members/uid-istri') {
+                return { exists: true, data: () => ({ role: 'member', nama: 'Bunda' }) } as never;
+              }
+              return { exists: false, data: () => undefined } as never;
+            },
+            delete: async () => {
+              deletedDocs.push(docPath);
+            },
+          }),
+          collection: () => ({
+            get: async () => ({
+              docs: [
+                { id: 'dev-istri', data: () => ({ token: 'tok-self-should-skip-123456' }) },
+                { id: 'dev-suami', data: () => ({ token: 'tok-suami-valid-1234567890' }) },
+                { id: 'dev-old', data: () => ({ token: 'tok-expired-device-1234567' }) },
+              ],
+            }),
+          }),
+        } as never,
+        messaging: {
+          sendEachForMulticast: async (msg) => {
+            sentPayloads.push({
+              tokens: 'tokens' in msg ? msg.tokens : [],
+              title: msg.notification?.title,
+              body: msg.notification?.body,
+            });
+            return {
+              successCount: 1,
+              failureCount: 1,
+              responses: [
+                { success: true },
+                { success: false, error: { code: 'messaging/registration-token-not-registered' } },
+              ],
+            } as never;
+          },
+        },
+      }),
+    });
+
+    const mockServer = mockApp.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => mockServer.once('listening', () => resolve()));
+    const addr = mockServer.address() as { port: number };
+    const mockUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      // 1. Missing token -> 401
+      const noAuth = await fetch(`${mockUrl}/api/push/notify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId: 'Rfam1' }),
+      });
+      expect(noAuth.status).toBe(401);
+
+      // 2. Non-member -> 403
+      const forbidden = await fetch(`${mockUrl}/api/push/notify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer intruder-tok',
+        },
+        body: JSON.stringify({ roomId: 'Rfam1' }),
+      });
+      expect(forbidden.status).toBe(403);
+
+      // 3. Invalid roomId path traversal -> 400
+      const badRoom = await fetch(`${mockUrl}/api/push/notify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-member-tok',
+        },
+        body: JSON.stringify({ roomId: 'Rfam1/evil' }),
+      });
+      expect(badRoom.status).toBe(400);
+
+      // 4. Valid member -> sends multicast excluding senderDevice and prunes dead token
+      const okRes = await fetch(`${mockUrl}/api/push/notify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-member-tok',
+        },
+        body: JSON.stringify({
+          roomId: 'Rfam1',
+          senderDevice: 'dev-istri',
+          jenis: 'keluar',
+          jumlah: 75000,
+          desk: 'Belanja Sayur',
+        }),
+      });
+      expect(okRes.status).toBe(200);
+      const okJson = (await okRes.json()) as { ok: boolean; sent: number; failed: number };
+      expect(okJson.ok).toBe(true);
+      expect(okJson.sent).toBe(1);
+      expect(okJson.failed).toBe(1);
+      expect(sentPayloads).toHaveLength(1);
+      expect(sentPayloads[0].tokens).toEqual([
+        'tok-suami-valid-1234567890',
+        'tok-expired-device-1234567',
+      ]);
+      expect(sentPayloads[0].title).toBe('Bunda mencatat pengeluaran');
+      expect(sentPayloads[0].body).toContain('Belanja Sayur');
+      expect(deletedDocs).toEqual(['rooms/Rfam1/devices/dev-old']);
+    } finally {
+      await new Promise<void>((resolve) => mockServer.close(() => resolve()));
+    }
+  });
 });
+
 

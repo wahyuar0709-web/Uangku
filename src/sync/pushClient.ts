@@ -69,22 +69,44 @@ export function initPushClient(): void {
     return !!localStorage.getItem(TOK);
   }
 
+  let swListenerAttached = false;
+  let lastNotifSignature = '';
+  let lastNotifAt = 0;
+
+  function handleIncomingPayload(payload: PushMessagePayload): void {
+    const sender = payload?.data?.senderDevice;
+    if (sender && w._devId && sender === w._devId()) return;
+    const title = payload?.notification?.title || payload?.data?.title || 'Transaksi Keluarga Baru';
+    const body = payload?.notification?.body || payload?.data?.body || '';
+    const sig = `${title}|${body}|${sender || ''}`;
+    const now = Date.now();
+    if (sig === lastNotifSignature && now - lastNotifAt < 4000) return;
+    lastNotifSignature = sig;
+    lastNotifAt = now;
+    if (body) w.toast?.(`🔔 ${title}: ${body}`, 3500);
+    else w.toast?.(`🔔 ${title}`, 3500);
+    if (typeof w.sendLocalNotif === 'function' && document.hidden) {
+      w.sendLocalNotif(title, body);
+    }
+  }
+
   function attachForegroundListener(): void {
+    if (!swListenerAttached && 'serviceWorker' in navigator) {
+      swListenerAttached = true;
+      navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+        const msg = event.data as { type?: string; payload?: PushMessagePayload } | null;
+        if (msg && msg.type === 'UKP_PUSH_MESSAGE' && msg.payload) {
+          handleIncomingPayload(msg.payload);
+        }
+      });
+    }
     if (fgListenerAttached || !supported()) return;
     try {
       const msgApi = w.firebase?.messaging?.();
       if (msgApi && typeof msgApi.onMessage === 'function') {
         fgListenerAttached = true;
         msgApi.onMessage((payload: PushMessagePayload) => {
-          const sender = payload?.data?.senderDevice;
-          if (sender && w._devId && sender === w._devId()) return;
-          const title = payload?.notification?.title || payload?.data?.title || 'Transaksi Keluarga Baru';
-          const body = payload?.notification?.body || payload?.data?.body || '';
-          if (body) w.toast?.(`🔔 ${title}: ${body}`, 3500);
-          else w.toast?.(`🔔 ${title}`, 3500);
-          if (typeof w.sendLocalNotif === 'function' && document.hidden) {
-            w.sendLocalNotif(title, body);
-          }
+          handleIncomingPayload(payload);
         });
       }
     } catch (e: unknown) {
@@ -132,8 +154,22 @@ export function initPushClient(): void {
 
   w.ukpPushEnable = async function () {
     if (!configured()) {
-      w.toast?.('ℹ️ Push antar-HP belum diaktifkan di server. Sinkronisasi cloud & notifikasi browser lokal tetap aktif.', 3500);
+      w.toast?.('ℹ️ Push antar-HP belum diaktifkan. Isi PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON di server.', 4000);
       return false;
+    }
+    if (CFG().apiUrl === '/api/push/notify') {
+      try {
+        const st = await fetch('/api/push/status', { cache: 'no-store' });
+        if (st.ok) {
+          const data = (await st.json()) as { serverReady?: boolean };
+          if (!data.serverReady) {
+            w.toast?.('ℹ️ Endpoint server aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di environment server.', 4000);
+            return false;
+          }
+        }
+      } catch {
+        // lanjutkan bila offline check gagal
+      }
     }
     if (!supported()) {
       w.toast?.('⚠️ Browser ini belum mendukung notifikasi push');
@@ -199,7 +235,10 @@ export function initPushClient(): void {
       const label = u.displayName || (u.email || '').split('@')[0] || 'Anggota';
       fetch(CFG().apiUrl!, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           roomId: w.ROOM_ID,
           idToken,

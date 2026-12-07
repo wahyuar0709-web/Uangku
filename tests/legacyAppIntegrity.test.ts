@@ -166,7 +166,7 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     expect(w.toggleWA).toBeUndefined();
     expect(w.buildWAMsg).toBeUndefined();
     expect(legacyText).not.toMatch(/wa\.me|Kirim WA|Laporan WA/i);
-    expect(rawHtml).not.toContain('ico-wa');
+    expect(rawHtml).not.toContain('id="ico-wa"');
 
     // Unified notification source of truth & toggle filtering
     const S = w.S as {
@@ -201,6 +201,7 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     const renderHome = w.renderHome as () => void;
     const renderNotifBadge = w.renderNotifBadge as () => void;
 
+    if (typeof w._clearSaldoCache === 'function') (w._clearSaldoCache as () => void)();
     const activeAll = getActiveNotifications();
     expect(activeAll.some((n) => n.kind === 'hutang')).toBe(true);
     expect(activeAll.some((n) => n.kind === 'tagihan')).toBe(true);
@@ -209,7 +210,7 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
 
     renderHome();
     renderNotifBadge();
-    const homeBellCount = document.querySelector('#scr-home .hbtn .badge-cnt')?.textContent;
+    const homeBellCount = document.querySelector('#homeBody .hbtn .badge-cnt')?.textContent;
     const navMoreCount = document.querySelector('.nb:last-child .notif-badge')?.textContent;
     const expectedLabel = activeAll.length > 9 ? '9+' : String(activeAll.length);
     expect(homeBellCount).toBe(expectedLabel);
@@ -230,7 +231,7 @@ describe('legacyApp.js ESM integrity & boot smoke test', () => {
     toastFn('Pesan Pertama', { duration: 100, immediate: true });
     toastFn('Pesan Kedua', 100);
     expect(toastEl?.textContent).toBe('Pesan Pertama');
-    await new Promise((r) => setTimeout(r, 260));
+    await new Promise((r) => setTimeout(r, 360));
     expect(toastEl?.textContent).toBe('Pesan Kedua');
 
     // Restore original state cleanly

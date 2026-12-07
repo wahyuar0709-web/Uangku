@@ -6,11 +6,32 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  initializeApp,
+  getApps,
+  deleteApp,
+  cert,
+  applicationDefault,
+  type App as FirebaseAdminApp,
+} from 'firebase-admin/app';
+import { getAuth, type Auth as FirebaseAdminAuth } from 'firebase-admin/auth';
+import { getFirestore, type Firestore as FirebaseAdminFirestore } from 'firebase-admin/firestore';
+import { getMessaging, type Messaging as FirebaseAdminMessaging } from 'firebase-admin/messaging';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export function createApp() {
+export interface PushAdminContext {
+  auth: Pick<FirebaseAdminAuth, 'verifyIdToken'>;
+  db: Pick<FirebaseAdminFirestore, 'doc' | 'collection'>;
+  messaging: Pick<FirebaseAdminMessaging, 'sendEachForMulticast'>;
+}
+
+export interface CreateAppOptions {
+  getPushAdmin?: () => Promise<PushAdminContext | null>;
+}
+
+export function createApp(options?: CreateAppOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -223,6 +244,306 @@ export function createApp() {
     }
   });
 
+  const pushRateMap = new Map<string, { start: number; count: number }>();
+  const PUSH_WINDOW_MS = 60_000;
+  const PUSH_MAX_REQ = 30;
+
+  function checkPushRateLimit(req: Request, res: Response, next: NextFunction): void {
+    const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    let entry = pushRateMap.get(ip);
+    if (!entry || now - entry.start >= PUSH_WINDOW_MS) {
+      entry = { start: now, count: 0 };
+    }
+    entry.count += 1;
+    pushRateMap.set(ip, entry);
+    if (pushRateMap.size > 1000) {
+      for (const [k, v] of pushRateMap) {
+        if (now - v.start >= PUSH_WINDOW_MS) pushRateMap.delete(k);
+      }
+    }
+    if (entry.count > PUSH_MAX_REQ) {
+      res.status(429).json({
+        ok: false,
+        error: 'Terlalu banyak permintaan notifikasi. Coba lagi sebentar.',
+      });
+      return;
+    }
+    next();
+  }
+
+  let cachedAdminApp: FirebaseAdminApp | null = null;
+  let cachedAdminFingerprint = '';
+
+  function getAdminConfigFromEnv(): {
+    fingerprint: string;
+    projectId: string;
+    clientEmail: string;
+    privateKey: string;
+    useApplicationDefault: boolean;
+  } | null {
+    const fileCfg = readLocalClientConfig();
+    const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+    if (rawJson) {
+      try {
+        const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+        const projectId =
+          typeof parsed.project_id === 'string' && parsed.project_id.trim()
+            ? parsed.project_id.trim()
+            : process.env.FIREBASE_PROJECT_ID || fileCfg.fb.projectId || '';
+        const clientEmail = typeof parsed.client_email === 'string' ? parsed.client_email.trim() : '';
+        const privateKey =
+          typeof parsed.private_key === 'string'
+            ? parsed.private_key.replace(/\\n/g, '\n').trim()
+            : '';
+        if (projectId && clientEmail && privateKey) {
+          return {
+            fingerprint: `json:${projectId}:${clientEmail}:${privateKey.length}`,
+            projectId,
+            clientEmail,
+            privateKey,
+            useApplicationDefault: false,
+          };
+        }
+      } catch {
+        return null;
+      }
+    }
+
+    const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+    const privateKey = (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+    const projectId = (process.env.FIREBASE_PROJECT_ID || fileCfg.fb.projectId || '').trim();
+    if (projectId && clientEmail && privateKey) {
+      return {
+        fingerprint: `env:${projectId}:${clientEmail}:${privateKey.length}`,
+        projectId,
+        clientEmail,
+        privateKey,
+        useApplicationDefault: false,
+      };
+    }
+
+    const gac = (process.env.GOOGLE_APPLICATION_CREDENTIALS || '').trim();
+    if (gac && projectId) {
+      return {
+        fingerprint: `gac:${projectId}:${gac}`,
+        projectId,
+        clientEmail: '',
+        privateKey: '',
+        useApplicationDefault: true,
+      };
+    }
+
+    return null;
+  }
+
+  async function defaultGetPushAdmin(): Promise<PushAdminContext | null> {
+    const cfg = getAdminConfigFromEnv();
+    if (!cfg) return null;
+    const appName = 'uangku-push-admin';
+    if (!cachedAdminApp || cachedAdminFingerprint !== cfg.fingerprint) {
+      const existing = getApps().find((a) => a.name === appName);
+      if (existing) {
+        try {
+          await deleteApp(existing);
+        } catch {
+          // ignore
+        }
+      }
+      cachedAdminApp = initializeApp(
+        {
+          credential: cfg.useApplicationDefault
+            ? applicationDefault()
+            : cert({
+                projectId: cfg.projectId,
+                clientEmail: cfg.clientEmail,
+                privateKey: cfg.privateKey,
+              }),
+          projectId: cfg.projectId,
+        },
+        appName
+      );
+      cachedAdminFingerprint = cfg.fingerprint;
+    }
+    return {
+      auth: getAuth(cachedAdminApp),
+      db: getFirestore(cachedAdminApp),
+      messaging: getMessaging(cachedAdminApp),
+    };
+  }
+
+  const resolvePushAdmin = options?.getPushAdmin || defaultGetPushAdmin;
+
+  app.get('/api/push/status', (_req: Request, res: Response) => {
+    const fileCfg = readLocalClientConfig();
+    const vapidKey = (process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '').trim();
+    const serverReady = !!options?.getPushAdmin || !!getAdminConfigFromEnv();
+    res.json({
+      ok: true,
+      vapidConfigured: !!vapidKey,
+      serverReady,
+    });
+  });
+
+  app.post('/api/push/notify', checkPushRateLimit, async (req: Request, res: Response) => {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const idToken = bearerToken || (typeof body.idToken === 'string' ? body.idToken.trim() : '');
+    if (!idToken) {
+      res.status(401).json({ ok: false, error: 'Token autentikasi diperlukan.' });
+      return;
+    }
+
+    const adminCtx = await resolvePushAdmin();
+    if (!adminCtx) {
+      res.status(503).json({
+        ok: false,
+        error: 'Push server belum dikonfigurasi (isi FIREBASE_SERVICE_ACCOUNT_JSON di server).',
+      });
+      return;
+    }
+
+    let uid = '';
+    let decodedName = '';
+    let decodedEmail = '';
+    try {
+      const decoded = await adminCtx.auth.verifyIdToken(idToken);
+      uid = decoded.uid;
+      decodedName = typeof decoded.name === 'string' ? decoded.name : '';
+      decodedEmail = typeof decoded.email === 'string' ? decoded.email : '';
+    } catch {
+      res.status(401).json({ ok: false, error: 'Sesi login tidak valid.' });
+      return;
+    }
+
+    const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : '';
+    if (!roomId || roomId.length > 128 || /[/\\]/.test(roomId)) {
+      res.status(400).json({ ok: false, error: 'ID room tidak valid.' });
+      return;
+    }
+
+    try {
+      const [roomSnap, memberSnap] = await Promise.all([
+        adminCtx.db.doc(`rooms/${roomId}`).get(),
+        adminCtx.db.doc(`rooms/${roomId}/members/${uid}`).get(),
+      ]);
+
+      if (!roomSnap.exists) {
+        res.status(404).json({ ok: false, error: 'Room tidak ditemukan.' });
+        return;
+      }
+
+      const roomData = (roomSnap.data() || {}) as Record<string, unknown>;
+      const isMember = roomData.ownerUid === uid || memberSnap.exists;
+      if (!isMember) {
+        res.status(403).json({ ok: false, error: 'Akses ditolak ke room ini.' });
+        return;
+      }
+
+      const senderDevice =
+        typeof body.senderDevice === 'string' ? body.senderDevice.trim().slice(0, 128) : '';
+      const memberData = (memberSnap.exists ? memberSnap.data() : {}) as Record<string, unknown>;
+      const fallbackLabel =
+        typeof body.label === 'string'
+          ? body.label.replace(/[\r\n]+/g, ' ').trim().slice(0, 40)
+          : '';
+      const rawActor =
+        (typeof memberData.nama === 'string' && memberData.nama.trim()) ||
+        decodedName ||
+        (decodedEmail ? decodedEmail.split('@')[0] : '') ||
+        fallbackLabel ||
+        'Pasangan';
+      const actor = String(rawActor).replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+
+      const jenis = body.jenis === 'masuk' ? 'masuk' : 'keluar';
+      const jumlahNum = Math.max(0, Math.round(Number(body.jumlah) || 0));
+      const desk =
+        typeof body.desk === 'string'
+          ? body.desk.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
+          : '';
+      const formattedRp = 'Rp ' + new Intl.NumberFormat('id-ID').format(jumlahNum);
+      const title = `${actor} mencatat ${jenis === 'masuk' ? 'pemasukan' : 'pengeluaran'}`;
+      const bodyText = desk ? `${desk} · ${formattedRp}` : formattedRp;
+
+      const devicesSnap = await adminCtx.db.collection(`rooms/${roomId}/devices`).get();
+      const targetDocs: Array<{ id: string; token: string }> = [];
+      const seenTokens = new Set<string>();
+      for (const docSnap of devicesSnap.docs) {
+        if (senderDevice && docSnap.id === senderDevice) continue;
+        const tok = (docSnap.data() as Record<string, unknown>)?.token;
+        if (typeof tok === 'string' && tok.length >= 10 && tok.length <= 4096 && !seenTokens.has(tok)) {
+          seenTokens.add(tok);
+          targetDocs.push({ id: docSnap.id, token: tok });
+        }
+      }
+
+      if (!targetDocs.length) {
+        res.json({ ok: true, sent: 0, skipped: 'no_other_devices' });
+        return;
+      }
+
+      const tokens = targetDocs.map((d) => d.token);
+      const batchResp = await adminCtx.messaging.sendEachForMulticast({
+        tokens,
+        notification: {
+          title,
+          body: bodyText,
+        },
+        data: {
+          title,
+          body: bodyText,
+          senderDevice,
+          roomId,
+          url: '/?tab=tx',
+        },
+        webpush: {
+          notification: {
+            title,
+            body: bodyText,
+            icon: '/icons/icon-192.png',
+            badge: '/icons/icon-192.png',
+            tag: `ukp-tx-${roomId}`,
+          },
+          fcmOptions: {
+            link: '/?tab=tx',
+          },
+        },
+      });
+
+      const deadCleanup: Promise<unknown>[] = [];
+      batchResp.responses.forEach((r, idx) => {
+        if (!r.success && r.error) {
+          const code = r.error.code || '';
+          if (
+            code === 'messaging/registration-token-not-registered' ||
+            code === 'messaging/invalid-registration-token'
+          ) {
+            const deadDocId = targetDocs[idx]?.id;
+            if (deadDocId) {
+              deadCleanup.push(
+                adminCtx.db.doc(`rooms/${roomId}/devices/${deadDocId}`).delete().catch(() => {})
+              );
+            }
+          }
+        }
+      });
+      if (deadCleanup.length) await Promise.all(deadCleanup);
+
+      res.json({
+        ok: true,
+        sent: batchResp.successCount,
+        failed: batchResp.failureCount,
+      });
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      console.error('[UangKu Pro] /api/push/notify error:', e?.message || err);
+      res.status(502).json({ ok: false, error: 'Gagal mengirim notifikasi push.' });
+    }
+  });
+
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ ok: false, error: 'Endpoint tidak ditemukan.' });
   });
@@ -270,9 +591,11 @@ export function createApp() {
         process.env.FIREBASE_MESSAGING_SENDER_ID || fileCfg.fb.messagingSenderId || '',
       appId: process.env.FIREBASE_APP_ID || fileCfg.fb.appId || '',
     };
+    const vapidKey = (process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '').trim();
+    const explicitApiUrl = (process.env.PUSH_API_URL || fileCfg.push.apiUrl || '').trim();
     const pushConfig = {
-      vapidKey: process.env.PUSH_VAPID_KEY || fileCfg.push.vapidKey || '',
-      apiUrl: process.env.PUSH_API_URL || fileCfg.push.apiUrl || '',
+      vapidKey,
+      apiUrl: explicitApiUrl || (vapidKey ? '/api/push/notify' : ''),
     };
     res
       .type('application/javascript; charset=utf-8')
