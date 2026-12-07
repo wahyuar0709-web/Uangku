@@ -118,12 +118,23 @@ export function initPushClient(): void {
     reachable: boolean;
     vapidConfigured: boolean;
     serverReady: boolean;
+    httpStatus?: number;
+    errorMsg?: string;
   }> {
     try {
-      const res = await fetch('/api/push/status', { cache: 'no-store' });
+      const res = await fetch('./api/push/status', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.includes('application/json')) {
-        return { reachable: false, vapidConfigured: false, serverReady: false };
+        return {
+          reachable: false,
+          vapidConfigured: false,
+          serverReady: false,
+          httpStatus: res.status,
+          errorMsg: res.redirected ? 'redirect' : ct || `HTTP ${res.status}`,
+        };
       }
       const data = (await res.json()) as {
         ok?: boolean;
@@ -151,9 +162,15 @@ export function initPushClient(): void {
         reachable: true,
         vapidConfigured: !!data.vapidConfigured,
         serverReady: !!data.serverReady,
+        httpStatus: res.status,
       };
-    } catch {
-      return { reachable: false, vapidConfigured: false, serverReady: false };
+    } catch (err: unknown) {
+      return {
+        reachable: false,
+        vapidConfigured: false,
+        serverReady: false,
+        errorMsg: (err as Error)?.message || 'network error',
+      };
     }
   }
 
@@ -220,14 +237,17 @@ export function initPushClient(): void {
   w.ukpPushEnable = async function () {
     const status = await refreshPushConfigFromServer();
     if (!configured()) {
+      const host = window.location.hostname || 'server ini';
       if (status.reachable && status.vapidConfigured && !status.serverReady) {
         w.toast?.('ℹ️ PUSH_VAPID_KEY aktif, tinggal isi FIREBASE_SERVICE_ACCOUNT_JSON di Secrets server.', 4500);
       } else if (status.reachable && !status.vapidConfigured && status.serverReady) {
         w.toast?.('ℹ️ Service Account aktif, tinggal isi PUSH_VAPID_KEY di Secrets server.', 4500);
       } else if (status.reachable) {
-        w.toast?.('ℹ️ Server ini belum menerima PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON. Pastikan sudah disimpan di Secrets lalu Share/Publish ulang app.', 5000);
+        w.toast?.(`ℹ️ Server (${host}) belum menerima PUSH_VAPID_KEY & FIREBASE_SERVICE_ACCOUNT_JSON. Pastikan sudah disimpan di Secrets lalu Share/Publish ulang app.`, 5000);
+      } else if (status.httpStatus === 404 || (status.errorMsg && status.errorMsg.includes('text/html'))) {
+        w.toast?.(`ℹ️ Alamat ${host} hanya hosting statis (tanpa backend Node.js). Buka lewat URL aplikasi server untuk push antar-HP.`, 5000);
       } else {
-        w.toast?.('ℹ️ Push antar-HP butuh server backend aktif (tidak tersedia di hosting statis). Sync & notif lokal tetap jalan.', 4500);
+        w.toast?.(`ℹ️ Server push belum terjangkau (${status.errorMsg || 'cek koneksi atau refresh halaman'}).`, 4500);
       }
       return false;
     }
